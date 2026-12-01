@@ -305,8 +305,8 @@ def sample_listing(text):
 
 
 def _is_sample_library(folder):
-    """A library folder holds the sample library only when the CREDITS.md
-    beside its Movies and TV Shows folders carries the credit line."""
+    """A folder is the sample library only when the CREDITS.md beside its
+    Movies and TV Shows folders carries the credit line."""
     try:
         with open(os.path.join(folder, "CREDITS.md"), encoding="utf-8") as f:
             return CREDIT_LINE in f.read()
@@ -335,7 +335,10 @@ def card_words(places, walk, suggest, season_like, sample=None):
         if place["label"]:
             labels.add(place["label"])
         for folder in suggest(walk(place["path"])):
-            top = os.path.dirname(folder.path)
+            # The suggested folder is the library's Movies or TV Shows folder,
+            # or, when the library sits on the card as one folder, the
+            # library itself: look for the credits in it first, then above it.
+            top = folder.path if _is_sample_library(folder.path) else os.path.dirname(folder.path)
             public = _is_sample_library(top)
             for dirpath, dirnames, filenames in os.walk(folder.path):
                 for name in dirnames + filenames:

@@ -1,6 +1,6 @@
 # Sample library
 
-A small library of Blender open movies, used instead of anyone's own films for running the app, examples and public screenshots. It lives outside the repo, in the home folder (`~/Videos/kettle-sample-library`) or at the top of a memory card, with its `CREDITS.md` beside `Movies` and `TV Shows`; no media is ever committed. Automated test files keep invented names (see `CLAUDE.md`).
+A small library of Blender open movies, used instead of anyone's own films for running the app, examples and public screenshots. It lives outside the repo, in the home folder (`~/Videos/kettle-sample-library`) or on a memory card, either as that one folder or with its contents at the top of the card; `CREDITS.md` always stays beside `Movies` and `TV Shows`; no media is ever committed. Automated test files keep invented names (see `CLAUDE.md`).
 
 Every film is by the Blender Foundation / Blender Studio, under a Creative Commons Attribution licence. Any screenshot that shows this content carries the credit line:
 
