@@ -18,12 +18,17 @@ socket:
   - on waking after the jump: the film is back at that spot, still paused,
     and "Paused" with the times is on screen
   - on waking with no jump: nothing moves
-  - A (Space) then plays on from the spot
+  - A (Space) then plays on from 5 seconds before the spot (resume after
+    sleep goes back 5 seconds), and a later normal pause and play doesn't
+    rewind
+  - a spot under 5 seconds plays from the beginning, and two sleeps before
+    playing rewind once
   - quitting still saves mpv's resume position, and the log holds no errors
 
 Run from the repo root:  python3 tests/sleep_pause_mpv_check.py
 """
 
+import re
 import shutil
 import subprocess
 import sys
@@ -39,9 +44,11 @@ from backend import mpv, sleep_pause  # noqa: E402
 from backend.settings import load_settings  # noqa: E402
 from tests.mpv_quit_check import HEADLESS, Mpv  # noqa: E402
 from tests.playback_controls_mpv_check import errors  # noqa: E402
-from tests.test_sleep_pause import write_fake_monitor  # noqa: E402
+from tests.test_sleep_pause import SLEEP, WAKE  # noqa: E402
 
 CLIP_SECONDS = 120
+# Kettle's rewind (backend/mpv_scripts/resume_rewind.lua, REWIND_SECONDS).
+REWIND = 5
 
 failures = []
 
@@ -63,6 +70,29 @@ def make_clip(work):
     return clip
 
 
+def write_cycling_monitor(folder):
+    """A stand-in gdbus like tests/test_sleep_pause.py's, for any number of
+    sleeps: prints the sleep message when the file 'sleep' appears and the
+    wake message when 'wake' appears, removing each file as it goes."""
+    tool = folder / "gdbus"
+    tool.write_text(
+        f"#!{sys.executable}\n"
+        "import pathlib, sys, time\n"
+        "here = pathlib.Path(__file__).parent\n"
+        "print('Monitoring signals on object /org/freedesktop/login1', flush=True)\n"
+        "while True:\n"
+        f"    for name, line in (('sleep', {SLEEP!r}), ('wake', {WAKE!r})):\n"
+        "        while not (here / name).exists():\n"
+        "            time.sleep(0.02)\n"
+        "        (here / name).unlink()\n"
+        "        sys.stdout.write(line)\n"
+        "        sys.stdout.flush()\n",
+        encoding="utf-8",
+    )
+    tool.chmod(0o755)
+    return tool
+
+
 def wait_for(test, timeout=5.0):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -76,7 +106,7 @@ def run(command, clip, work, name, drive):
     """Play clip as the app does, with a stand-in gdbus in its own folder."""
     folder = work / name
     folder.mkdir()
-    monitor = write_fake_monitor(folder)
+    monitor = write_cycling_monitor(folder)
     control = folder / "mpv.sock"
     log = folder / "mpv.log"
     extra = [f"--watch-later-dir={work / 'watch_later'}", *HEADLESS]
@@ -120,9 +150,57 @@ def drive_jump(m, folder):
     m.command("keypress", "SPACE")
     time.sleep(1.5)
     position = m.get("time-pos") or 0
-    check(m.get("pause") is False and spot + 0.5 < position < spot + 3,
-          f"A plays on from the spot ({position:.1f} s, spot {spot:.1f} s)")
+    check(m.get("pause") is False and spot - REWIND + 0.5 < position < spot - REWIND + 3,
+          f"A plays on from {REWIND} s before the spot ({position:.1f} s, spot {spot:.1f} s)")
+    # A normal pause and play afterwards: no rewind.
+    m.command("keypress", "SPACE")
+    wait_for(lambda: m.get("pause") is True)
+    paused_at = m.get("time-pos") or 0
+    time.sleep(0.5)
+    m.command("keypress", "SPACE")
+    time.sleep(1)
+    position = m.get("time-pos") or 0
+    check(m.get("pause") is False and paused_at + 0.5 < position < paused_at + 2,
+          f"a normal pause and play later: no rewind ({position:.1f} s, paused at {paused_at:.1f} s)")
     drive_jump.spot = spot  # run() then quits, as B does
+
+
+def sleep_and_wake(m, folder):
+    (folder / "sleep").touch()
+    check(wait_for(lambda: m.get("pause") is True), "about to sleep: mpv is paused")
+    wait_for(lambda: not (folder / "sleep").exists())
+    (folder / "wake").touch()
+    wait_for(lambda: not (folder / "wake").exists())
+    # The wake's watch is over: the film kept, the rewind told, and the next
+    # sleep message is read at once.
+    time.sleep(sleep_pause.WAKE_GUARD_SECONDS + 0.5)
+
+
+def drive_early(m, folder):
+    """Asleep within the film's first seconds: play starts from the beginning."""
+    m.command("seek", 2, "absolute", "exact")
+    time.sleep(0.3)
+    sleep_and_wake(m, folder)
+    spot = m.get("time-pos") or 0
+    m.command("keypress", "SPACE")
+    time.sleep(1)
+    position = m.get("time-pos") or 0
+    check(spot < REWIND and m.get("pause") is False and position < 1.6,
+          f"a spot under {REWIND} s plays from the beginning ({position:.1f} s, spot {spot:.1f} s)")
+
+
+def drive_twice(m, folder):
+    """Two sleeps before playing: one rewind, not two."""
+    m.command("seek", 40, "absolute", "exact")
+    time.sleep(0.3)
+    sleep_and_wake(m, folder)
+    spot = m.get("time-pos") or 0
+    sleep_and_wake(m, folder)
+    m.command("keypress", "SPACE")
+    time.sleep(1)
+    position = m.get("time-pos") or 0
+    check(m.get("pause") is False and spot - REWIND < position < spot - REWIND + 2,
+          f"two sleeps, then play: rewinds {REWIND} s once ({position:.1f} s, spot {spot:.1f} s)")
 
 
 def drive_still(m, folder):
@@ -155,6 +233,9 @@ def main():
         check(result["ok"], "mpv closed normally")
         check("pause on sleep: going to sleep; film paused at" in log, "the mpv log says where it paused")
         check("pause on sleep: the film had moved to" in log, "the mpv log says the film was put back")
+        check(log.count(f"after sleep: the next play starts {REWIND} s earlier") == 1
+              and re.search(r"after sleep: [\d.]+ s -> [\d.]+ s", log) is not None,
+              "the mpv log says the first play after waking was rewound")
         spot = f"{int(drive_jump.spot) // 60:02d}:{int(drive_jump.spot) % 60:02d}"
         check(f"pause on sleep: shown: Paused | 00:{spot} / 00:02:00" in log,
               "on waking: Paused with the times of the spot is on screen")
@@ -166,6 +247,16 @@ def main():
         result, log = run(command, clip, work, "still", drive_still)
         check(result["ok"], "mpv closed normally (no jump)")
         check("had moved" not in log, "no jump: the log says nothing was moved")
+
+        result, log = run(command, clip, work, "early", drive_early)
+        check(result["ok"], "mpv closed normally (early spot)")
+        check("after sleep:" in log and " -> 0.0 s" in log, "early spot: the log says it went back to the start")
+
+        result, log = run(command, clip, work, "twice", drive_twice)
+        check(result["ok"], "mpv closed normally (two sleeps)")
+        rewinds = len(re.findall(r"after sleep: [\d.]+ s -> ", log))
+        check(rewinds == 1, f"two sleeps: the log shows one rewind ({rewinds})")
+        check(not errors(log), f"no errors in the mpv log ({errors(log)})")
 
     print("FAILED: " + "; ".join(failures) if failures else "all sleep pause checks passed")
     return 1 if failures else 0

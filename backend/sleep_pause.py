@@ -17,7 +17,9 @@ system bus, read with the system's gdbus tool, and holds a short sleep
   go and the spot is remembered;
 - woken up: the lock is taken again, and for a few seconds, if the film has
   moved away from that spot while still paused, it is put back there, and
-  mpv's usual "Paused" text shows. Pressing play continues from the spot.
+  mpv's usual "Paused" text shows. The first play after that starts a few
+  seconds before the spot, as a resume from Continue watching does (the
+  rewind is Kettle's mpv script, told here once the film is paused).
 
 Limits: the watch after waking lasts WAKE_GUARD_SECONDS, so a jump later
 than that is not put back, and a film that is playing again (taken to be
@@ -53,6 +55,10 @@ MOVED_SECONDS = 1.0
 # The same words and time as pressing A (backend/mpv_scripts/playback_controls.lua).
 PAUSED_TEXT = "Paused\n${time-pos} / ${duration}"
 PAUSED_TEXT_MS = 3000
+# Tells Kettle's rewind script (backend/mpv_scripts/resume_rewind.lua) that
+# the next play is the first after a wake, so it starts a few seconds
+# earlier. The seconds themselves live only in that script.
+WAKE_MESSAGE = "kettle-wake-rewind"
 
 ASK_TIMEOUT = 1.0
 
@@ -224,6 +230,7 @@ class SleepPause:
             return
         self._write(f"{LOG_PREFIX} woken up; keeping the film at {spot:.1f} s")
         shown = False
+        told = False
         deadline = time.monotonic() + self._guard
         while not self._stopped.is_set():
             reached, paused = ask(self._socket, ["get_property", "pause"])
@@ -231,9 +238,16 @@ class SleepPause:
                 return  # mpv has closed
             if paused is not True:
                 return  # the viewer pressed play: their film from here
+            if not told:
+                # Paused at its spot: the first play from here starts a few
+                # seconds earlier (backend/mpv_scripts/resume_rewind.lua).
+                ask(self._socket, ["script-message", WAKE_MESSAGE])
+                told = True
             _, position = ask(self._socket, ["get_property", "time-pos"])
             position = _seconds(position)
-            if position is not None and abs(position - spot) > MOVED_SECONDS:
+            if (position is not None and abs(position - spot) > MOVED_SECONDS
+                    and ask(self._socket, ["get_property", "pause"])[1] is True):
+                # Still paused (asked again): never undo play's own rewind.
                 ask(self._socket, ["seek", spot, "absolute+exact"])
                 self._write(f"{LOG_PREFIX} the film had moved to {position:.1f} s; put back at {spot:.1f} s")
                 shown = False

@@ -1384,3 +1384,15 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Builder's choices** (decided, within the designer's rule): the answer must be the word `yes` (a `y` uploads nothing), so a reflex keypress can't publish; the upload passes `--latest=false` as well as `--prerelease`, and `--verify-tag`, so `gh` never makes a tag of its own from `main`; and Check for updates also refuses an answer marked pre-release or draft, as the one-file installer already does, although GitHub's "latest" never gives one.
 
 **Reason:** users get only what was tested on the devices, a release can only go public with the designer's explicit yes, and nothing about publishing is stored in the repo or on the devices.
+
+## 2026-12-01 — Resume after sleep goes back 5 seconds (the resume-after-sleep work)
+
+**Decision:** the first play after the device wakes starts 5 seconds before the spot the film was paused at (never before the start), like a resume from Continue watching. The rewind lives in Kettle's existing rewind script, `backend/mpv_scripts/resume_rewind.lua`, beside the resume rewind and reading the same `REWIND_SECONDS`, so the value is set in one place. On waking, once the film is known to be paused, the sleep pause (`backend/sleep_pause.py`) sends mpv the script message `kettle-wake-rewind`; the script marks "the next play rewinds", and the first time `pause` turns off it seeks back and clears the mark.
+
+- **Why in the script, not the backend:** the viewer may press play long after the 3-second watch on waking. The script sees the play the moment it happens, so the screen keeps the exact spot until then, and the backend needs no watch for the rest of the film.
+- **Once only:** a later pause and play is a normal one. A second sleep before playing sets the same mark again, so it still rewinds once. If the viewer stops instead, mpv saves the spot and the resume rewind applies next time, once; the mark goes with that mpv.
+- **The put-back on waking asks again that the film is still paused** before moving it, so it never undoes the rewind when play is pressed at that moment.
+- **Only with resume on** (the default; `resume` is a `settings.json` option, not on screen): the script is passed to mpv only then (see "Resume"). With resume off, a film plays on from the spot after a wake, as before.
+- **Tests:** `tests/test_sleep_pause.py` (the message is sent once per wake, only while paused, never without a sleep; the 5 seconds set once and used by both rewinds); `tests/sleep_pause_mpv_check.py` with the real mpv (5 seconds back after waking, from the start under 5 seconds, no rewind on a normal pause, one rewind after two sleeps).
+
+**Nova risk:** as for the sleep pause: where `gdbus` is missing on Armada, neither the pause nor this rewind runs; the mpv log's `pause on sleep:` lines say which.

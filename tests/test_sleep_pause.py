@@ -83,6 +83,8 @@ class FakeMpv:
         if name == "show-text":
             self.shown.append(args[0])
             return None, "success"
+        if name == "script-message":
+            return None, "success"
         return None, "invalid parameter"
 
     def close(self):
@@ -200,6 +202,92 @@ class AroundSleepTest(unittest.TestCase):
     def test_other_lines_change_nothing(self):
         self.watch.handle("The name org.freedesktop.login1 is owned by :1.9\n")
         self.assertEqual(self.mpv.commands, [])
+
+
+WAKE_REWIND = ["script-message", sleep_pause.WAKE_MESSAGE]
+
+
+class RewindAfterWakeTest(unittest.TestCase):
+    """Resume after sleep goes back 5 seconds: the sleep pause tells Kettle's
+    rewind script once the film is paused at its spot, and the script makes
+    the first play from there start earlier (with the real mpv in
+    tests/sleep_pause_mpv_check.py)."""
+
+    setUp = AroundSleepTest.setUp
+    tearDown = AroundSleepTest.tearDown
+
+    def test_after_waking_paused_at_the_spot_the_next_play_is_told_to_rewind(self):
+        self.watch.handle(SLEEP)
+        self.mpv.state["time-pos"] = 0.0
+        self.watch.handle(WAKE)
+        self.assertIs(self.mpv.state["pause"], True)
+        self.assertAlmostEqual(self.mpv.state["time-pos"], 62.0)
+        self.assertEqual(self.mpv.commands.count(WAKE_REWIND), 1)
+
+    def test_waking_without_a_sleep_is_never_told_to_rewind(self):
+        # A wake message with no sleep before it (as after a normal pause):
+        # no spot, so nothing is sent.
+        self.mpv.state["pause"] = True
+        self.watch.handle(WAKE)
+        self.assertNotIn(WAKE_REWIND, self.mpv.commands)
+
+    def test_a_film_already_playing_on_waking_is_not_told_to_rewind(self):
+        self.watch.handle(SLEEP)
+        self.mpv.state["pause"] = False  # played before the wake was handled
+        self.watch.handle(WAKE)
+        self.assertNotIn(WAKE_REWIND, self.mpv.commands)
+
+    def test_two_sleeps_before_playing_tell_the_same_one_rewind(self):
+        # The script keeps one "next play rewinds" mark, so telling it twice
+        # still rewinds once (tests/sleep_pause_mpv_check.py plays it).
+        for _ in range(2):
+            self.watch.handle(SLEEP)
+            self.watch.handle(WAKE)
+        self.assertEqual(self.mpv.commands.count(WAKE_REWIND), 2)
+        self.assertAlmostEqual(self.mpv.state["time-pos"], 62.0)
+
+    def test_the_put_back_never_undoes_plays_rewind(self):
+        # The film moved, then the viewer presses play (and the script
+        # rewinds) between the wake's two looks: it is not put back.
+        self.watch.handle(SLEEP)
+        self.mpv.state["time-pos"] = 0.0
+        run = self.mpv._run
+
+        def play_after_position(command):
+            answer = run(command)
+            if command == ["get_property", "time-pos"] and WAKE_REWIND in self.mpv.commands:
+                self.mpv.state["pause"] = False
+                self.mpv.state["time-pos"] = 57.0
+            return answer
+
+        self.mpv._run = play_after_position
+        self.watch.handle(WAKE)
+        self.assertNotIn("seek", [c[0] for c in self.mpv.commands])
+        self.assertAlmostEqual(self.mpv.state["time-pos"], 57.0)
+
+
+class OneRewindValueTest(unittest.TestCase):
+    """The 5 seconds are set once, in Kettle's rewind script, and both the
+    resume from Continue watching and the play after a wake use them."""
+
+    SCRIPT = mpv.RESUME_REWIND_SCRIPT.read_text()
+
+    def test_set_once_to_five_seconds(self):
+        self.assertEqual(self.SCRIPT.count("REWIND_SECONDS ="), 1)
+        self.assertIn("local REWIND_SECONDS = 5\n", self.SCRIPT)
+
+    def test_both_rewinds_use_it(self):
+        self.assertEqual(self.SCRIPT.count("rewound("), 3)  # its definition, the resume, the wake
+        resume, wake = self.SCRIPT.split("mp.register_script_message(", 1)
+        self.assertIn("rewound(seconds)", resume.split('mp.add_hook("on_load"', 1)[1])
+        self.assertIn("rewound(position)", wake)
+
+    def test_the_wake_message_matches_the_script(self):
+        self.assertIn(f'local WAKE_MESSAGE = "{sleep_pause.WAKE_MESSAGE}"', self.SCRIPT)
+
+    def test_no_other_rewind_value_in_the_backend(self):
+        source = (Path(sleep_pause.__file__)).read_text()
+        self.assertNotIn("REWIND_SECONDS", source)
 
 
 class MpvGoneTest(unittest.TestCase):
