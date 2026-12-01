@@ -1422,3 +1422,12 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **Conflicts at merge:** joining two independent additions is fixed and merged; anything that changes tested code is fixed on the branch and the card goes back to Ready for testing, unmerged.
 - **Transition:** cards already merged and in Ready for testing are only closed when moved to Done. The testing-before-main work itself was merged the old way.
 - **Tests:** `tests/test_board_pull_requests.py` (a stand-in `gh` and `git`), `tests/test_board_script.py`, `tests/test_handbook_sizes.py`.
+
+## 2026-12-01 — The sample library's titles are public, even on a memory card (the sample-titles work)
+
+**Decision:** the privacy checks leave the sample library's own names out of the private words wherever the films are. One function in the privacy guard (`card_words`) collects the private names on the cards, and both the guard's `build` step and the storage spike's check use it, so the rule lives in one place. Inside a library folder whose `CREDITS.md` carries the credit line "(CC) Blender Foundation | studio.blender.org", a name is public only when its whole path from that folder matches the tree in `docs/sample-library.md` ("What's in it"); a `<language>` placeholder stands for one plain word. That tree is the one list.
+
+- **Why so narrow:** this loosens a privacy check. A sample title anywhere else on a card, a name that only contains one, a film added inside the sample library, or a name that differs from the tree by one character all stay private. Card labels keep their handling (on the Nova the card's label is the device's name).
+- **Why the credits file:** it is what marks the folder as the sample library without naming a place; it already exists beside the films, and the credit line is required on everything that shows them.
+- **Keeping it in step:** a file added to the library has to be added to the tree, or it counts as private and the check says so.
+- **Tests:** `tests/test_privacy_guard.py` (`SampleLibrary`, with an invented library and invented names), and `tests/storage_privacy_check.py` on the real card.
