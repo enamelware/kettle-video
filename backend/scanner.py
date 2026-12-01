@@ -4,8 +4,9 @@
 """Recursive folder scan + video extension filter. Pure logic, no HTTP awareness."""
 
 import os
-import stat as stat_module
 from pathlib import Path
+
+from backend.parsed_library import folder_problem
 
 VIDEO_EXTENSIONS = {
     ".mp4", ".mkv", ".avi", ".mov", ".webm", ".m4v",
@@ -24,24 +25,10 @@ def _not_found(label: str, root: str, reason: str) -> dict:
 def scan_source(label: str, root: str) -> dict:
     root_path = Path(root)
 
-    # Path.exists()/is_dir() swallow PermissionError and just report False,
-    # so check explicitly to tell "doesn't exist" apart from "can't read it".
-    try:
-        st = os.stat(root_path)
-    except FileNotFoundError:
-        return _not_found(label, root, "does not exist")
-    except NotADirectoryError:
-        return _not_found(label, root, "is not a folder")
-    except PermissionError:
-        return _not_found(label, root, "permission denied")
-
-    if not stat_module.S_ISDIR(st.st_mode):
-        return _not_found(label, root, "is not a folder")
-
-    try:
-        os.listdir(root_path)
-    except PermissionError:
-        return _not_found(label, root, "permission denied")
+    # The same three reasons the rest of the app gives (one copy of the check).
+    problem = folder_problem(root)
+    if problem:
+        return _not_found(label, root, problem)
 
     groups = []
     for dirpath, dirnames, filenames in os.walk(root_path):
