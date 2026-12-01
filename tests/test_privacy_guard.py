@@ -530,6 +530,8 @@ class SampleLibraryInTheSpikeCheck(unittest.TestCase):
     a page naming the private film, or a name that only contains a sample
     title, fails (the sample-titles work)."""
 
+    LIBRARY = ""  # the library's contents at the top of the card
+
     def setUp(self):
         spike = str(ROOT / "spikes" / "storage")
         sys.path.insert(0, spike)
@@ -540,14 +542,15 @@ class SampleLibraryInTheSpikeCheck(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = tmp.name
         card = os.path.join(self.tmp, "WREN")
+        library = os.path.join(card, self.LIBRARY) if self.LIBRARY else card
         for rel in SampleLibrary.SAMPLE + (
                 "Movies/Quillmoor (1999)/Quillmoor.mkv",
                 "Movies/Fernhollow (2004) Extended/Fernhollow (2004) Extended.mkv"):
-            path = os.path.join(card, rel)
+            path = os.path.join(library, rel)
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "wb") as f:
                 f.truncate(privacy_check.finder.MIN_VIDEO_BYTES)
-        Path(card, "CREDITS.md").write_text(CREDITS, encoding="utf-8")
+        Path(library, "CREDITS.md").write_text(CREDITS, encoding="utf-8")
         doc = Path(self.tmp, "sample-library.md")
         doc.write_text(INVENTED_DOC, encoding="utf-8")
         home = os.path.join(self.tmp, "home")
@@ -581,6 +584,15 @@ class SampleLibraryInTheSpikeCheck(unittest.TestCase):
     def test_a_name_that_only_contains_a_sample_title_fails(self):
         code, out = self.run_check("Notes on Fernhollow (2004) Extended\n")
         self.assertEqual(code, 1, out)
+
+
+class SampleLibraryFolderInTheSpikeCheck(SampleLibraryInTheSpikeCheck):
+    """The same three cases with the whole library folder copied to the top
+    of the card as it is (docs/sample-library.md allows both), read by the
+    spike's own folder finder: the credits sit in the suggested folder
+    itself, not above it."""
+
+    LIBRARY = "kettle-sample-library"
 
 
 class WhereItRuns(unittest.TestCase):
