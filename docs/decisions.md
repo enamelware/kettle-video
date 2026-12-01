@@ -1409,3 +1409,16 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **Tests:** `tests/test_sleep_pause.py` (the message is sent once per wake, only while paused, never without a sleep; the 5 seconds set once and used by both rewinds); `tests/sleep_pause_mpv_check.py` with the real mpv (5 seconds back after waking, from the start under 5 seconds, no rewind on a normal pause, one rewind after two sleeps).
 
 **Nova risk:** as for the sleep pause: where `gdbus` is missing on Armada, neither the pause nor this rewind runs; the mpv log's `pause on sleep:` lines say which.
+
+## 2026-12-01 — Testing before main (the testing-before-main work)
+
+**Decision:** Kettle Video follows the handbook's "Testing before main" (handbook 1.2.0, `enamelware:operations`). /next ends a build with the issue's pull request open (body `Refs #N`, never "Closes") and the card in Ready for testing; nothing is merged. The designer tries the branch with Settings › About › "Try a branch", then "Back to main". Moving the card to Done is the approval: every /next starts with a merge step that brings the branch up to date with `main`, runs the quick check (and the full check on an L, only if `main` moved), squash-merges the pull request as one `Refs #N: <summary>` commit, deletes the branch and closes the issue.
+
+- **Through the board script only:** `scripts/board.sh` opens, lists, merges and closes pull requests, and refuses a card outside Done, another repository's card, a pull request built on an unmerged branch, or a branch on GitHub that differs from the one checked. Every direct pull request command that changes something asks first (`.claude/settings.json`).
+- **Dependencies:** an issue needing an unmerged one is built on top of its branch, its pull request targets that branch, and it is pointed at `main` when that one merges. An Enamel change counts only once it is merged and released.
+- **Bundles:** one pull request with a `Refs #M` line per issue; once every card is in Done, `main` gets one commit per issue and the pull request is closed with a note (GitHub can't make one pull request into several commits).
+- **Series:** each built on top of the one before, reviewed together on the last branch, then tested and merged in order.
+- **/tidy:** one branch and one pull request per run, merged when its card is in Done.
+- **Conflicts at merge:** joining two independent additions is fixed and merged; anything that changes tested code is fixed on the branch and the card goes back to Ready for testing, unmerged.
+- **Transition:** cards already merged and in Ready for testing are only closed when moved to Done. The testing-before-main work itself was merged the old way.
+- **Tests:** `tests/test_board_pull_requests.py` (a stand-in `gh` and `git`), `tests/test_board_script.py`, `tests/test_handbook_sizes.py`.

@@ -109,7 +109,7 @@ scripts/test.sh check NAME      # one slower check, tests/NAME.py
 scripts/test.sh checks          # every tests/*_check.py
 ```
 
-**Quick** is what every issue runs (aim: under 2 minutes). It runs the unit suite without the four timing tests (marked `@full_only`, from `tests/full_only.py`), and alongside it the browser checks for the screens the change touches: the ones named, such as `scripts/test.sh home_shell_check`, plus any `tests/*_check.py` the change itself adds or edits compared with `main`. **Full** (`scripts/test.sh full`, or `all`) runs everything, timings included, before any version bump or release and once at the end of `/next all` if anything was merged.
+**Quick** is what every issue runs (aim: under 2 minutes). It runs the unit suite without the four timing tests (marked `@full_only`, from `tests/full_only.py`), and alongside it the browser checks for the screens the change touches: the ones named, such as `scripts/test.sh home_shell_check`, plus any `tests/*_check.py` the change itself adds or edits compared with `main`. **Full** (`scripts/test.sh full`, or `all`) runs everything, timings included, before any version bump or release and once at the end of `/next all` if its merge step merged anything.
 
 A pass is remembered against the exact code (every file git would commit, uncommitted ones included), in git's own folder (`.git/kettle-test-results/`), so running the same thing again on the same code says it already passed instead of running it twice. A full pass counts for everything; `--again` runs it anyway.
 

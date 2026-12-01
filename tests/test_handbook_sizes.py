@@ -114,15 +114,16 @@ class TheFullCheckRunsOnce(unittest.TestCase):
         # The only mention of the command is the line that forbids it.
         self.assertEqual(self.test_checker.count("scripts/test.sh full"), 1)
 
-    def test_the_builder_runs_it_in_the_merge_step(self):
-        merge = step(self.next_md, 9)
-        self.assertIn("**Size L: the full check, once.**", merge)
-        self.assertIn("`scripts/test.sh full`", merge)
-        self.assertLess(merge.index("the full check, once"), merge.index("git merge --squash"))
+    def test_the_builder_runs_it_before_the_pull_request_opens(self):
+        opening = step(self.next_md, 9)
+        self.assertIn("**Size L: the full check, once.**", opening)
+        self.assertIn("`scripts/test.sh full`", opening)
+        self.assertLess(opening.index("the full check, once"), opening.index("scripts/board.sh pr-open"))
+        self.assertIn("Nothing is merged here", opening)
 
     def test_a_failing_full_check_goes_back_to_the_agents(self):
         merge = step(self.next_md, 9)
-        self.assertIn("If it fails, nothing is merged", merge)
+        self.assertIn("If it fails, nothing is opened", merge)
         self.assertIn("go back to step 8", merge)
         self.assertIn("This counts as one of the 2 fix rounds", merge)
         batch = section(self.next_md, "\n## Batch mode")
@@ -144,6 +145,7 @@ class TheFullCheckRunsOnce(unittest.TestCase):
     def test_the_table_says_once_by_the_builder(self):
         table = section(self.next_md, "\n## Size and path\n")
         self.assertIn("`scripts/test.sh full` once, run by the builder in step 9", table)
+        self.assertIn("the merge step runs it again only if `main` moved since", table)
         self.assertIn("(never by test-checker)", table)
 
 

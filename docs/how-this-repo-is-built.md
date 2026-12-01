@@ -12,7 +12,7 @@ Every piece of work is a GitHub issue and a card on a planning board. The board 
 - **Ready for dev**: approved by the designer and waiting to be built, top of the column first.
 - **Building**: being built on its own branch, with one progress comment on the issue that is kept up to date.
 - **More to do**: tried by the designer and sent back with feedback; these are built again before anything new.
-- **Ready for testing**: built, checked and merged; waiting for the designer to try it on a device.
+- **Ready for testing**: built and checked, with its pull request open; waiting for the designer to try its branch on a device. Nothing is merged yet.
 - **Done**: tried and approved by the designer; the issue is closed on the next run.
 
 Moving a card to Done is the approval. Nothing else closes an issue.
@@ -22,7 +22,7 @@ Moving a card to Done is the approval. Nothing else closes an issue.
 Three commands drive the work. Each is a written set of steps in [`.claude/commands/`](../.claude/commands).
 
 - **/draft** turns an idea or spec into one or more issues in Drafted. It splits an idea that holds several features into separate issues (a series), labels each with a size, and builds nothing.
-- **/next** builds one issue: it resumes anything interrupted first, then takes the top card from More to do, or else from Ready for dev. It builds on a branch named after the issue, runs the checks the issue's size calls for, merges into `main` only when they pass, and moves the card to Ready for testing with a comment listing what was checked and what to try on a device. `/next all` works through every waiting issue in a row; `/next 3` stops after three.
+- **/next** builds one issue: it resumes anything interrupted first, then takes the top card from More to do, or else from Ready for dev. It builds on a branch named after the issue, runs the checks the issue's size calls for, opens a pull request only when they pass, and moves the card to Ready for testing with a comment listing what was checked, what to try on a device and which branch to pick in Settings › About › "Try a branch". Before anything else, every /next merges into `main` the pull requests of cards the designer moved to Done (testing before main). `/next all` works through every waiting issue in a row; `/next 3` stops after three.
 - **/tidy** is idle work for when nothing is waiting: it adds missing tests or fixes docs that no longer match the code, and proposes refactors as new Drafted issues for the designer to approve.
 
 While building, Claude Code never stops to ask. A choice that can be undone and has a clear best option is made and written on the issue as "Decided: …, Why: …", with the `decided` label, so the designer can review all of them together. Only a few things stop the work (a new dependency or licence question, anything that could touch someone's media or can't be undone, a product change nobody asked for, security or privacy): the issue then gets one plain question and the `blocked` label, and the run moves on.
@@ -43,15 +43,15 @@ A small guard (`.claude/hooks/agent_guard.py`) keeps each agent to the folders a
 
 /draft labels every issue with a size, and the size decides how it is checked.
 
-| Size | What it is | Checks before merging |
+| Size | What it is | Checks before the pull request opens |
 |---|---|---|
 | S | One small change, about three files or fewer, no new screen or component, nothing about data, settings, design tokens, launching, the local server, privacy or licences | the reviewer, and the quick check |
 | M | One feature, one screen or one component | the reviewer, and the quick check |
-| L | Several screens, or a change across the app or the design system | test-checker, then the reviewer, the quick check, and the full check once, just before merging |
+| L | Several screens, or a change across the app or the design system | test-checker, then the reviewer, the quick check, and the full check once, just before the pull request opens |
 
 The quick check runs the privacy guard on every file, the unit tests, and the browser checks for the screens the change touches: the real app in a headless Firefox, driven with the keys a controller sends, at window widths from the smallest the design system supports to very wide. The full check runs every unit test, timings included, and every browser check. It also runs before any release.
 
-A failed check sends the issue back to the builder; after two rounds of fixes that still fail, the issue is blocked with an explanation. An issue that turns out bigger than its label is moved up a size and takes the bigger path. Small neighbouring issues in the same area are built together on one branch, and the issues of a series get one more review of their combined change once the last one is merged.
+A failed check sends the issue back to the builder; after two rounds of fixes that still fail, the issue is blocked with an explanation. An issue that turns out bigger than its label is moved up a size and takes the bigger path. Small neighbouring issues in the same area are built together on one branch, and the issues of a series, each built on top of the one before, get one more review of their combined change once the last one is built; then they are tested and merged in order.
 
 ## What a person still does
 

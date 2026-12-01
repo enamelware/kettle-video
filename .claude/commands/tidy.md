@@ -1,5 +1,5 @@
 ---
-description: Idle work for the Kettle board, run only when the owner starts it (/next all no longer runs it). Has test-writer add up to 2 missing tests or doc fixes (each on its own branch, checked by test-checker and reviewer, merged into main), reported on one "tests" issue in Ready for testing; then has refactor-scout propose up to 3 refactors as Drafted "refactor" issues (on Sonnet; "/tidy deep" runs it on Opus).
+description: Idle work for the Kettle board, run only when the owner starts it (/next all no longer runs it). Has test-writer add up to 2 missing tests or doc fixes (one at a time on the run's branch, each checked by test-checker and reviewer), in one pull request on one "tests" issue in Ready for testing, merged by /next's merge step once the card is in Done; then has refactor-scout propose up to 3 refactors as Drafted "refactor" issues (on Sonnet; "/tidy deep" runs it on Opus).
 argument-hint: "[deep]"
 ---
 
@@ -27,23 +27,25 @@ Follow CLAUDE.md throughout, especially "Hard rules", "How we work" and "How to 
    Then `scripts/board.sh add T` and `scripts/board.sh status T "Ready for testing"` (it goes straight there: there is nothing for the owner to approve first). Create the progress comment (`From: idle work`).
 
 3. **For each proposal k, in order:**
-   - Start from a clean, up-to-date `main` (`git switch main`, `git pull --ff-only`), then `git switch -c issue-T`, `git commit --allow-empty -m "WIP issue-T: improvement k plan"`, `git push -u origin issue-T`. One improvement at a time: the branch is deleted after each merge and started again from `main` for the next.
+   - The first improvement starts from a clean, up-to-date `main` (`git switch main`, `git pull --ff-only`, then `git switch -c issue-T`); later ones carry on on `issue-T`. Then `git commit --allow-empty -m "WIP issue-T: improvement k plan"` and `git push -u origin issue-T`. One improvement at a time, each checked on its own before the next starts.
    - Send `Make k. You are on branch issue-T.` to the same test-writer (SendMessage; a fresh `test-writer` agent with the proposals pasted in if it has gone).
    - `git status --porcelain`: only files in `tests/`, `docs/` and `README.md` may have changed. Anything else counts as unclear: handle as Blocked and end part A.
    - `scripts/test.sh`, then stage those files, commit `WIP issue-T: improvement k code`, push, update the progress comment.
-   - **Checks** (next.md step 8, at most 2 fix rounds): `test-checker` then `reviewer`, each prompted with `Issue #T. Check the change on branch issue-T against main. Round R. Only improvement k in the issue body is on this branch (tests and docs only; the app's behaviour must not change); earlier improvements are already on main. Quick check: scripts/test.sh. Handed over: commit <short commit>, quick check exit code <code>.` The commit and exit code come from the hand-over (next.md step 7, "Hand-over"): with everything committed and pushed, `scripts/test.sh` run on that commit after the last change. On a FAIL, send both verdicts word for word to test-writer as `Fix.`, run the suite, commit and push `WIP issue-T: fixes round R`, hand over again, and check again with the new commit and exit code. A `Report check:` line in a verdict goes on T as one comment, as in next.md step 8.
-   - **Both PASS:** merge as in next.md step 9, committing `Refs #T: Tests and docs k/<total>: <title>`, push `main`, `scripts/branch-done.sh T`, update the progress comment.
-   - **Still FAIL after round 3, or "Needs the owner":** handle as Blocked (next.md, "Blocked"; the card stays in Ready for testing) and end part A, skipping any later proposal.
+   - **Checks** (next.md step 8, at most 2 fix rounds): `test-checker` then `reviewer`, each prompted with `Issue #T. Check the change on branch issue-T against main. Round R. Check only improvement k in the issue body, the change since commit <the branch tip before improvement k> (tests and docs only; the app's behaviour must not change); earlier improvements on this branch already passed. Quick check: scripts/test.sh. Handed over: commit <short commit>, quick check exit code <code>.` The commit and exit code come from the hand-over (next.md step 7, "Hand-over"): with everything committed and pushed, `scripts/test.sh` run on that commit after the last change. On a FAIL, send both verdicts word for word to test-writer as `Fix.`, run the suite, commit and push `WIP issue-T: fixes round R`, hand over again, and check again with the new commit and exit code. A `Report check:` line in a verdict goes on T as one comment, as in next.md step 8.
+   - **Both PASS:** commit anything left as `WIP issue-T: improvement k checked`, push, update the progress comment, and go on to the next improvement.
+   - **Still FAIL after round 3, or "Needs the owner":** take it back out, so the branch only holds checked work: `git restore --source=<the branch tip before improvement k> --staged --worktree .`, commit `WIP issue-T: improvement k left out` and push. Then handle as Blocked (next.md, "Blocked"; the card stays in Ready for testing) and end part A, skipping any later proposal.
    - Note any bug or out-of-date CLAUDE.md that test-writer reported. Never fix them here.
 
-4. **Results comment** on T, once, when part A ends (skip it if you already posted one this run). Plain language:
-   - **Made**: one line per improvement merged, with its commit; one line per improvement blocked or not made, and why.
+4. **Pull request**, once, when part A ends with at least one improvement that passed: as next.md step 9 says (`scripts/board.sh pr-open T main <file>`, body `Refs #T` and one line per improvement). Nothing is merged: when the designer moves T to Done, /next's merge step merges it as one commit, `Refs #T: Tests and docs tidy-up`. A blocked improvement stays out of it (see the Blocked line above).
+
+5. **Results comment** on T, once, when part A ends (skip it if you already posted one this run). Plain language:
+   - **Made**: one line per improvement that passed its checks; one line per improvement blocked or not made, and why.
    - **Verified automatically**: one line per thing checked and its result (suite count, the files changed, nothing outside tests and docs).
    - **Not verified automatically**: "nothing" unless something couldn't be checked.
-   - **Things to try**: open the app, see both tabs list as before, play a film and stop it with B.
+   - **Things to try**: pick `issue-T` in Settings › About › "Try a branch", open the app, see both tabs list as before, play a film and stop it with B, then choose "Back to main". Move the card to Done to merge it.
    - **Checks**: for each improvement, both final verdicts word for word and how many rounds.
    - **Found along the way**: bugs found by a test that failed, and anything in CLAUDE.md that is out of date, each as one line for the owner to decide on. "nothing" if none.
-   If nothing was merged and nothing is blocked, say so and that moving the card to Done closes it.
+   If nothing passed and nothing is blocked, say so and that moving the card to Done closes it (there is no pull request).
    Then update the progress comment to its finished form.
 
 ## B. Refactor proposals (at most 3)
@@ -62,4 +64,4 @@ When run on its own, end with this; from /next all, it goes into the final repor
 
 ## Resume
 
-For an unfinished `tests` issue T: read the issue and its progress comment (it says which improvement and checkpoint). Continue that improvement from its checkpoint on `issue-T` with a fresh test-writer (paste in the proposals from the issue body, then `Make k. You are on branch issue-T; part of it may already be there: finish it.`), then **re-run the quick check before merging**, and both checks only if the code changed since they last passed, as next.md step 0 says. Then carry on with any later proposal in the issue body, post the results comment, and go on to part B. Unclear or broken state: as next.md step 0 says (leave the branch, comment "Blocked", add the label).
+For an unfinished `tests` issue T: read the issue and its progress comment (it says which improvement and checkpoint). Continue that improvement from its checkpoint on `issue-T` with a fresh test-writer (paste in the proposals from the issue body, then `Make k. You are on branch issue-T; part of it may already be there: finish it.`), then **re-run the quick check before the pull request opens**, and both checks only if the code changed since they last passed, as next.md step 0 says. Then carry on with any later proposal in the issue body, post the results comment, and go on to part B. Unclear or broken state: as next.md step 0 says (leave the branch, comment "Blocked", add the label).

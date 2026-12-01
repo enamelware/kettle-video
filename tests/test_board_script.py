@@ -81,6 +81,8 @@ elif args[:2] == ["api", "graphql"]:
     print(json.dumps({"data": {"repository": {"issue": {"projectItems": {"nodes": nodes}}}}}))
 elif args[:2] == ["issue", "view"]:
     print(json.loads(os.environ.get("FAKE_GH_STATES", "{}")).get(args[2], "OPEN"))
+elif args[:2] == ["pr", "list"]:
+    print("[]")  # no open pull requests: cards merged the old way
 """
 
 

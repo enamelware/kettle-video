@@ -7,7 +7,7 @@
 #
 #   scripts/branch-done.sh N
 #
-# /next squashes each branch into one commit on main, so git's own safe
+# /next's merge step squashes each branch into one commit on main, so git's own safe
 # delete (`git branch -d`) never sees it as merged. This is the safe check
 # instead; `git branch -D` itself still asks for approval.
 

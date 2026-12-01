@@ -17,6 +17,27 @@
 #   scripts/board.sh progress N               print issue N's progress comment
 #   scripts/board.sh progress N FILE          create or update it from FILE
 #   scripts/board.sh close-done               close every open issue of this repo whose card is in Done
+#                                             and has no open pull request (merged the old way)
+#
+# Pull requests (testing before main, the handbook's operations skill): an
+# issue's pull request is always the one from its own branch, issue-N.
+#   scripts/board.sh pr N                     print issue N's open pull request: issue, number, base,
+#                                             address, the issues it covers
+#   scripts/board.sh pr-open N BASE FILE      open it from issue-N into BASE (main or issue-M), titled
+#                                             like the issue, body from FILE (with "Refs #N", never
+#                                             "Closes"); prints the address of the one already open
+#   scripts/board.sh to-merge                 this repo's open pull requests whose cards are all in
+#                                             Done: issue, pull request, base, the issues it covers
+#                                             (a bundle's body has a "Refs #M" line per issue)
+#   scripts/board.sh merge N FILE             squash-merge issue N's pull request into main (card in
+#                                             Done, base main, GitHub's branch the same as the local
+#                                             one), with FILE as the one commit's message (first line
+#                                             "Refs #N: <summary>"); points the pull requests built on
+#                                             issue-N at main, then closes the issue (never a bundle)
+#   scripts/board.sh pr-close N FILE          a bundle, pushed to main one commit per issue: close
+#                                             its pull request with FILE as the comment, then every
+#                                             issue it covers, once all their cards are in Done and
+#                                             main on GitHub holds the same files
 #
 # A progress comment starts with the line <!-- kettle-progress -->; FILE must
 # start with it too. There is only ever one per issue: it is edited in place.
@@ -98,6 +119,54 @@ sys.exit(1)
 ' "$NUMBER" "$OWNER"
 }
 
+# This repo's open pull requests from issue branches, one per line:
+# issue number, pull request number, base branch, address, and the issues it
+# covers (the branch's own issue, then every other "Refs #M" in its body: a
+# bundle), comma-separated.
+open_prs() {
+    gh pr list --repo "$REPO" --state open --limit 200 \
+        --json number,headRefName,baseRefName,url,isCrossRepository,body | python3 -c '
+import json, re, sys
+for pr in json.load(sys.stdin):
+    match = re.fullmatch(r"issue-(\d+)", pr.get("headRefName") or "")
+    if match and not pr.get("isCrossRepository"):
+        covers = [match.group(1)]
+        for m in re.findall(r"\bRefs #(\d+)\b", pr.get("body") or ""):
+            if m not in covers:
+                covers.append(m)
+        print(match.group(1), pr["number"], pr["baseRefName"], pr["url"], ",".join(covers), sep="\t")
+'
+}
+
+# Issue N's open pull request (one line, as open_prs), or nothing.
+issue_pr() {
+    open_prs | awk -F'\t' -v n="$1" '$1 == n { print; exit }'
+}
+
+# Whether every issue in a comma-separated list has its card in Done.
+all_done() {
+    local cards="$1" m
+    for m in ${2//,/ }; do
+        printf '%s\n' "$cards" | grep -qx "$m" || return 1
+    done
+}
+
+# This repo's issue numbers whose cards are in Done.
+done_cards() {
+    items_json | python3 -c '
+import json, sys
+repo = sys.argv[1]
+for item in json.load(sys.stdin)["items"]:
+    content = item.get("content") or {}
+    if content.get("repository") == repo and content.get("number") and item.get("status") == "Done":
+        print(content["number"])
+' "$REPO"
+}
+
+in_done() {
+    done_cards | grep -qx "$1"
+}
+
 progress_comment_id() {
     gh api "repos/$REPO/issues/$1/comments" --paginate \
         --jq ".[] | select(.body | startswith(\"$MARKER\")) | .id" | head -n 1
@@ -162,16 +231,14 @@ for item in json.load(sys.stdin)["items"]:
         ;;
     close-done)
         [ "$#" -eq 1 ] || fail "usage: board.sh close-done"
-        done_cards="$(items_json | python3 -c '
-import json, sys
-repo = sys.argv[1]
-for item in json.load(sys.stdin)["items"]:
-    content = item.get("content") or {}
-    if content.get("repository") == repo and content.get("number") and item.get("status") == "Done":
-        print(content["number"])
-' "$REPO")"
+        cards="$(done_cards)"
+        waiting="$(open_prs | cut -f5 | tr ',' '\n')"
         closed=0
-        for n in $done_cards; do
+        for n in $cards; do
+            if printf '%s\n' "$waiting" | grep -qx "$n"; then
+                echo "#$n waits for the merge step (a pull request for it is open)"
+                continue
+            fi
             [ "$(gh issue view "$n" --repo "$REPO" --json state --jq .state)" = "OPEN" ] || continue
             gh issue close "$n" --repo "$REPO" \
                 --comment "Closed by /next: its card is in Done but the issue was still open." >/dev/null
@@ -180,7 +247,88 @@ for item in json.load(sys.stdin)["items"]:
         done
         echo "close-done: $closed closed"
         ;;
+    pr)
+        [ "$#" -eq 2 ] || fail "usage: board.sh pr N"
+        issue_number "$2"
+        issue_pr "$2"
+        ;;
+    pr-open)
+        [ "$#" -eq 4 ] || fail "usage: board.sh pr-open N BASE FILE"
+        issue_number "$2"
+        [ "$3" = "main" ] || [[ "$3" =~ ^issue-[0-9]+$ ]] || fail "the base must be main or issue-M: $3"
+        [ "$3" != "issue-$2" ] || fail "issue-$2 can't be built on itself"
+        [ -f "$4" ] || fail "no such file: $4"
+        grep -q "Refs #$2\b" "$4" || fail "the body must say Refs #$2"
+        ! grep -qiE "\b(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+" "$4" \
+            || fail "the body must not close an issue (only the merge step does)"
+        existing="$(issue_pr "$2")"
+        if [ -n "$existing" ]; then
+            printf '%s\n' "$existing" | cut -f4
+            exit 0
+        fi
+        title="$(gh issue view "$2" --repo "$REPO" --json title --jq .title)"
+        gh pr create --repo "$REPO" --head "issue-$2" --base "$3" --title "$title" --body-file "$4"
+        ;;
+    to-merge)
+        [ "$#" -eq 1 ] || fail "usage: board.sh to-merge"
+        cards="$(done_cards)"
+        open_prs | while IFS=$'\t' read -r n pr base url covers; do
+            if all_done "$cards" "$covers"; then
+                printf '%s\t%s\t%s\t%s\n' "$n" "$pr" "$base" "$covers"
+            fi
+        done
+        ;;
+    merge)
+        [ "$#" -eq 3 ] || fail "usage: board.sh merge N FILE"
+        issue_number "$2"
+        [ -f "$3" ] || fail "no such file: $3"
+        subject="$(head -n 1 "$3")"
+        [[ "$subject" == "Refs #$2: "?* ]] || fail "the message must start with \"Refs #$2: <summary>\""
+        in_done "$2" || fail "issue #$2's card is not in Done; nothing merged"
+        line="$(issue_pr "$2")"
+        [ -n "$line" ] || fail "issue #$2 has no open pull request"
+        pr="$(printf '%s\n' "$line" | cut -f2)"
+        base="$(printf '%s\n' "$line" | cut -f3)"
+        [ "$(printf '%s\n' "$line" | cut -f5)" = "$2" ] \
+            || fail "issue #$2's pull request is a bundle; it lands one commit per issue (pr-close)"
+        [ "$base" = "main" ] || fail "issue #$2 is built on $base, which isn't merged yet; nothing merged"
+        git fetch --quiet origin
+        local_tip="$(git rev-parse --verify --quiet "refs/heads/issue-$2")" || fail "no local branch issue-$2"
+        [ "$local_tip" = "$(git rev-parse "refs/remotes/origin/issue-$2")" ] \
+            || fail "issue-$2 on GitHub differs from the local branch; push it first"
+        gh pr merge "$pr" --repo "$REPO" --squash --match-head-commit "$local_tip" \
+            --subject "$subject" --body "$(tail -n +2 "$3" | sed '/./,$!d')"
+        commit="$(gh pr view "$pr" --repo "$REPO" --json mergeCommit --jq .mergeCommit.oid)"
+        open_prs | while IFS=$'\t' read -r n other b url covers; do
+            [ "$b" = "issue-$2" ] || continue
+            gh pr edit "$other" --repo "$REPO" --base main >/dev/null
+            echo "pull request #$other (issue #$n) now points at main"
+        done
+        gh issue close "$2" --repo "$REPO" \
+            --comment "Merged into main by /next as ${commit:0:7}, from pull request #$pr." >/dev/null
+        echo "#$2 merged as ${commit:0:7} and closed"
+        ;;
+    pr-close)
+        [ "$#" -eq 3 ] || fail "usage: board.sh pr-close N FILE"
+        issue_number "$2"
+        [ -f "$3" ] || fail "no such file: $3"
+        line="$(issue_pr "$2")"
+        [ -n "$line" ] || fail "issue #$2 has no open pull request"
+        covers="$(printf '%s\n' "$line" | cut -f5)"
+        all_done "$(done_cards)" "$covers" || fail "not every card of $covers is in Done; nothing closed"
+        git fetch --quiet origin
+        git diff --quiet origin/main "refs/remotes/origin/issue-$2" \
+            || fail "main on GitHub doesn't hold issue-$2's files yet; nothing closed"
+        gh pr close "$(printf '%s\n' "$line" | cut -f2)" --repo "$REPO" --comment "$(cat "$3")" >/dev/null
+        echo "pull request for #$2 closed"
+        for m in ${covers//,/ }; do
+            [ "$(gh issue view "$m" --repo "$REPO" --json state --jq .state)" = "OPEN" ] || continue
+            gh issue close "$m" --repo "$REPO" \
+                --comment "Merged into main by /next, one commit per issue (Refs #$m)." >/dev/null
+            echo "#$m closed"
+        done
+        ;;
     *)
-        fail "usage: board.sh list | add N | status N COLUMN | label N add|remove NAME | progress N [FILE] | close-done"
+        fail "usage: board.sh list | add N | status N COLUMN | label N add|remove NAME | progress N [FILE] | close-done | pr N | pr-open N BASE FILE | to-merge | merge N FILE | pr-close N FILE"
         ;;
 esac

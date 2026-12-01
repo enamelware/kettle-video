@@ -1,12 +1,12 @@
 # Releasing Kettle Video
 
-How a set of tested changes becomes a release that users get. Issues are built, merged into `main` and tested one by one on development copies; installed copies never see `main`. They only see GitHub releases, and only the one GitHub marks as the **latest**. The designer decides by hand when a release is made and when it becomes the latest; no script ever does that.
+How a set of tested changes becomes a release that users get. Issues are built and tested one by one on their own branches on development copies, and merged into `main` only once tested (the handbook's "Testing before main"); installed copies never see `main`. They only see GitHub releases, and only the one GitHub marks as the **latest**. The designer decides by hand when a release is made and when it becomes the latest; no script ever does that.
 
 The rule behind this checklist is in `docs/decisions.md` ("Releases go up as pre-releases; the designer marks the latest"), and the flow in `docs/spec.md` ("Releasing").
 
 ## Checklist
 
-1. **Ready on main.** Every change meant for this release is merged into `main` and was tested on the devices. `scripts/test.sh full` passes on `main`, and `python3 tools/release_check.py` finds nothing (`docs/dev-environment.md`, "Release check").
+1. **Ready on main.** Every change meant for this release was tested on the devices and is merged into `main`. `scripts/test.sh full` passes on `main`, and `python3 tools/release_check.py` finds nothing (`docs/dev-environment.md`, "Release check"). This pre-release check is never skipped: it is the first time the separately tested issues run together.
 2. **CHANGELOG entry.** Add `## <version>` at the top of `CHANGELOG.md`, in plain words for users. It becomes the release's text.
 3. **Version bump.** Put the new version in `VERSION`. Commit both on `main` and push.
 4. **Tag.** `git tag v<version>`, then `git push origin v<version>`. The tag must be on GitHub before the upload.
