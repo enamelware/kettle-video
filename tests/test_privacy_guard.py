@@ -14,6 +14,8 @@ the real list is never read.
 Run: scripts/test.sh unit tests.test_privacy_guard
 """
 
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -502,6 +504,84 @@ class SampleLibrary(unittest.TestCase):
         self.assertTrue(all(p.pattern.startswith(("Movies", "TV\\ Shows", "CREDITS")) for p in listing))
         self.assertIn(privacy_guard.CREDIT_LINE, text)
         self.assertNotIn("Keep the library in the home folder", text)
+
+    def test_the_library_folder_itself_at_the_top_of_a_card(self):
+        # docs/sample-library.md: the library lives "at the top of a memory
+        # card", so the whole library folder may be copied there as it is,
+        # with one show only (as today). Its names are still public.
+        card = os.path.join(self.tmp, "WREN")
+        library = os.path.join(card, "kettle-sample-library")
+        for rel in self.SAMPLE:
+            path = os.path.join(library, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.truncate(self.ff.MIN_VIDEO_BYTES)
+        Path(library, "CREDITS.md").write_text(CREDITS, encoding="utf-8")
+        labels, titles = self.words({"kind": "sd", "path": card, "label": "WREN"})
+        self.assertEqual(titles, set())
+        self.assertEqual(labels, {"WREN"})
+
+
+@unittest.skipUnless((ROOT / "spikes" / "storage").is_dir(), "storage spike folder removed")
+class SampleLibraryInTheSpikeCheck(unittest.TestCase):
+    """The storage spike's own check (spikes/storage/privacy_check.py, with
+    its own folder finder) on an invented card holding the sample library
+    and one invented private film: a page naming the sample titles passes,
+    a page naming the private film, or a name that only contains a sample
+    title, fails (the sample-titles work)."""
+
+    def setUp(self):
+        spike = str(ROOT / "spikes" / "storage")
+        sys.path.insert(0, spike)
+        self.addCleanup(sys.path.remove, spike)
+        import privacy_check
+        self.check = privacy_check
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+        card = os.path.join(self.tmp, "WREN")
+        for rel in SampleLibrary.SAMPLE + (
+                "Movies/Quillmoor (1999)/Quillmoor.mkv",
+                "Movies/Fernhollow (2004) Extended/Fernhollow (2004) Extended.mkv"):
+            path = os.path.join(card, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.truncate(privacy_check.finder.MIN_VIDEO_BYTES)
+        Path(card, "CREDITS.md").write_text(CREDITS, encoding="utf-8")
+        doc = Path(self.tmp, "sample-library.md")
+        doc.write_text(INVENTED_DOC, encoding="utf-8")
+        home = os.path.join(self.tmp, "home")
+        os.makedirs(home)
+        places = [{"kind": "internal", "path": home, "label": None},
+                  {"kind": "sd", "path": card, "label": "WREN"}]
+        for patch in (mock.patch.object(privacy_check.drives, "places", return_value=places),
+                      mock.patch.object(privacy_check.privacy_guard, "SAMPLE_DOC", doc)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def run_check(self, text):
+        page = Path(self.tmp, "page.md")
+        page.write_text(text, encoding="utf-8")
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["privacy_check.py", str(page)]), \
+                contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as ended:
+            self.check.main()
+        return ended.exception.code, out.getvalue()
+
+    def test_a_page_crediting_the_sample_titles_passes(self):
+        code, out = self.run_check("Fernhollow (2004) and Glimmerwick (2006), and Thornbury's "
+                                   "Lantern Hill, (CC) Blender Foundation | studio.blender.org\n")
+        self.assertEqual(code, 0, out)
+
+    def test_an_invented_private_film_fails(self):
+        code, out = self.run_check("Notes on Quillmoor (1999)\n")
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("Quillmoor", out)
+
+    def test_a_name_that_only_contains_a_sample_title_fails(self):
+        code, out = self.run_check("Notes on Fernhollow (2004) Extended\n")
+        self.assertEqual(code, 1, out)
+
 
 class WhereItRuns(unittest.TestCase):
 
