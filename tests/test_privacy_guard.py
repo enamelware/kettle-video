@@ -371,6 +371,138 @@ class Build(unittest.TestCase):
             self.assertNotIn(word, titles)
 
 
+INVENTED_DOC = """# Sample library
+
+## What's in it (1 GB)
+
+```
+any-folder/
+├── CREDITS.md
+├── Movies/
+│   ├── Fernhollow (2004)/
+│   │   ├── Fernhollow.2004.1080p-KETTLE.mkv
+│   │   ├── Fernhollow.2004.1080p-KETTLE.<language>.srt   (12 files)
+│   │   └── poster.jpg
+│   └── Glimmerwick (2006)/
+│       ├── Sample/Glimmerwick.2006-sample.mkv
+│       └── Glimmerwick (2006).webm        (a note after two spaces)
+└── TV Shows/
+    └── Thornbury/
+        └── Season 01/Thornbury - S01E02 - Lantern Hill.mp4
+```
+
+## Films and licences
+"""
+
+CREDITS = "Films by an invented studio.\n\n> " + privacy_guard.CREDIT_LINE + "\n"
+
+
+class SampleLibrary(unittest.TestCase):
+    """The sample library's titles are public wherever the films are (the
+    sample-titles work): only names listed in docs/sample-library.md, only
+    inside a folder whose CREDITS.md carries the credit line. Every other
+    name on a card stays private, in the spike's check and in build."""
+
+    SAMPLE = ("Movies/Fernhollow (2004)/Fernhollow.2004.1080p-KETTLE.mkv",
+              "Movies/Fernhollow (2004)/Fernhollow.2004.1080p-KETTLE.xx-YY.srt",
+              "Movies/Fernhollow (2004)/poster.jpg",
+              "Movies/Glimmerwick (2006)/Sample/Glimmerwick.2006-sample.mkv",
+              "Movies/Glimmerwick (2006)/Glimmerwick (2006).webm",
+              "TV Shows/Thornbury/Season 01/Thornbury - S01E02 - Lantern Hill.mp4")
+
+    def setUp(self):
+        from backend import folder_finder as ff
+        self.ff = ff
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
+        self.listing = privacy_guard.sample_listing(INVENTED_DOC)
+
+    def card(self, label, files, credits=CREDITS):
+        card = os.path.join(self.tmp, label)
+        for rel in files:
+            path = os.path.join(card, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.truncate(self.ff.MIN_VIDEO_BYTES)
+        if credits is not None:
+            Path(card, "CREDITS.md").write_text(credits, encoding="utf-8")
+        return {"kind": "sd", "path": card, "label": label}
+
+    def words(self, *places, sample=None):
+        def walk(top):
+            return self.ff._Walk(deadline=float("inf")).walk(top)
+        return privacy_guard.card_words(
+            list(places), walk, self.ff.suggest, lambda w: bool(self.ff.SEASON_LIKE.match(w)),
+            sample=self.listing if sample is None else sample)
+
+    def test_the_listed_names_are_public(self):
+        labels, titles = self.words(self.card("WREN", self.SAMPLE))
+        self.assertEqual(titles, set())
+        self.assertEqual(labels, {"WREN"})  # the card's label stays private
+
+    def test_without_the_listing_they_would_all_be_private(self):
+        _, titles = self.words(self.card("WREN", self.SAMPLE), sample=set())
+        for word in ("Fernhollow (2004)", "Fernhollow.2004.1080p-KETTLE", "Thornbury", "Glimmerwick (2006)"):
+            self.assertIn(word, titles)
+
+    def test_a_film_added_inside_the_sample_library_stays_private(self):
+        extra = ("Movies/Quillmoor (1999)/Quillmoor.mkv",
+                 "Movies/Fernhollow (2004) Extended/Fernhollow (2004) Extended.mkv",
+                 "Movies/Fernhollow (2004)/Fernhollow.2004.1080p-KETTLE.secret cut.srt")
+        _, titles = self.words(self.card("WREN", self.SAMPLE + extra))
+        self.assertEqual(titles, {"Quillmoor (1999)", "Quillmoor.mkv", "Quillmoor",
+                                  "Fernhollow (2004) Extended", "Fernhollow (2004) Extended.mkv",
+                                  "Fernhollow.2004.1080p-KETTLE.secret cut.srt",
+                                  "Fernhollow.2004.1080p-KETTLE.secret cut"})
+
+    def test_a_sample_title_outside_a_sample_library_stays_private(self):
+        _, titles = self.words(self.card("PLOVER", self.SAMPLE, credits=None))
+        self.assertIn("Fernhollow (2004)", titles)
+        _, titles = self.words(self.card("TERN", self.SAMPLE, credits="Someone else's films.\n"))
+        self.assertIn("Fernhollow (2004)", titles)
+
+    def test_one_card_with_the_library_and_one_without(self):
+        _, titles = self.words(self.card("WREN", self.SAMPLE),
+                               self.card("PLOVER", ("Films/Glimmerwick (2006)/Glimmerwick (2006).webm",),
+                                         credits=None))
+        self.assertEqual(titles, {"Glimmerwick (2006)", "Glimmerwick (2006).webm"})
+
+    def test_build_leaves_the_sample_titles_out_and_keeps_the_rest(self):
+        ff = self.ff
+        card = self.card("WREN", self.SAMPLE + ("Movies/Quillmoor (1999)/Quillmoor.mkv",))
+        doc = Path(self.tmp, "sample-library.md")
+        doc.write_text(INVENTED_DOC, encoding="utf-8")
+        words = os.path.join(self.tmp, "list", "words.txt")
+        places = [ff.Place("sd", "SD card", card["path"])]
+        nothing = {"device names": set(), "network names": set(),
+                   "bluetooth names": set(), "steam ids": set()}
+        with mock.patch.object(ff, "list_places", return_value=places), \
+                mock.patch.object(privacy_guard, "device_words", return_value=nothing), \
+                mock.patch.object(privacy_guard, "SAMPLE_DOC", doc):
+            privacy_guard.build(words)
+        found = privacy_guard.read_list(words)
+        self.assertEqual(found["films and shows"], ["Quillmoor", "Quillmoor (1999)", "Quillmoor.mkv"])
+        self.assertEqual(found["card labels"], ["WREN"])
+
+    def test_a_placeholder_stands_for_one_word_only(self):
+        def public(rel):
+            return any(p.fullmatch(rel) for p in self.listing)
+        self.assertTrue(public("Movies/Fernhollow (2004)/Fernhollow.2004.1080p-KETTLE.pt_BR.srt"))
+        self.assertFalse(public("Movies/Fernhollow (2004)/Fernhollow.2004.1080p-KETTLE.a/b.srt"))
+        self.assertFalse(public("Movies/Fernhollow (2004)/Fernhollow.2004.1080p-KETTLE..srt"))
+        self.assertTrue(public("Movies/Glimmerwick (2006)/Sample"))
+        self.assertFalse(public("Movies/Glimmerwick (2006)/Glimmerwick (2006).webm (a note)"))
+
+    def test_the_real_page_is_the_one_list(self):
+        text = (ROOT / "docs" / "sample-library.md").read_text(encoding="utf-8")
+        listing = privacy_guard.sample_listing(text)
+        self.assertGreaterEqual(len(listing), 20)
+        self.assertTrue(any("A-Za-z0-9" in p.pattern for p in listing), "the subtitle placeholder")
+        self.assertTrue(all(p.pattern.startswith(("Movies", "TV\\ Shows", "CREDITS")) for p in listing))
+        self.assertIn(privacy_guard.CREDIT_LINE, text)
+        self.assertNotIn("Keep the library in the home folder", text)
+
 class WhereItRuns(unittest.TestCase):
 
     def test_quick_and_full_checks_run_the_guard(self):
