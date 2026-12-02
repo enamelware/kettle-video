@@ -8,6 +8,15 @@ and everything under it up to the next `## ` line.
 This file starts at 0.1.0-dev (the release script work). Earlier history is in
 `docs/decisions.md` and git's log.
 
+## 1.1.0
+
+An easier way to install, and a gentler resume after sleep.
+
+- Install with one file: download `install-kettle-video.desktop` from the release page and double-click it in Desktop Mode. It asks first, then downloads the latest release from GitHub, checks it and installs it. The three-file way still works, under "Other ways to install" in the README.
+- After the device wakes from sleep during a film, pressing play starts 5 seconds before where you were, so you don't miss what was on screen.
+- For developers: a development copy can try each open pull request from Settings › About › "Try a branch", go back with "Back to main", and undo a switch's data changes with "Restore data from before the last switch".
+- For developers: the release script asks before uploading anything, and a new release reaches the app only once it is marked as the latest on GitHub; `docs/RELEASING.md` holds the release checklist.
+
 ## 1.0.1
 
 Two fixes found while testing the whole path a new viewer takes.

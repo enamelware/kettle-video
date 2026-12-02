@@ -53,7 +53,7 @@ from unittest import mock
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 
-from backend import app_update, library_index, update_check  # noqa: E402
+from backend import app_update, library_index, settings_screen, update_check  # noqa: E402
 from backend import server as server_module  # noqa: E402
 from backend.server import make_handler  # noqa: E402
 from tests.kiosk_profile_check import launch_user_js  # noqa: E402
@@ -248,7 +248,11 @@ def run(env, profile, shots_dir, check):
             httpd.RequestHandlerClass = handler(note)
 
         development = {"on": False}
-        patches = [mock.patch.object(update_check, "is_development", lambda root: development["on"]),
+        # The running app is 1.0.0 here, whatever VERSION says, so the invented
+        # release 1.1.0 stays newer after the real version moves on.
+        patches = [mock.patch.object(settings_screen, "version", lambda root: "1.0.0"),
+                   mock.patch.object(app_update, "_version", lambda root: "1.0.0"),
+                   mock.patch.object(update_check, "is_development", lambda root: development["on"]),
                    mock.patch.object(update_check, "remote_main", lambda root: "0" * 40),
                    mock.patch.object(app_update.Updater, "_pull_main",
                                      lambda self: (app_update.LOCAL_CHANGES, None)),
@@ -359,7 +363,8 @@ def run(env, profile, shots_dir, check):
             press(m, DOWN, lambda s: s["menuFocused"] == "Settings")
             press(m, SPACE, lambda s: s["settings"] and s["activeIndex"] == 0, 10)
             s = to_kind(m, "update-check")
-            s = press(m, SPACE, lambda s: len(s["updates"]) == 2, 10)
+            # Wait for the row itself: Try a branch's row is already there on a development copy.
+            s = press(m, SPACE, lambda s: "Pull the latest version" in [u["title"] for u in s["updates"]], 10)
             check("a development copy: Pull the latest version under Check for updates",
                   # Try a branch's rows follow on a development copy (the "Try a branch" work, its own check).
                   [u["title"] for u in s["updates"]][:2] == ["Check for updates", "Pull the latest version"], s["updates"])

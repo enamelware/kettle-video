@@ -42,7 +42,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
-from backend import update_check
+from backend import settings_screen, update_check
 from backend.server import make_handler
 
 REPO = Path(__file__).resolve().parent.parent
@@ -402,6 +402,11 @@ class Server(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.servers = []
+        # The running app is 1.0.0 here, whatever VERSION says, so the invented
+        # release 1.1.0 stays newer after the real version moves on.
+        running = mock.patch.object(settings_screen, "version", return_value="1.0.0")
+        running.start()
+        self.addCleanup(running.stop)
 
     def tearDown(self):
         for httpd in self.servers:
