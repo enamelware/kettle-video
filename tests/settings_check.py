@@ -27,7 +27,10 @@ opens; its own temporary settings.json. Checks:
   - Stop using TV shows: TV shows says Not set; then stopping movies too is
     refused with its sentence in the row; B back to Settings;
   - B on Settings goes back to Home with the focus on Menu, and the old
-    folder's film shows as Missing.
+    folder's film shows as Missing;
+  - Enamel 0.14.0's base (the Enamel 0.14.0 upgrade): on Settings, a licence
+    and the folder screen, nothing can be selected but a set folder's path
+    (not "Not set"), and no scrollbar shows, at every window width.
 
 Screenshots go to the folder given as the first argument.
 
@@ -123,6 +126,31 @@ return {
 };
 """
 
+# Enamel 0.14.0's base on the whole screen showing (the Enamel 0.14.0
+# upgrade): which text outside text fields and text marked data-en-selectable
+# can still be selected, and which elements show a scrollbar. Only what is on
+# screen counts: a hidden element can't be selected or show a scrollbar.
+BASE_JS = """
+const all = [document.documentElement, ...[...document.querySelectorAll('body *')].filter(e => e.getClientRects().length)];
+const name = (e) => e.id ? '#' + e.id : (typeof e.className === 'string' && e.className ? '.' + e.className.split(' ')[0] : e.tagName);
+const userSelect = (e) => { for (let x = e; x; x = x.parentElement) { const v = getComputedStyle(x).userSelect; if (v !== 'auto') return v; } return 'auto'; };
+const marked = (e) => e.matches('input, textarea, [contenteditable], [data-en-selectable], [data-en-selectable] *');
+return {
+  selectable: all.filter(e => !marked(e) && userSelect(e) !== 'none').map(name).slice(0, 5),
+  marked: [...document.querySelectorAll('[data-en-selectable]')].filter(e => e.getClientRects().length)
+    .map(e => e.textContent.replace(/\\s+/g, ' ').trim()),
+  scrollbars: all.filter(e => getComputedStyle(e).scrollbarWidth !== 'none').map(name).slice(0, 5),
+};
+"""
+
+
+def check_base(m, check, label, marked):
+    """Nothing on screen can be selected but the text marked as copyable,
+    which is exactly marked, and no scrollbar shows."""
+    b = m.js(BASE_JS)
+    check(f"{label}: only {marked or 'nothing'} can be selected, and no scrollbar shows",
+          not b["selectable"] and b["marked"] == marked and not b["scrollbars"], b)
+
 
 def wait_state(m, predicate, timeout=5):
     end = time.time() + timeout
@@ -194,6 +222,8 @@ def check_layout(m, shots_dir, check, credits):
         check(f"{size}: on the last row, {s['endNote']!r} shows when it fits with it",
               s["endNote"] == settings_screen.NOT_AFFILIATED and (not fits or s["endBox"]["bottom"] <= room + 0.5), s)
         shoot(m, shots_dir, f"settings-end-{size}")
+        check_base(m, check, f"{size}: Settings at its end",
+                   ["Internal storage › Films", "Internal storage › Shows"])
 
 
 def check_licence(m, shots_dir, check, credits):
@@ -209,6 +239,7 @@ def check_licence(m, shots_dir, check, credits):
               s["licence"] and not s["settings"] and s["licenceTitle"] == "guessit 4.4.0"
               and s["paragraphs"] > 20 and "B BACK" in s["hint"] and "SELECT" not in s["hint"], s)
         shoot(m, shots_dir, f"settings-licence-{size}")
+        check_base(m, check, f"{size}: guessit's licence", [])
         s = press(m, DOWN)
         check(f"{size}: Down scrolls the licence", s["scrollY"] > 0, s["scrollY"])
         last = -1
@@ -264,6 +295,7 @@ def check_folders(m, shots_dir, check, app):
     check("Stop using a movies folder is last", s["folderRows"][-1].startswith("Stop using a movies folder"), s["folderRows"])
     check("the hint bar says This is my movies folder, Back and Look again",
           "THIS IS MY MOVIES FOLDER" in s["hint"] and "B BACK" in s["hint"] and "Y LOOK AGAIN" in s["hint"], s["hint"])
+    check_base(m, check, "the movies folder screen", [])
     s = m.js(STATE_JS)
     s = focus_folder(m, "Shows")
     s = press(m, SPACE, lambda s: s["message"])
@@ -290,6 +322,7 @@ def check_folders(m, shots_dir, check, app):
     s = press(m, SPACE, lambda s: s["settings"] and s["activeIndex"] == 1, 10)
     check("Stop using a TV shows folder: back on its row, now Not set",
           s["rows"][1]["meta"] == "Not set" and json.loads(app["settings_file"].read_text())["tv_path"] == "", s["rows"][1])
+    check_base(m, check, "Settings with TV shows not set", ["Internal storage › Cinema"])
     s = press(m, UP, lambda s: s["activeIndex"] == 0)
     s = press(m, SPACE, lambda s: s["change"] == "movies" and s["folderRows"])
     while not s["activeText"].startswith("Stop using a movies folder"):
@@ -387,6 +420,7 @@ def run(env, profile, shots_dir, check):
                       s["selectable"][0] == ["none", "text"] and s["selectable"][1] == ["none", "text"]
                       and all(row[0] == "none" and row[1] in ("none", None) for row in s["selectable"][2:]),
                       s["selectable"])
+                check_base(m, check, "Settings", ["Internal storage › Films", "Internal storage › Shows"])
                 check_layout(m, shots_dir, check, credits)
                 check_licence(m, shots_dir, check, credits)
                 set_window(m, *WINDOW)
