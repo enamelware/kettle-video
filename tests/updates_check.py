@@ -55,7 +55,9 @@ from tests.window_sizes import FIREFOX_FLAG, SIZES, WINDOW, set_window  # noqa: 
 
 UP, DOWN = "", ""
 SPACE, B, START = " ", "q", "m"
-VERSION = settings_screen.version(REPO)
+# The running app's version as the check sets it (below), older than the
+# invented release 1.1.0 whatever the real VERSION file says.
+VERSION = "1.0.0"
 NOTES = "\n".join(["## What changed", ""] + [
     f"- Invented change number {n}, described in a sentence long enough to wrap on a narrow screen."
     for n in range(1, 31)] + ["", "Thanks to the invented testers."])
@@ -198,7 +200,10 @@ def run(env, profile, shots_dir, check):
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         m = None
         try:
-            with mock.patch.object(update_check, "is_development", return_value=False), \
+            # The running app is 1.0.0 here, whatever VERSION says, so the invented
+            # release 1.1.0 stays newer after the real version moves on.
+            with mock.patch.object(settings_screen, "version", return_value=VERSION), \
+                    mock.patch.object(update_check, "is_development", return_value=False), \
                     mock.patch.object(update_check, "fetch_latest", fetch):
                 m = Marionette(mport)
                 m.send("WebDriver:Navigate", {"url": f"http://127.0.0.1:{port}/"})

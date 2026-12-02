@@ -272,11 +272,62 @@ def push_items(lines, cwd=None):
 
 # ---------------------------------------------------------------- build
 
-def card_words(places, walk, suggest, season_like):
+SAMPLE_DOC = ROOT / "docs" / "sample-library.md"
+CREDIT_LINE = "(CC) Blender Foundation | studio.blender.org"
+_TREE_ITEM = re.compile(r"^((?:[│ ] {3})*)[├└]── (.+)$")
+_PLACEHOLDER = re.compile(r"<[a-z]+>")
+
+
+def sample_listing(text):
+    """The sample library's public names, from the folder tree in
+    docs/sample-library.md (the one list): a pattern per path inside the
+    library, relative to its top folder, folders included. A note after two
+    spaces ("   (41 files)") is not part of the name; a placeholder such as
+    <language> stands for one ordinary word (letters, digits, - or _)."""
+    block = text.split("\n## What's in it", 1)[1].split("```", 2)[1]
+    paths, stack = set(), []
+    for line in block.splitlines():
+        item = _TREE_ITEM.match(line)
+        if not item:
+            continue
+        depth = len(item.group(1)) // 4
+        name = re.split(r" {2,}", item.group(2).strip(), maxsplit=1)[0].rstrip("/")
+        del stack[depth:]
+        parts = stack + name.split("/")
+        for end in range(1, len(parts) + 1):
+            paths.add("/".join(parts[:end]))
+        stack.append(name)
+    patterns = set()
+    for path in paths:
+        pieces = _PLACEHOLDER.split(path)
+        patterns.add(re.compile("[A-Za-z0-9_-]+".join(re.escape(p) for p in pieces)))
+    return patterns
+
+
+def _is_sample_library(folder):
+    """A folder is the sample library only when the CREDITS.md beside its
+    Movies and TV Shows folders carries the credit line."""
+    try:
+        with open(os.path.join(folder, "CREDITS.md"), encoding="utf-8") as f:
+            return CREDIT_LINE in f.read()
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def card_words(places, walk, suggest, season_like, sample=None):
     """The private words on the cards: each card's label and the name of
     every film, show, season and episode inside the folders the onboarding
     rule suggests. places: [{"kind", "path", "label"}]; walk(path) returns
-    the folder tree that suggest() takes (the storage spike's checker, the storage spike)."""
+    the folder tree that suggest() takes (the storage spike's checker, the storage spike).
+
+    The sample library's names are public: inside a sample library (see
+    _is_sample_library), a name whose whole path matches the listing in
+    docs/sample-library.md is left out. Anything else stays private,
+    including a sample title anywhere else on a card, a name that only
+    contains one, and a film added inside the sample library. sample: the
+    patterns (sample_listing); read from docs/sample-library.md if None."""
+    if sample is None:
+        sample = sample_listing(SAMPLE_DOC.read_text(encoding="utf-8"))
     labels, titles = set(), set()
     for place in places:
         if place["kind"] == "internal":
@@ -284,8 +335,17 @@ def card_words(places, walk, suggest, season_like):
         if place["label"]:
             labels.add(place["label"])
         for folder in suggest(walk(place["path"])):
+            # The suggested folder is the library's Movies or TV Shows folder,
+            # or, when the library sits on the card as one folder, the
+            # library itself: look for the credits in it first, then above it.
+            top = folder.path if _is_sample_library(folder.path) else os.path.dirname(folder.path)
+            public = _is_sample_library(top)
             for dirpath, dirnames, filenames in os.walk(folder.path):
                 for name in dirnames + filenames:
+                    if public:
+                        rel = os.path.relpath(os.path.join(dirpath, name), top).replace(os.sep, "/")
+                        if any(p.fullmatch(rel) for p in sample):
+                            continue
                     stem = os.path.splitext(name)[0] if name in filenames else name
                     for word in (name, stem):
                         if (len(word) >= MIN_LENGTH and word.casefold() not in GENERIC

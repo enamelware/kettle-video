@@ -1,6 +1,6 @@
 # Sample library
 
-A small library of Blender open movies, used instead of anyone's own films for running the app, examples and public screenshots. It lives outside the repo, at `~/Videos/kettle-sample-library` on the Steam Deck; no media is ever committed. Automated test files keep invented names (see `CLAUDE.md`).
+A small library of Blender open movies, used instead of anyone's own films for running the app, examples and public screenshots. It lives outside the repo, in the home folder (`~/Videos/kettle-sample-library`) or on a memory card, either as that one folder or with its contents at the top of the card; `CREDITS.md` always stays beside `Movies` and `TV Shows`; no media is ever committed. Automated test files keep invented names (see `CLAUDE.md`).
 
 Every film is by the Blender Foundation / Blender Studio, under a Creative Commons Attribution licence. Any screenshot that shows this content carries the credit line:
 
@@ -74,4 +74,4 @@ On studio.blender.org the newer films download only with a login (most need a su
 
 `settings.json` on the Deck points at the library's `Movies` and `TV Shows` folders; the previous paths are kept in `data/settings.before-sample-library.json` (git ignores `data/`). The app loads its saved library at launch, so rescan once after switching.
 
-The privacy guard's `build` step takes film and show names from the cards only, never from the home folder, so the sample library's titles never become private words (a test keeps it that way, the sample library guard fix). Keep the library in the home folder: on a card, its titles would be added to the list and this page would fail the guard.
+The library can live in the home folder or on a memory card. The privacy checks treat every film and show name on a card as private, except the sample library's own: inside a folder whose `CREDITS.md` carries the credit line above, a name that matches the tree in "What's in it" exactly is public. That tree is the one list both checks read (the privacy guard's `build` step and the storage spike's check), so it must stay in step with the library: a file added to the library but not to the tree counts as private. A sample title anywhere else on a card, or a name that only contains one, stays private too. The home folder is never read for names.

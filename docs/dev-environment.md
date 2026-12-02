@@ -129,7 +129,7 @@ The repo works on any Linux machine with Python 3.10 or later; the Steam Deck an
 
 - The quick and full checks start with it on every tracked file (`scripts/test.sh privacy` runs it alone).
 - `python3 tools/install_privacy_hooks.py` puts it in front of every commit (the files and the message) and every push, in this clone. Run it once per clone; never bypass the hooks with `--no-verify`.
-- `python3 tools/privacy_guard.py build` (re)writes the list on this device, by reading only; `count` says how many entries each category holds. Film and show names come from the cards only, never from the home folder, so the sample library (`~/Videos/kettle-sample-library`, see `docs/sample-library.md`) stays out of the list (the sample library guard fix).
+- `python3 tools/privacy_guard.py build` (re)writes the list on this device, by reading only; `count` says how many entries each category holds. Film and show names come from the cards only, never from the home folder. The sample library's own names stay out of the list wherever it is: on a card, inside a folder whose `CREDITS.md` carries the Blender credit line, a name that matches the tree in `docs/sample-library.md` exactly is public; every other name on a card is private (the sample-titles work).
 - Tests use a temporary list of invented words only (`tests/test_privacy_guard.py`).
 
 ### Release archive
