@@ -24,7 +24,14 @@ def _plural(count: int, word: str) -> str:
 
 
 def folder_problem(root: str) -> Optional[str]:
-    """Same three reasons as the plain list (backend/scanner.py), or None."""
+    """Why a Movies or TV Shows folder can't be used, or None.
+
+    The one copy of this check: the plain list (backend/scanner.py), the
+    saved library and the server all use it. Path.exists()/is_dir() swallow
+    PermissionError and just report False, so check explicitly to tell
+    "doesn't exist" apart from "can't read it". Any other read error is not
+    caught here.
+    """
     try:
         st = os.stat(root)
     except FileNotFoundError:
