@@ -360,8 +360,6 @@ export function createKeyboardController({
   }
 
   function handleKeydown(event) {
-    afterScrollByHand = scrolledByHand;
-    scrolledByHand = false;
     if (pickerOpen()) {
       handlePickerKey(event);
       return;
@@ -550,6 +548,12 @@ export function createKeyboardController({
     currentIndex = index;
   }
 
+  // Before handleKeydown (capture comes first): whether this key follows a
+  // drag or a wheel. Every key, whatever it does, starts the count again.
+  window.addEventListener("keydown", () => {
+    afterScrollByHand = scrolledByHand;
+    scrolledByHand = false;
+  }, true);
   window.addEventListener("keydown", handleKeydown);
   window.addEventListener("touchmove", () => { scrolledByHand = true; }, { capture: true, passive: true });
   window.addEventListener("wheel", () => { scrolledByHand = true; }, { capture: true, passive: true });
