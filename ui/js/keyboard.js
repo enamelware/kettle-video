@@ -92,6 +92,11 @@ export function createKeyboardController({
   let barIndex = 0;
   let upDownScroll = false; // see setRows
   let wordsAboveFirst = false; // see setRows
+  // A finger drag or a mouse wheel since the last key (the touch work): only
+  // then can the focus have been scrolled out of sight by hand. A window made
+  // smaller, or the app's own scrolling, never counts.
+  let scrolledByHand = false;
+  let afterScrollByHand = false; // for the key being handled
 
   function tiles() {
     return getTiles ? getTiles() : [];
@@ -256,42 +261,55 @@ export function createKeyboardController({
     return box.bottom <= roomBottom() + 1 || (box.height > roomBottom() && box.top < roomBottom());
   }
 
-  // On screen: wholly between the page's top room (under the pinned tabs) and
-  // the hint bar; a row taller than that, once it starts there.
+  // The room rows show in: under the page's top room (the pinned tabs) and
+  // above the hint bar.
+  function roomTop() {
+    return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  }
+
+  // On screen: wholly in that room; a row taller than it, once it starts there.
   function onScreen(row) {
     const box = row.getBoundingClientRect();
-    if (box.height === 0) return false;
-    const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-    if (box.top < top - 1) return false;
-    return box.bottom <= roomBottom() + 1 || (box.height > roomBottom() - top && box.top < roomBottom());
+    if (box.height === 0 || box.top < roomTop() - 1) return false;
+    return box.bottom <= roomBottom() + 1 || (box.height > roomBottom() - roomTop() && box.top < roomBottom());
+  }
+
+  // Out of sight: no part of it in the room.
+  function outOfSight(row) {
+    const box = row.getBoundingClientRect();
+    return box.height > 0 && (box.bottom <= roomTop() + 1 || box.top >= roomBottom() - 1);
   }
 
   // A finger drag (the touch work), or a mouse wheel, can scroll the focused
-  // row out of sight. The next Up or Down then lands on the row on screen
-  // nearest to it, without scrolling the list back. -1 when the focused row is
-  // on screen, or no row is.
+  // row out of sight. The next Up or Down after it lands on the row on screen
+  // nearest to it, without scrolling the list back. -1 unless the focused row
+  // is out of sight and another row is on screen.
   function nearestRowOnScreen() {
     const row = rows[currentIndex];
-    if (!row || onScreen(row)) return -1;
+    if (!afterScrollByHand || !row || !outOfSight(row)) return -1;
     const shown = rows.map((r, i) => (onScreen(r) ? i : -1)).filter((i) => i >= 0);
     if (shown.length === 0) return -1;
-    return row.getBoundingClientRect().top < 0 ? shown[0] : shown[shown.length - 1];
+    return row.getBoundingClientRect().top < roomTop() ? shown[0] : shown[shown.length - 1];
   }
 
-  // The same for the Continue watching row dragged sideways: Left or Right
-  // lands on the tile on screen nearest to the focused one.
+  // The same for the Continue watching row dragged sideways: once the focused
+  // tile is out of the row's sight, Left or Right lands on the tile nearest to
+  // it whose middle is in sight. Measured against the row itself.
   function nearestTileOnScreen() {
     const list = tiles();
     const tile = list[tileIndex];
-    if (!tile) return -1;
+    if (!afterScrollByHand || !tile) return -1;
     const shelf = tile.parentElement.getBoundingClientRect();
-    const left = Math.max(shelf.left, 0);
-    const right = Math.min(shelf.right, window.innerWidth);
-    const seen = (t) => { const b = t.getBoundingClientRect(); return b.left >= left - 1 && b.right <= right + 1; };
-    if (seen(tile)) return -1;
-    const shown = list.map((t, i) => (seen(t) ? i : -1)).filter((i) => i >= 0);
+    const box = tile.getBoundingClientRect();
+    if (box.right > shelf.left + 1 && box.left < shelf.right - 1) return -1;
+    const middleIn = (t) => {
+      const b = t.getBoundingClientRect();
+      const middle = (b.left + b.right) / 2;
+      return middle >= shelf.left && middle <= shelf.right;
+    };
+    const shown = list.map((t, i) => (middleIn(t) ? i : -1)).filter((i) => i >= 0);
     if (shown.length === 0) return -1;
-    return tile.getBoundingClientRect().left < left ? shown[0] : shown[shown.length - 1];
+    return box.left < shelf.left ? shown[0] : shown[shown.length - 1];
   }
 
   // Brings the focused row back into view.
@@ -342,6 +360,8 @@ export function createKeyboardController({
   }
 
   function handleKeydown(event) {
+    afterScrollByHand = scrolledByHand;
+    scrolledByHand = false;
     if (pickerOpen()) {
       handlePickerKey(event);
       return;
@@ -531,6 +551,8 @@ export function createKeyboardController({
   }
 
   window.addEventListener("keydown", handleKeydown);
+  window.addEventListener("touchmove", () => { scrolledByHand = true; }, { capture: true, passive: true });
+  window.addEventListener("wheel", () => { scrolledByHand = true; }, { capture: true, passive: true });
   window.addEventListener("mousedown", handleMousedown, true);
   document.addEventListener("focusin", handleFocusin);
 

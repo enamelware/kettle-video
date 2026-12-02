@@ -72,7 +72,7 @@ return {
   scrollY, shelfX: shelf ? shelf.scrollLeft : null,
   row: rows.indexOf(a), tile: [...document.querySelectorAll('.continue-tile')].indexOf(a),
   onScreen: !!box && box.top >= top - 1 && box.bottom <= bottom + 1,
-  tileOnScreen: !!box && !!s && box.left >= Math.max(s.left, 0) - 1 && box.right <= Math.min(s.right, innerWidth) + 1,
+  tileOnScreen: !!box && !!s && (box.left + box.right) / 2 >= s.left && (box.left + box.right) / 2 <= s.right,
   rowCount: rows.length,
   listTouch: [...new Set(rows.map(r => getComputedStyle(r.closest('.en-rows')).touchAction))],
   shelfTouch: shelf ? getComputedStyle(shelf).touchAction : null,
@@ -119,6 +119,14 @@ def drag(m, x, y, dx, dy):
         {"type": "pointerMove", "x": x + dx, "y": y + dy, "origin": "viewport", "duration": 150},
         {"type": "pointerUp", "button": 0},
     ])
+
+
+def drag_away(m, script):
+    """A finger drag, then the scroll it would make: headless Firefox sends the
+    drag's touch events but doesn't scroll on them."""
+    drag(m, 30, 300, 0, -40)
+    js(m, script)
+    time.sleep(0.2)
 
 
 def mouse_move(m, x, y):
@@ -232,19 +240,25 @@ def check_focus_after_scroll(m, check):
     m.press(DOWN)
     p = place(m)
     check("focus on a film near the top", p["row"] >= 0 and p["onScreen"], p)
-    # A drag scrolls the list well down: the focused film is out of sight above.
+    # Scrolled away without a drag (the window changing, say): Down moves on
+    # from the focused film as before, bringing it back.
     js(m, "window.scrollTo(0, document.documentElement.scrollHeight / 2);")
+    m.press(DOWN)
+    p = place(m)
+    check("without a drag, Down moves on from the focused film as before", p["row"] == 2 and p["onScreen"], p)
+    # A drag scrolls the list well down: the focused film is out of sight above.
+    drag_away(m, "window.scrollTo(0, document.documentElement.scrollHeight / 2);")
     before = place(m)
     m.press(DOWN)
     p = place(m)
     check("after scrolling down, Down lands on a film on screen", p["row"] >= 0 and p["onScreen"], p)
     check("and the list doesn't scroll back", abs(p["scrollY"] - before["scrollY"]) <= 1, [before, p])
-    check("it lands on the film nearest the old one: the top one on screen", p["row"] > 1, p)
+    check("it lands on the film nearest the old one: the top one on screen", p["row"] > 3, p)
     m.press(DOWN)
     q = place(m)
     check("the next Down moves on by one", q["row"] == p["row"] + 1 and q["onScreen"], [p, q])
     # Out of sight below: Up lands on the bottom film on screen.
-    js(m, "window.scrollTo(0, 0);")
+    drag_away(m, "window.scrollTo(0, 0);")
     before = place(m)
     m.press(UP)
     p = place(m)
@@ -263,8 +277,7 @@ def check_focus_after_scroll(m, check):
         m.press(UP)
     s = carousel(m)
     check("focus on the first tile", s["focusedTile"] == 0, s)
-    js(m, "const r = document.querySelector('#continue-watching .continue-row'); r.scrollLeft = r.scrollWidth;")
-    time.sleep(0.2)
+    drag_away(m, "const r = document.querySelector('#continue-watching .continue-row'); r.scrollLeft = r.scrollWidth;")
     before = place(m)
     m.press(RIGHT)
     time.sleep(0.2)

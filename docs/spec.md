@@ -970,7 +970,7 @@ Development copies only (a git checkout without the installer's mark, with its o
 A finger works as naturally as the controller. Enamel 0.14.0's base does most of it (see the section above); Kettle Video adds two things:
 
 - **No pointer arrow** while touch or the controller is in use. The app starts with Enamel's pointer switch on, so the arrow is hidden; a tap, a pen or any key (the controller sends keys) hides it again, and only a real mouse or trackpad moving to a new place shows it (Desktop Mode, for example). The start-up problem page does the same.
-- **Focus after a drag.** A finger drag scrolls the lists and the Continue watching row, and never counts as a tap, so nothing opens. When it has scrolled the focused row (or tile) out of sight, the next Up or Down (Left or Right on the row of tiles) lands on the row on screen nearest to it (the top one if it went out of sight above, the bottom one if below) without scrolling the list back; the press after that moves on as usual. A mouse wheel works the same way.
+- **Focus after a drag.** A finger drag scrolls the lists and the Continue watching row, and never counts as a tap, so nothing opens. When it has scrolled the focused row (or tile) out of sight, the next Up or Down (Left or Right on the row of tiles) lands on the row on screen nearest to it (the top one if it went out of sight above, the bottom one if below) without scrolling the list back; the press after that moves on as usual. A mouse wheel works the same way. Only a drag or a wheel since the last key counts: when the window changes size, or the app scrolls by itself, the keys move on from the focused row as before.
 
 ## Theming hooks (complete list, the docs catch-up)
 
