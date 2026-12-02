@@ -256,6 +256,44 @@ export function createKeyboardController({
     return box.bottom <= roomBottom() + 1 || (box.height > roomBottom() && box.top < roomBottom());
   }
 
+  // On screen: wholly between the page's top room (under the pinned tabs) and
+  // the hint bar; a row taller than that, once it starts there.
+  function onScreen(row) {
+    const box = row.getBoundingClientRect();
+    if (box.height === 0) return false;
+    const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    if (box.top < top - 1) return false;
+    return box.bottom <= roomBottom() + 1 || (box.height > roomBottom() - top && box.top < roomBottom());
+  }
+
+  // A finger drag (the touch work), or a mouse wheel, can scroll the focused
+  // row out of sight. The next Up or Down then lands on the row on screen
+  // nearest to it, without scrolling the list back. -1 when the focused row is
+  // on screen, or no row is.
+  function nearestRowOnScreen() {
+    const row = rows[currentIndex];
+    if (!row || onScreen(row)) return -1;
+    const shown = rows.map((r, i) => (onScreen(r) ? i : -1)).filter((i) => i >= 0);
+    if (shown.length === 0) return -1;
+    return row.getBoundingClientRect().top < 0 ? shown[0] : shown[shown.length - 1];
+  }
+
+  // The same for the Continue watching row dragged sideways: Left or Right
+  // lands on the tile on screen nearest to the focused one.
+  function nearestTileOnScreen() {
+    const list = tiles();
+    const tile = list[tileIndex];
+    if (!tile) return -1;
+    const shelf = tile.parentElement.getBoundingClientRect();
+    const left = Math.max(shelf.left, 0);
+    const right = Math.min(shelf.right, window.innerWidth);
+    const seen = (t) => { const b = t.getBoundingClientRect(); return b.left >= left - 1 && b.right <= right + 1; };
+    if (seen(tile)) return -1;
+    const shown = list.map((t, i) => (seen(t) ? i : -1)).filter((i) => i >= 0);
+    if (shown.length === 0) return -1;
+    return tile.getBoundingClientRect().left < left ? shown[0] : shown[shown.length - 1];
+  }
+
   // Brings the focused row back into view.
   function showRow(row) {
     focusRow(rows.indexOf(row));
@@ -332,6 +370,11 @@ export function createKeyboardController({
         focusTabs();
         return;
       }
+      const nearDown = nearestRowOnScreen();
+      if (nearDown >= 0) {
+        focusRow(nearDown);
+        return;
+      }
       if (scrollDownToFirstRow()) return;
       // From the tabs, Down goes into the list, onto the row it was on.
       focusRow(onTabs ? currentIndex : currentIndex + 1);
@@ -359,6 +402,11 @@ export function createKeyboardController({
         if (!focusTile(tileIndex)) focusBar(0);
         return;
       }
+      const nearUp = nearestRowOnScreen();
+      if (nearUp >= 0) {
+        focusRow(nearUp);
+        return;
+      }
       // At the page's top too: moving the focus to this row again would scroll
       // the words back out of view.
       if (wordsAboveFirst && currentIndex === 0) {
@@ -377,7 +425,10 @@ export function createKeyboardController({
       // On the bar: the next button, stopping at the ends.
       if (onBar) focusBar(barIndex + step);
       // On the carousel: the next tile, stopping at the ends (no letter jumps).
-      else if (onCarousel) focusTile(tileIndex + step);
+      else if (onCarousel) {
+        const near = nearestTileOnScreen();
+        focusTile(near >= 0 ? near : tileIndex + step);
+      }
       else if (onTabs && onSwitchTab) onSwitchTab(step);
       else if (!onTabs && currentIndex >= 0 && onSideStep) onSideStep(step);
       return;
