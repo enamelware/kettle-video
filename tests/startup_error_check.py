@@ -59,6 +59,10 @@ const bar = document.querySelector('.en-hintbar');
 const r = (el) => { const b = el.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
 return {
   lines: lines.map((p) => p.textContent),
+  // Each line can be selected and copied (the Enamel 0.14.0 upgrade); "auto"
+  // takes its parent's value, so the first one up that isn't auto counts.
+  lineSelect: lines.map((el) => { for (let x = el; x; x = x.parentElement) { const v = getComputedStyle(x).userSelect; if (v !== 'auto') return v; } return 'auto'; }),
+  closeSelect: ((el) => { for (let x = el; x; x = x.parentElement) { const v = getComputedStyle(x).userSelect; if (v !== 'auto') return v; } return 'auto'; })(button),
   lineRects: lines.map(r),
   focused: document.activeElement === button && button.dataset.focused === 'true',
   backShown: !back.hidden, back: r(back),
@@ -130,6 +134,9 @@ def check_size(m, root, label, size, check, shots):
           and s["lines"][1].startswith("Your settings have a mistake: settings.json is not valid JSON")
           and s["lines"][2] == startup_error.SETTINGS_FIX
           and "launch-20260101-120000.log" in s["lines"][-1], s["lines"])
+    check(f"{label}: every line can be selected and copied (where the log is), Close's word can't",
+          s["lineSelect"] and all(v == "text" for v in s["lineSelect"]) and s["closeSelect"] == "none",
+          [s["lineSelect"], s["closeSelect"]])
     check(f"{label}: Close focused", s["focused"])
     b, bar = s["button"], s["bar"]
     check(f"{label}: Close in view, above the hint bar",

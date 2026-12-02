@@ -91,6 +91,10 @@ return {
   menuFocused: (menu.querySelector('.en-picker__row[data-focused="true"]') || {textContent: ''}).textContent.trim(),
   headings: [...settings.querySelectorAll('h1, h2')].map(text),
   rows: rows.map(r => ({title: text(r.querySelector('.row-title')), meta: text(r.querySelector('.en-row__meta'))})),
+  // Which text can be selected (the Enamel 0.14.0 upgrade): only a folder's path.
+  // "auto" takes its parent's value: the first one up that isn't auto counts.
+  selectable: rows.map(r => [r.querySelector('.row-title'), r.querySelector('.en-row__meta')]
+    .map(el => { if (!el) return null; for (let x = el; x; x = x.parentElement) { const v = getComputedStyle(x).userSelect; if (v !== 'auto') return v; } return 'auto'; })),
   notes: [...settings.querySelectorAll('[data-role="about"] .en-note')].map(text),
   endNote: text(settings.querySelector('[data-role="not-affiliated"]')),
   endBox: box(settings.querySelector('[data-role="not-affiliated"]')),
@@ -379,6 +383,10 @@ def run(env, profile, shots_dir, check):
                 check("A on Settings opens it on the Movies row, Home hidden, A Select and B Back",
                       s["settings"] and not s["library"] and s["activeIndex"] == 0
                       and "A SELECT" in s["hint"] and "B BACK" in s["hint"], s)
+                check("a folder's path can be selected; its title and every other row's words can't",
+                      s["selectable"][0] == ["none", "text"] and s["selectable"][1] == ["none", "text"]
+                      and all(row[0] == "none" and row[1] in ("none", None) for row in s["selectable"][2:]),
+                      s["selectable"])
                 check_layout(m, shots_dir, check, credits)
                 check_licence(m, shots_dir, check, credits)
                 set_window(m, *WINDOW)

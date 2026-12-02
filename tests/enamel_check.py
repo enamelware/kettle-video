@@ -8,7 +8,10 @@ Opens the page with invented films and shows. Checks that both stylesheets
 load (their rules are readable) before the app's own, and that every file
 the page fetched came from the app's own server, on the Movies tab, the TV
 Shows tab and one show's episodes, at every window width in
-tests/window_sizes.py (the responsive layout work).
+tests/window_sizes.py (the responsive layout work). Since the Enamel 0.14.0
+upgrade it also checks Enamel's touch-friendly base there: nothing can be
+selected, no scrollbar shows, lists and shelves take a finger drag, and the
+pointer switch stays off.
 
 Until the second design system step it also checked that the page looked exactly the same with
 the two stylesheets taken out; since the second design system step the app uses Enamel on purpose,
@@ -53,6 +56,26 @@ const loading = document.querySelector('.loading-screen');
 return shown('library') && (!loading || loading.hidden || getComputedStyle(loading).display === 'none');
 """
 EPISODES_JS = "const el = document.getElementById('episodes'); return !!el && !el.hidden;"
+
+# Enamel 0.14.0's base (the Enamel 0.14.0 upgrade): nothing on Home can be
+# selected (no text field or copyable text there), no scrollbar shows, and
+# lists and shelves take a finger drag.
+BASE_JS = """
+// What is on screen: a hidden element can't be selected or show a scrollbar.
+const all = [document.documentElement, ...[...document.querySelectorAll('body *')].filter(e => e.getClientRects().length)];
+const name = (e) => e.id ? '#' + e.id : (e.className && e.className.baseVal === undefined ? '.' + String(e.className).split(' ')[0] : e.tagName);
+// "auto" takes its parent's value, so an element's own setting is the first
+// one up its ancestors that isn't auto.
+const userSelect = (e) => { for (let x = e; x; x = x.parentElement) { const v = getComputedStyle(x).userSelect; if (v !== 'auto') return v; } return 'auto'; };
+const field = (e) => e.matches('input, textarea, [contenteditable], [data-en-selectable], [data-en-selectable] *');
+return {
+  selectable: all.filter(e => !field(e) && userSelect(e) !== 'none').map(name).slice(0, 5),
+  scrollbars: all.filter(e => getComputedStyle(e).scrollbarWidth !== 'none').map(name).slice(0, 5),
+  lists: [...document.querySelectorAll('.en-rows')].map(e => getComputedStyle(e).touchAction),
+  shelves: [...document.querySelectorAll('.en-shelf')].map(e => getComputedStyle(e).touchAction),
+  pointer: document.documentElement.dataset.enPointer || null,
+};
+"""
 
 SHEETS_JS = """
 return {
@@ -116,6 +139,7 @@ def capture(m, port, shots_dir, label):
             (shots_dir / f"enamel-{place}-{size}-{label}.png").write_bytes(
                 base64.b64decode(m.send("WebDriver:TakeScreenshot", {})["value"]))
             dumps[f"{place} {size}"] = m.js(SHEETS_JS)
+            dumps[f"{place} {size} base"] = m.js(BASE_JS)
     return dumps, m.js(SHEETS_JS)
 
 
@@ -190,6 +214,12 @@ def main():
             check(f"{key}: shows, with both Enamel stylesheets loaded",
                   bool(got) and [x["href"] for x in got["sheets"][:2]] == expected[:2]
                   and all(x["rules"] > 0 for x in got["sheets"][:2]), got)
+            base = built.get(f"{key} base")
+            check(f"{key}: nothing can be selected and no scrollbar shows (Enamel's base)",
+                  bool(base) and not base["selectable"] and not base["scrollbars"], base)
+            check(f"{key}: lists drag up and down, shelves sideways, and the pointer switch is off",
+                  bool(base) and base["lists"] and all("pan-y" in t for t in base["lists"])
+                  and all("pan-x" in t for t in base["shelves"]) and base["pointer"] is None, base)
 
     for text, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'} {text}")
