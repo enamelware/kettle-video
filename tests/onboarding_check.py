@@ -630,7 +630,8 @@ class Run:
         # A dialog that fails says so in the row.
         dialog.answer("", 3)
         m.press(ENTER)
-        s = wait(m, lambda s: s["messages"])
+        # The page scrolls the row's new message into view after it shows.
+        s = wait(m, lambda s: s["messages"] and s["messages"][0]["inView"])
         msg = s["messages"][0] if s["messages"] else {}
         check(f"{where}: a dialog that fails says so in the row", s["kind"] == "browse"
               and msg.get("text") == folder_dialog.OPEN_FAILED and msg.get("inView"), s)
