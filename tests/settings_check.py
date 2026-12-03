@@ -53,6 +53,7 @@ sys.path.insert(0, str(REPO))
 
 from backend import app_update, folder_dialog, folder_finder, library_index, settings_screen  # noqa: E402
 from backend.server import make_handler  # noqa: E402
+from tests.click_focus_check import tap  # noqa: E402
 from tests.loading_screen_check import UI_DIR, Marionette, free_port  # noqa: E402
 from tests.window_sizes import FIREFOX_FLAG, SIZES, WINDOW, set_window  # noqa: E402
 
@@ -127,18 +128,6 @@ row.scrollIntoView({ block: 'center' });
 const r = row.getBoundingClientRect();
 return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
 """
-
-
-def tap(m, x, y):
-    m.send("WebDriver:PerformActions", {"actions": [{
-        "type": "pointer", "id": "touch", "parameters": {"pointerType": "touch"},
-        "actions": [
-            {"type": "pointerMove", "x": x, "y": y, "origin": "viewport", "duration": 0},
-            {"type": "pointerDown", "button": 0},
-            {"type": "pointerUp", "button": 0},
-        ],
-    }]})
-    m.send("WebDriver:ReleaseActions", {})
 
 
 def wait_state(m, predicate, timeout=5):
@@ -258,7 +247,7 @@ def check_licence(m, shots_dir, check, credits):
     # A tap on a row chooses it, as A does (the shared focus marker work):
     # guessit's row, tapped while the focus is on mpv's.
     x, y = m.send("WebDriver:ExecuteScript", {"script": ROW_CENTRE_JS, "args": [guessit]})["value"]
-    tap(m, x, y)
+    tap(m, x, y, "touch")
     s = wait_state(m, lambda s: s["licence"])
     check("a tap on guessit's row shows its licence", s["licence"] and s["licenceTitle"] == "guessit 4.4.0", s)
     s = press(m, B, lambda s: s["settings"])
