@@ -39,6 +39,18 @@ It does the same steps: it checks the download first, installs Kettle Video, add
 1. In Desktop Mode, open the app menu, find **Kettle Video** (under Multimedia), right-click it and choose **Add to Steam**.
 2. In Gaming Mode, set the controller layout for it: Library, Kettle Video, the controller icon. Kettle Video works with keyboard keys, so each button is bound to a key: D-pad = arrows, A = Space, B = q, X = Backspace, Y = a, L1 = j, R1 = l, Start = m, and the left stick left and right = arrows. Step-by-step: [`docs/device-setup.md`](docs/device-setup.md), "Controller layout".
 
+## Library artwork
+
+Kettle Video comes with its own artwork for its tile and page in Steam. After an install, the five images are in `~/.local/share/kettle-video/app/ui/artwork/`. Steam doesn't pick them up by itself, and Kettle Video never changes Steam's files, so you set them once by hand, in Desktop Mode, in Steam's Library:
+
+1. **Cover** (the library grid): right-click Kettle Video, choose **Manage**, then **Set custom artwork**, and pick `capsule.png`.
+2. **Wide banner** (Recent Games): start Kettle Video once and quit it, so it is first under Recent Games at the top of the Library. Right-click it there, choose **Manage**, then **Set custom artwork**, and pick `wide-capsule.png`.
+3. **Background**: open Kettle Video's page, right-click the empty banner at the top, choose **Set custom background** and pick `hero.png`.
+4. **Logo**: right-click the banner again, choose **Set custom logo** and pick `logo.png`.
+5. **Icon**: on the same page, choose the cog, then **Properties**. Click the empty square beside the name and pick `icon.png`.
+
+Then return to Gaming Mode: the artwork shows there too.
+
 ## Controls
 
 On Home:

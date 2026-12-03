@@ -1,0 +1,8 @@
+{
+  "name": "KETTLE",
+  "medium": "VIDEO",
+  "motif": "play.svg",
+  "font": "../ui/fonts/RubikMonoOne-Regular.ttf",
+  "licence": "../ui/fonts/RubikMonoOne-OFL.txt",
+  "output": "../ui/artwork"
+}

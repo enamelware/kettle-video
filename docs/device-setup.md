@@ -61,6 +61,8 @@ Do this in Desktop Mode, in Konsole.
 
 Then choose Return to Gaming Mode.
 
+**Library artwork:** Kettle Video's five Steam library images are in the copy's `ui/artwork/` folder (an installed copy: `~/.local/share/kettle-video/app/ui/artwork/`). Set them by hand in Desktop Mode, in Steam's Library, with the steps in the README's "Library artwork": cover `capsule.png`, wide banner `wide-capsule.png`, background `hero.png`, logo `logo.png`, icon `icon.png`. Nothing writes them into Steam's folders. They are made with Enamel's app artwork kit from `artwork/artwork.json`; to make them again, run the kit at the pinned tag (`ENAMEL_PIN`) from Enamel's clone next to this one: `python3 -B ../enamel/tools/build_artwork.py artwork/artwork.json` (it needs rsvg-convert and fc-scan, and the clone must be at a commit where the kit's files match the tag; `tests/test_steam_artwork.py` checks the images still match).
+
 ## 3. Controller layout (Gaming Mode)
 
 Steam Input turns buttons into keyboard keys. The same keys work in the list and in mpv.
