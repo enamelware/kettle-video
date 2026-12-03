@@ -116,7 +116,7 @@ def latest_request(version: str) -> urllib.request.Request:
     })
 
 
-def _offline(reason) -> bool:
+def is_offline(reason) -> bool:
     """No connection at all: the name can't be looked up, or there is no
     network to send it on."""
     if isinstance(reason, socket.gaierror):
@@ -137,11 +137,11 @@ def fetch_latest(version: str, timeout: float = TIMEOUT_S) -> dict:
         exc.close()
         raise CheckFailed(f"GitHub answered {exc.code}")
     except urllib.error.URLError as exc:
-        raise CheckFailed(f"no answer ({type(exc.reason).__name__})", _offline(exc.reason))
+        raise CheckFailed(f"no answer ({type(exc.reason).__name__})", is_offline(exc.reason))
     except (TimeoutError, socket.timeout):
         raise CheckFailed("no answer in time")
     except OSError as exc:
-        raise CheckFailed(f"no answer ({type(exc).__name__})", _offline(exc))
+        raise CheckFailed(f"no answer ({type(exc).__name__})", is_offline(exc))
     except (ValueError, UnicodeDecodeError):
         raise CheckFailed("an answer that isn't release information")
     if not isinstance(data, dict):
@@ -149,9 +149,29 @@ def fetch_latest(version: str, timeout: float = TIMEOUT_S) -> dict:
     return data
 
 
+def app_version(root: Path) -> str:
+    """This copy's version, from its VERSION file, or "unknown". The one
+    reader: About, Check for updates and Update and restart all use it."""
+    try:
+        return (Path(root) / "VERSION").read_text(encoding="utf-8").strip() or "unknown"
+    except (OSError, UnicodeDecodeError):
+        return "unknown"
+
+
+def archive_name(root: Path) -> str:
+    """The release archive's name (installer/names.env), with the app's id
+    as the fallback."""
+    return app_paths.names(Path(root)).get("ARCHIVE_NAME") or app_paths.DEFAULT_APP_ID
+
+
+def archive_file(name: str, version: str) -> str:
+    """The release archive's file name for a version."""
+    return f"{name}-{version}.tar.gz"
+
+
 def download_size(release: dict, archive_name: str, version: str) -> Optional[int]:
     """The release archive's size in bytes, from the same answer, or None."""
-    wanted = f"{archive_name}-{version}.tar.gz"
+    wanted = archive_file(archive_name, version)
     for asset in release.get("assets") or []:
         if isinstance(asset, dict) and asset.get("name") == wanted and isinstance(asset.get("size"), int):
             return asset["size"]
@@ -176,7 +196,9 @@ def release_result(release: dict, current: str, archive_name: str) -> dict:
 
 # --- The development check ---
 
-def _git(root: Path, args: list, timeout: float) -> subprocess.CompletedProcess:
+def run_git(root: Path, args: list, timeout: float) -> subprocess.CompletedProcess:
+    """git in the copy, with a time limit, never waiting for a password.
+    Shared by Check for updates, Pull the latest version and Try a branch."""
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
     # Never wait for a password or a host-key question: no one can answer
     # them with a controller.
@@ -197,15 +219,21 @@ OFFLINE_WORDS = ("could not resolve", "temporary failure in name resolution",
                  "network is unreachable", "no route to host", "name or service not known")
 
 
+def pick_remote(root: Path, git: Callable, timeout: float) -> str:
+    """The remote Check for updates and Pull the latest version both use:
+    "origin" if there is one, else the first git lists. Raises CheckFailed."""
+    remotes = git(root, ["remote"], timeout).stdout.split()
+    if not remotes:
+        raise CheckFailed("no remote")
+    return "origin" if "origin" in remotes else remotes[0]
+
+
 def remote_main(root: Path, timeout: float = TIMEOUT_S) -> str:
     """The commit the copy's remote has on main. Changes nothing here."""
     if shutil.which("git") is None:
         raise CheckFailed("git not found")
-    remote = _git(root, ["remote"], timeout).stdout.split()
-    if not remote:
-        raise CheckFailed("no remote")
-    name = "origin" if "origin" in remote else remote[0]
-    done = _git(root, ["ls-remote", "--quiet", name, f"refs/heads/{BRANCH}"], timeout)
+    name = pick_remote(root, run_git, timeout)
+    done = run_git(root, ["ls-remote", "--quiet", name, f"refs/heads/{BRANCH}"], timeout)
     if done.returncode != 0:
         said = done.stderr.lower()
         raise CheckFailed("the remote didn't answer", any(w in said for w in OFFLINE_WORDS))
@@ -216,11 +244,11 @@ def remote_main(root: Path, timeout: float = TIMEOUT_S) -> str:
 
 
 def development_result(root: Path, remote_commit: str, current: str) -> dict:
-    head = _git(root, ["rev-parse", "HEAD"], TIMEOUT_S).stdout.strip()
+    head = run_git(root, ["rev-parse", "HEAD"], TIMEOUT_S).stdout.strip()
     if remote_commit == head:
         return {"state": "current", "text": f"Up to date (v{current}, {head[:7]})"}
     # Main is behind or level with this copy (a branch built on it).
-    behind = _git(root, ["merge-base", "--is-ancestor", remote_commit, "HEAD"], TIMEOUT_S)
+    behind = run_git(root, ["merge-base", "--is-ancestor", remote_commit, "HEAD"], TIMEOUT_S)
     if behind.returncode == 0:
         return {"state": "current", "text": f"Up to date (v{current}, {head[:7]})"}
     return {"state": "newer", "text": f"A newer version is on {BRANCH} ({remote_commit[:7]})",
@@ -265,14 +293,14 @@ def check(root: Path, data_dir: Path, current: str, today: date,
     nothing private in it)."""
     fetch = fetch or fetch_latest
     remote = remote or remote_main
-    archive_name = app_paths.names(Path(root)).get("ARCHIVE_NAME") or app_paths.DEFAULT_APP_ID
+    name = archive_name(root)
     development = is_development(root)
     try:
         if development:
             result = development_result(root, remote(root), current)
         else:
             release = fetch(current)
-            result = release_result(release, current, archive_name)
+            result = release_result(release, current, name)
             if result["state"] == "newer":
                 # For Update and restart (the Update and restart work), from the same answer: the
                 # server keeps it and never sends it to the page.
