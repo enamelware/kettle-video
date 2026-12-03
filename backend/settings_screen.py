@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Optional
 
-from backend import folder_finder, onboarding
+from backend import folder_finder, onboarding, update_check
 
 KINDS = tuple(onboarding.KEYS)
 
@@ -88,10 +88,8 @@ def folders(settings: dict, places=None) -> dict:
 
 
 def version(root: Path) -> str:
-    try:
-        return (Path(root) / "VERSION").read_text(encoding="utf-8").strip() or "unknown"
-    except (OSError, UnicodeDecodeError):
-        return "unknown"
+    """About's version: the one reader, update_check.app_version."""
+    return update_check.app_version(root)
 
 
 def _plain(cell: str) -> str:
