@@ -15,7 +15,7 @@
 // saved library, with no search and no choice behind it.
 
 import * as api from "./api.js";
-import { actionButton, addSpan } from "./dom.js";
+import { actionButton, addSpan, markFocusAndTaps } from "./dom.js";
 import { plural, SCAN_FAILED } from "./home_menu.js";
 import { STILL_WORKING, STILL_WORKING_MS } from "./still_working.js";
 
@@ -698,26 +698,16 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     onHints();
   }
 
-  // Enamel styles a focused row on data-focused (the app moves the real
-  // focus itself). A row's message goes away when the focus leaves it.
-  groupsEl.addEventListener("focusin", (event) => {
-    const row = event.target.closest(CHOICES);
-    if (row) row.dataset.focused = "true";
-  });
-  groupsEl.addEventListener("focusout", (event) => {
-    const row = event.target.closest(CHOICES);
-    if (!row) return;
-    delete row.dataset.focused;
-    const message = row.querySelector(".en-row__message");
-    if (message) message.replaceChildren();
-    clearBrowseProblem();
-  });
-  // A tap chooses the row, as A does.
-  groupsEl.addEventListener("click", (event) => {
-    const row = event.target.closest(CHOICES);
-    if (!row || !open || keyboard.isBusy()) return;
-    if (document.activeElement !== row) row.focus({ preventScroll: true });
-    choose(row);
+  // The focus mark Enamel styles a row on, and a tap choosing the row as A
+  // does (dom.js). A row's message goes away when the focus leaves it.
+  markFocusAndTaps(groupsEl, CHOICES, {
+    onLeave: (row) => {
+      const message = row.querySelector(".en-row__message");
+      if (message) message.replaceChildren();
+      clearBrowseProblem();
+    },
+    canTap: () => open && !keyboard.isBusy(),
+    choose,
   });
 
   return {

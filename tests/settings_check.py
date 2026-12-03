@@ -120,6 +120,27 @@ return {
 """
 
 
+# A row's centre, in viewport pixels, after scrolling it into view.
+ROW_CENTRE_JS = """
+const row = [...document.querySelectorAll('#settings .settings-row')][arguments[0]];
+row.scrollIntoView({ block: 'center' });
+const r = row.getBoundingClientRect();
+return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
+"""
+
+
+def tap(m, x, y):
+    m.send("WebDriver:PerformActions", {"actions": [{
+        "type": "pointer", "id": "touch", "parameters": {"pointerType": "touch"},
+        "actions": [
+            {"type": "pointerMove", "x": x, "y": y, "origin": "viewport", "duration": 0},
+            {"type": "pointerDown", "button": 0},
+            {"type": "pointerUp", "button": 0},
+        ],
+    }]})
+    m.send("WebDriver:ReleaseActions", {})
+
+
 def wait_state(m, predicate, timeout=5):
     end = time.time() + timeout
     s = m.js(STATE_JS)
@@ -233,7 +254,16 @@ def check_licence(m, shots_dir, check, credits):
     check("A on mpv shows its note and link instead of a licence text",
           s["licenceTitle"] == "mpv" and s["paragraphs"] == 0
           and s["licenceNotes"][1:] == [settings_screen.NOT_BUNDLED_NOTE, "https://mpv.io/"], s)
-    press(m, B, lambda s: s["settings"])
+    s = press(m, B, lambda s: s["settings"])
+    # A tap on a row chooses it, as A does (the shared focus marker work):
+    # guessit's row, tapped while the focus is on mpv's.
+    x, y = m.send("WebDriver:ExecuteScript", {"script": ROW_CENTRE_JS, "args": [guessit]})["value"]
+    tap(m, x, y)
+    s = wait_state(m, lambda s: s["licence"])
+    check("a tap on guessit's row shows its licence", s["licence"] and s["licenceTitle"] == "guessit 4.4.0", s)
+    s = press(m, B, lambda s: s["settings"])
+    check("and B comes back to it, the one row marked focused",
+          s["activeIndex"] == guessit and s["focusedCount"] == 1, s)
 
 
 def focus_folder(m, name):
