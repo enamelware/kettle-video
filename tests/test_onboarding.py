@@ -522,6 +522,34 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.saved_files(data), before)
         self.assertEqual(len(self.request("GET", "/api/continue")[1]["items"]), 2)
 
+    def test_right_after_the_save_continue_watching_and_play_use_the_new_folders(self):
+        # Proposed with the shared "use these folders" step (a refactor of the
+        # server): the save takes effect everywhere at once, with no restart.
+        roots, data = self.saved_row()
+        told = []
+        real = continue_watching.ContinueWatching.set_media_roots
+
+        def spy(store, media_roots):
+            told.append(list(media_roots))
+            return real(store, media_roots)
+
+        with mock.patch.object(continue_watching.ContinueWatching, "set_media_roots", spy):
+            self.start(resume=True)
+            self.assertEqual(told, [[]])
+            # No folder yet: playing asks for a folder the app doesn't know.
+            status, answer = self.request("POST", "/api/play", {"source": "movies", "path": "not-there.mkv"})
+            self.assertEqual((status, answer["error"]), (400, "unknown source"))
+            ids = self.ids()
+            self.assertEqual(self.choose(ids["Films"], ids["Shows"]), {"ok": True})
+            # Continue watching is told the new folders...
+            self.assertEqual(told[-1], [roots["movies"], roots["tv"]])
+        # ...and its tiles are found in them, not Missing.
+        items = self.request("GET", "/api/continue")[1]["items"]
+        self.assertEqual([i["missing"] for i in items], [False, False])
+        # Playing now looks in the new Movies folder: the file is the problem, not the folder.
+        status, answer = self.request("POST", "/api/play", {"source": "movies", "path": "not-there.mkv"})
+        self.assertEqual((status, answer["error"]), (400, "file not found"))
+
     def test_a_choice_that_isnt_ids_is_refused(self):
         self.start()
         before = self.settings_file.read_bytes()
