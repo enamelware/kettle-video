@@ -1431,3 +1431,11 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **Why the credits file:** it is what marks the folder as the sample library without naming a place; it already exists beside the films, and the credit line is required on everything that shows them.
 - **Keeping it in step:** a file added to the library has to be added to the tree, or it counts as private and the check says so.
 - **Tests:** `tests/test_privacy_guard.py` (`SampleLibrary`, with an invented library and invented names), and `tests/storage_privacy_check.py` on the real card.
+
+## 2026-12-03 — Pull requests only through the board script (the pull-requests-through-the-script work)
+
+**Decision:** every `gh pr` command that changes a pull request (create, merge, edit, close, reopen, ready, review, comment, checkout, lock, unlock, revert, update-branch), and every `gh api` write to a pulls path (with `-X`, `--method`, `-f`, `-F` or `--input`, or a GraphQL mutation on a pull request), is in the "deny" list of `.claude/settings.json`, no longer in "ask". `gh pr list`, `view` and `diff`, and reading through `gh api`, stay allowed. `scripts/board.sh` still opens, retargets, merges and closes pull requests: the rules match only the command a session types, never the `gh` calls inside a script.
+
+**Reason:** a session once typed `gh pr create` itself instead of `scripts/board.sh pr-open`. That skipped the script's checks (the body says `Refs #N` and never closes an issue), and with the command on the "ask" list, the designer was the only safeguard. A refusal sends the session back to the script without stopping the run. The broad `gh api` rules stay as they were: reading is allowed, and every other write still asks.
+
+- **Tests:** `tests/test_pr_permissions.py` (the rules, as the session check matches them), `tests/test_board_pull_requests.py` (the script, with a stand-in `gh`).
