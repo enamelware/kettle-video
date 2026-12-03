@@ -24,3 +24,31 @@ export function actionButton(className, kind, words, primary) {
   button.textContent = words;
   return button;
 }
+
+// Rows the app moves the focus to itself (the shared focus marker work).
+// Enamel lifts a row marked data-focused="true", so the mark goes on the row
+// that takes the focus and comes off the row that loses it; a tap chooses a
+// row, as A does. Shared by Settings and onboarding. rows: a selector for the
+// rows inside container. onFocus(row) and onLeave(row): what the screen adds
+// on focus and on leaving; canTap(): false while a tap must do nothing (the
+// screen closed or busy); choose(row): what A does.
+export function markFocusAndTaps(container, rows, { onFocus, onLeave, canTap, choose }) {
+  container.addEventListener("focusin", (event) => {
+    const row = event.target.closest(rows);
+    if (!row) return;
+    row.dataset.focused = "true";
+    if (onFocus) onFocus(row);
+  });
+  container.addEventListener("focusout", (event) => {
+    const row = event.target.closest(rows);
+    if (!row) return;
+    delete row.dataset.focused;
+    if (onLeave) onLeave(row);
+  });
+  container.addEventListener("click", (event) => {
+    const row = event.target.closest(rows);
+    if (!row || !canTap()) return;
+    if (document.activeElement !== row) row.focus({ preventScroll: true });
+    choose(row);
+  });
+}

@@ -53,6 +53,7 @@ sys.path.insert(0, str(REPO))
 
 from backend import app_update, folder_dialog, folder_finder, library_index, settings_screen  # noqa: E402
 from backend.server import make_handler  # noqa: E402
+from tests.click_focus_check import tap  # noqa: E402
 from tests.loading_screen_check import UI_DIR, Marionette, free_port  # noqa: E402
 from tests.window_sizes import FIREFOX_FLAG, SIZES, WINDOW, set_window  # noqa: E402
 
@@ -117,6 +118,15 @@ return {
   toastText: text(toast.querySelector('.en-toast__text')),
   missingRows: [...document.querySelectorAll('#library .file-row[data-status="missing"]')].length,
 };
+"""
+
+
+# A row's centre, in viewport pixels, after scrolling it into view.
+ROW_CENTRE_JS = """
+const row = [...document.querySelectorAll('#settings .settings-row')][arguments[0]];
+row.scrollIntoView({ block: 'center' });
+const r = row.getBoundingClientRect();
+return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
 """
 
 
@@ -233,7 +243,16 @@ def check_licence(m, shots_dir, check, credits):
     check("A on mpv shows its note and link instead of a licence text",
           s["licenceTitle"] == "mpv" and s["paragraphs"] == 0
           and s["licenceNotes"][1:] == [settings_screen.NOT_BUNDLED_NOTE, "https://mpv.io/"], s)
-    press(m, B, lambda s: s["settings"])
+    s = press(m, B, lambda s: s["settings"])
+    # A tap on a row chooses it, as A does (the shared focus marker work):
+    # guessit's row, tapped while the focus is on mpv's.
+    x, y = m.send("WebDriver:ExecuteScript", {"script": ROW_CENTRE_JS, "args": [guessit]})["value"]
+    tap(m, x, y, "touch")
+    s = wait_state(m, lambda s: s["licence"])
+    check("a tap on guessit's row shows its licence", s["licence"] and s["licenceTitle"] == "guessit 4.4.0", s)
+    s = press(m, B, lambda s: s["settings"])
+    check("and B comes back to it, the one row marked focused",
+          s["activeIndex"] == guessit and s["focusedCount"] == 1, s)
 
 
 def focus_folder(m, name):
