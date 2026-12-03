@@ -1,5 +1,5 @@
 /*
- * Enamel components behaviour, version 0.14.0.
+ * Enamel components behaviour, version 0.15.0.
  * Copyright (c) 2026 Mario Carabotta
  * SPDX-License-Identifier: MIT
  * Plain JavaScript, no dependencies, no build step. Load it after the two
