@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!--
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Copyright (C) 2026 Mario Carabotta
+
+  Kettle Video's artwork motif: the play triangle, pointing right and nudged
+  right of centre so it looks centred. Drawn on the enamel plate by Enamel's
+  app artwork kit, in the kit's motif colour (no fill of its own).
+  -->
+  <path d="M38 30 L38 70 L72 50 Z"/>
+</svg>
