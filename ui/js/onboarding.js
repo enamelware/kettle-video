@@ -830,7 +830,13 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     // focused button on purpose.
     keepFocusInView() {
       if (!scrollsPage() && rows.includes(document.activeElement)) {
-        keyboard.showRow(document.activeElement);
+        const row = document.activeElement;
+        keyboard.showRow(row);
+        // A row taller than the room shows from its start; a message it holds
+        // (the dialog closing changes the hint bar, so this runs just after
+        // the message shows) stays in view, as showMessage left it.
+        const message = row.querySelector(".en-row__message");
+        if (message && message.textContent) message.scrollIntoView({ block: "nearest" });
       }
     },
     // The hint bar's words while it is open, else null. Y's hint shows only

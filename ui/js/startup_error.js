@@ -12,6 +12,11 @@
 // first; Left and Right move between the two, A presses the focused one, B
 // always closes. Its answer is shown in the status line, and the button goes.
 
+import { followPointer } from "./pointer.js";
+
+// No pointer arrow by touch or controller, as in the app (the touch work).
+followPointer();
+
 // The app's own play and quit keys (keyboard.js): A sends Space, B sends q.
 const A_KEYS = new Set(["Enter", " ", "Spacebar"]);
 const B_KEYS = new Set(["q", "Q", "Escape"]);
@@ -74,9 +79,12 @@ async function show() {
   }
   const lines = [...message.lines];
   if (message.back_to_main) lines.push(`This copy is on ${message.back_to_main}.`);
+  // Each line can still be selected and copied, such as where the log is
+  // (Enamel 0.14.0's base makes everything else unselectable).
   linesEl.replaceChildren(...lines.map((line) => {
     const p = document.createElement("p");
     p.textContent = line;
+    p.dataset.enSelectable = "";
     return p;
   }));
   mainButton.hidden = !message.back_to_main;

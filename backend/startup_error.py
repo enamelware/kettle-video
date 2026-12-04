@@ -45,6 +45,7 @@ PAGE = "/startup-error.html"
 FILES = {
     PAGE: ("ui/startup-error.html", "text/html; charset=utf-8"),
     "/js/startup_error.js": ("ui/js/startup_error.js", "text/javascript; charset=utf-8"),
+    "/js/pointer.js": ("ui/js/pointer.js", "text/javascript; charset=utf-8"),
     "/css/tokens.css": ("ui/css/tokens.css", "text/css; charset=utf-8"),
     "/css/defaults.css": ("ui/css/defaults.css", "text/css; charset=utf-8"),
     "/vendor/enamel/tokens/enamel.css": ("vendor/enamel/tokens/enamel.css", "text/css; charset=utf-8"),
