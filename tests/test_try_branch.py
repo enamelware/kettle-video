@@ -126,7 +126,7 @@ class DevelopmentCopy(unittest.TestCase):
     def updater(self, playing=False, data_dir=True, media=None):
         def recording_git(root, args, timeout):
             self.git_calls.append(args[0])
-            return update_check._git(root, args, timeout)
+            return update_check.run_git(root, args, timeout)
 
         def start_check(root, environ):
             self.checks.append((Path(root), git(root, "rev-parse", "--abbrev-ref", "HEAD")))

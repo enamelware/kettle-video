@@ -124,6 +124,18 @@ class BoardScript(unittest.TestCase):
             [("52", "Ready for dev"), ("51", "Ready for dev"), ("48", "Ready for testing")],
         )
 
+    def test_list_prints_number_status_labels_and_title(self):
+        # The exact lines /next reads, kept the same when the rule moved
+        # into one helper.
+        result = self.run_script("list")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, (
+            "52\tReady for dev\trefactor,size:S\tRefactor the scanner\n"
+            "51\tReady for dev\tbug,size:S\tFix a test\n"
+            "48\tReady for testing\t\tDesign system 4/4\n"
+        ))
+        self.assertEqual(result.stderr, "")
+
     def test_next_picks_only_this_repos_issues(self):
         # /next step 2: More to do first, then Ready for dev without the
         # refactor label, then refactor issues. Enamel's More to do card
@@ -142,6 +154,25 @@ class BoardScript(unittest.TestCase):
         edits = [c for c in self.calls() if c.startswith("project item-edit")]
         self.assertEqual(len(edits), 1)
         self.assertIn("--id M2 ", edits[0] + " ")
+
+    def test_status_skips_other_cards_in_the_same_column_listed_first(self):
+        # Write the "is this card one of ours" rule once: an Enamel card
+        # with the same number and a draft card, both in the same column
+        # and listed before this repo's card, are never the one moved.
+        board = {"items": [
+            card("D3", None, None, "Ready for dev", "A draft note"),
+            card("K5", OTHER, 70, "Ready for dev", "Enamel issue with the same number"),
+            card("M7", REPO, 70, "Ready for dev", "This repo's issue"),
+        ]}
+        board["totalCount"] = len(board["items"])
+        self.env["FAKE_GH_BOARD"] = json.dumps(board)
+        result = self.run_script("status", "70", "Building")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "#" "70 moved to Building\n")
+        edits = [c for c in self.calls() if c.startswith("project item-edit")]
+        self.assertEqual(len(edits), 1)
+        self.assertIn("--id M7 ", edits[0] + " ")
+        self.assertFalse([c for c in self.calls() if c.startswith("api graphql")])
 
     def test_another_repos_issue_is_not_on_the_board(self):
         result = self.run_script("status", "7", "Building")
