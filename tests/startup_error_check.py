@@ -62,6 +62,7 @@ return {
   // Each line can be selected and copied (the Enamel 0.14.0 upgrade); "auto"
   // takes its parent's value, so the first one up that isn't auto counts.
   lineSelect: lines.map((el) => { for (let x = el; x; x = x.parentElement) { const v = getComputedStyle(x).userSelect; if (v !== 'auto') return v; } return 'auto'; }),
+  pointer: document.documentElement.dataset.enPointer || null,
   closeSelect: ((el) => { for (let x = el; x; x = x.parentElement) { const v = getComputedStyle(x).userSelect; if (v !== 'auto') return v; } return 'auto'; })(button),
   lineRects: lines.map(r),
   focused: document.activeElement === button && button.dataset.focused === 'true',
@@ -137,6 +138,7 @@ def check_size(m, root, label, size, check, shots):
     check(f"{label}: every line can be selected and copied (where the log is), Close's word can't",
           s["lineSelect"] and all(v == "text" for v in s["lineSelect"]) and s["closeSelect"] == "none",
           [s["lineSelect"], s["closeSelect"]])
+    check(f"{label}: no pointer arrow by touch or controller (the touch work)", s["pointer"] == "hidden", s["pointer"])
     check(f"{label}: Close focused", s["focused"])
     b, bar = s["button"], s["bar"]
     check(f"{label}: Close in view, above the hint bar",

@@ -6,6 +6,7 @@ import { actionButton, addSpan } from "./dom.js";
 import { createKeyboardController, pickerOpen, showPresses } from "./keyboard.js";
 import { menuRows, plural, scanProgressText, scanResultText, SCAN_FAILED } from "./home_menu.js";
 import { createOnboarding } from "./onboarding.js";
+import { followPointer } from "./pointer.js";
 import { createSettings } from "./settings.js";
 import { keepScreenOn } from "./screen_awake.js";
 import { STILL_WORKING_MS } from "./still_working.js";
@@ -1207,6 +1208,7 @@ function continueToFolders(keyboard) {
 
 async function main() {
   showPresses();
+  followPointer();
   // Keys work from the start, so q quits while the loading screen shows.
   // Until the list arrives there are no rows, so only quit does anything.
   const keyboard = createKeyboardController({
