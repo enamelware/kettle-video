@@ -74,9 +74,12 @@ async function show() {
   }
   const lines = [...message.lines];
   if (message.back_to_main) lines.push(`This copy is on ${message.back_to_main}.`);
+  // Each line can still be selected and copied, such as where the log is
+  // (Enamel 0.14.0's base makes everything else unselectable).
   linesEl.replaceChildren(...lines.map((line) => {
     const p = document.createElement("p");
     p.textContent = line;
+    p.dataset.enSelectable = "";
     return p;
   }));
   mainButton.hidden = !message.back_to_main;

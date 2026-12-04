@@ -1087,19 +1087,23 @@ const MPV_CHECK_FAILED = "The app couldn't check whether mpv is ready to play.";
 // What the screen says for an mpv check's answer; null when the check failed.
 // A problem with mpv_command comes with its hint; otherwise mpv is missing and
 // the install hint shows. Each version ends by saying how to leave.
+const MPV_EXIT = "Press q to exit.";
+
 function mpvLines(status) {
-  const exit = "Press q to exit.";
-  if (!status) return [MPV_CHECK_FAILED, exit];
-  return status.problem ? [status.problem, status.hint, exit] : [status.install_hint, exit];
+  if (!status) return [MPV_CHECK_FAILED, MPV_EXIT];
+  return status.problem ? [status.problem, status.hint, MPV_EXIT] : [status.install_hint, MPV_EXIT];
 }
 
 // The sentences, one p each, ahead of Look again's line and button if they
-// show. The button stays where it is, so it keeps the focus.
+// show. The button stays where it is, so it keeps the focus. Every line but
+// the last can still be selected and copied, such as the install command
+// (Enamel 0.14.0's base makes everything else unselectable).
 function writeMpvLines(lines) {
   for (const old of mpvMissingEl.querySelectorAll("p:not([data-role])")) old.remove();
   mpvMissingEl.prepend(...lines.map((line) => {
     const p = document.createElement("p");
     p.textContent = line;
+    if (line !== MPV_EXIT) p.dataset.enSelectable = "";
     return p;
   }));
 }

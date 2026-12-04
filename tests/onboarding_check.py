@@ -392,7 +392,9 @@ class Run:
         check(f"{where}: Y looks again, keeping the focus", s["step"] == "2" and s["id"] == next_id
               and s["badges"] == [[films, "Movies"]], s)
         tap(m, *m.send("WebDriver:ExecuteScript", {"script": TAP_JS, "args": [whole]})["value"])
-        s = wait(m, lambda s: s["messages"])
+        # The tap changes the hint bar's words; the page brings the message
+        # back into view once the bar has its new height.
+        s = wait(m, lambda s: s["messages"] and s["messages"][0]["inView"])
         msg = s["messages"][0] if s["messages"] else {}
         check(f"{where}: a tap chooses its row: the card holds the Movies folder", s["at"] == whole
               and msg.get("text") == onboarding.HOLDS_MOVIES and msg.get("inView"), s)
@@ -630,7 +632,8 @@ class Run:
         # A dialog that fails says so in the row.
         dialog.answer("", 3)
         m.press(ENTER)
-        s = wait(m, lambda s: s["messages"])
+        # The page scrolls the row's new message into view after it shows.
+        s = wait(m, lambda s: s["messages"] and s["messages"][0]["inView"])
         msg = s["messages"][0] if s["messages"] else {}
         check(f"{where}: a dialog that fails says so in the row", s["kind"] == "browse"
               and msg.get("text") == folder_dialog.OPEN_FAILED and msg.get("inView"), s)
