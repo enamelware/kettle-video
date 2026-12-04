@@ -124,7 +124,7 @@ Later, not now: Flatpak packaging, then a Decky companion built by a developer o
 
 ## Brand v0.1 (the Brand v0.1 work)
 
-The Brand v0.1 work brought the Mustard & Sage palette into the app; the Home shell work moved it onto slate greys. **Since the last design system step the app takes every colour, type size, spacing and radius from Enamel** (vendored at 0.14.0 since the Enamel 0.14.0 upgrade, 0.13.1 from the Enamel 0.13.1 upgrade, 0.12.0 from the Enamel 0.12.0 upgrade, 0.11.1 from the Enamel 0.11.1 upgrade, 0.11.0 from the Enamel 0.11.0 upgrade, 0.10.0 from the Enamel 0.10.0 upgrade, 0.9.0 from the Enamel 0.9.0 upgrade, 0.8.0 from the Enamel 0.8.0 upgrade, 0.7.0 from the Enamel rename, 0.6.0 from the Enamel 0.6.0 upgrade, 0.5.0 from the Enamel 0.5.0 upgrade; see "Design system: the switch finished"), and the Mustard & Sage palette and its role tokens are gone. What is left of the brand:
+The Brand v0.1 work brought the Mustard & Sage palette into the app; the Home shell work moved it onto slate greys. **Since the last design system step the app takes every colour, type size, spacing and radius from Enamel** (vendored at 0.15.0 since the Enamel 0.15.0 upgrade, 0.14.0 from the Enamel 0.14.0 upgrade, 0.13.1 from the Enamel 0.13.1 upgrade, 0.12.0 from the Enamel 0.12.0 upgrade, 0.11.1 from the Enamel 0.11.1 upgrade, 0.11.0 from the Enamel 0.11.0 upgrade, 0.10.0 from the Enamel 0.10.0 upgrade, 0.9.0 from the Enamel 0.9.0 upgrade, 0.8.0 from the Enamel 0.8.0 upgrade, 0.7.0 from the Enamel rename, 0.6.0 from the Enamel 0.6.0 upgrade, 0.5.0 from the Enamel 0.5.0 upgrade; see "Design system: the switch finished"), and the Mustard & Sage palette and its role tokens are gone. What is left of the brand:
 
 - **The wordmark:** KETTLE on the loading screen keeps Rubik Mono One and Mustard (`--color-wordmark`, #E4A83A), the one brand colour left in the app (the designer's choice on the Brand v0.1 work; Enamel has no brand tokens).
 - **The single accent:** focus rings and progress bars use Enamel's one accent (`--en-accent`, coral by default), replacing the Sage ring and the Mustard progress bar.
@@ -701,6 +701,15 @@ The vendored copy moves to **0.14.0** (`python3 tools/update_enamel.py 0.14.0`, 
 - **Drag to scroll:** Enamel's lists (`.en-rows`) take a finger drag up and down and its shelves (`.en-shelf`, Continue watching) sideways; a pinch still zooms.
 - **The pointer switch** (`data-en-pointer="hidden"` on `<html>`): since the touch work Kettle Video uses it, see "Touch" below.
 - **Hooks:** no class name, `data-` hook or token renamed or removed. `data-en-selectable` is added on the three places above (see "Theming hooks").
+
+## Design system: Enamel 0.15.0, the app artwork kit (the Enamel 0.15.0 upgrade)
+
+The vendored copy moves to **0.15.0** (`python3 tools/update_enamel.py 0.15.0`, read from tag v0.15.0). Enamel 0.15.0 adds the app artwork kit: a render script that makes an app's five Steam library images from one small inputs file, a style guide page for it and an "App artwork" section in `DESIGN.md`.
+
+- **What comes in:** the same files as before. Only `DESIGN.md` changes in substance (its new "App artwork" section, and Steam's artwork sizes as an exception to the multiple-of-4 rule, for the kit's images only); the stylesheets and the behaviour script change only the version in their opening comment.
+- **What stays out:** the kit's script (`tools/build_artwork.py`) and its style guide page are not in `vendor/enamel/`, which holds only the files the app's pages load and their documents (see `tools/update_enamel.py`). Making the app's artwork runs the script from Enamel's own folder at the pinned tag, read-only, and keeps the app's inputs in this repository.
+- **What looks different:** nothing. No token, class or behaviour the app uses changed.
+- **Hooks:** no class name, `data-` hook or token renamed, removed or added.
 
 ## Responsive layout (the responsive layout work)
 

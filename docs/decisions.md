@@ -1454,3 +1454,9 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** a session once typed `gh pr create` itself instead of `scripts/board.sh pr-open`. That skipped the script's checks (the body says `Refs #N` and never closes an issue), and with the command on the "ask" list, the designer was the only safeguard. A refusal sends the session back to the script without stopping the run. The broad `gh api` rules stay as they were: reading is allowed, and every other write still asks.
 
 - **Tests:** `tests/test_pr_permissions.py` (the rules, as the session check matches them), `tests/test_board_pull_requests.py` (the script, with a stand-in `gh`).
+
+## 2026-12-03 — Bring in Enamel 0.15.0, the app artwork kit (the Enamel 0.15.0 upgrade)
+
+**Decision:** the app takes Enamel 0.15.0 as it is, through the update tool, and the pin moves to v0.15.0. The update tool's list of files stays the same, so the kit's script (`tools/build_artwork.py`) does not come into `vendor/enamel/`; making the app's artwork runs it from Enamel's own folder at the pinned tag, read-only.
+
+**Reason:** `vendor/enamel/` holds what the app's pages load and the documents that go with it. The kit is a tool run once in a while by hand, not part of the app, and copying it would add a file to `vendor/` and to the licences list that the running app never uses. Enamel's folder is already needed to bring a release in, so the script is at hand there at the pinned tag.

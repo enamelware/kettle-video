@@ -2,7 +2,7 @@
 
 Enamel is a design system for controller-first apps that feel at home in Steam's Gaming Mode: Steam's own baseline with one accent colour on top, like a thin coat of enamel over steel. It is the shared set of tokens and rules those apps use for their look. Coral is the default accent.
 
-Tokens live in `tokens/enamel.css`. Components live in `components/enamel-components.css`, with one small behaviour script, `components/enamel-components.js`, for the picker dialog and the toast. The style guide has five pages: `docs/overview.html` (overview), `docs/index.html` (token reference), `docs/components.html` (components), `docs/motion.html` (motion) and `docs/resize.html` (every component in frames that resize, and at fixed widths).
+Tokens live in `tokens/enamel.css`. Components live in `components/enamel-components.css`, with one small behaviour script, `components/enamel-components.js`, for the picker dialog and the toast. The style guide has six pages: `docs/overview.html` (overview), `docs/index.html` (token reference), `docs/components.html` (components), `docs/motion.html` (motion), `docs/resize.html` (every component in frames that resize, and at fixed widths) and `docs/artwork.html` (the app artwork kit, see "App artwork" below).
 
 Licence: MIT (see `LICENSE` and `NOTICE.md`); the Enamel and Kettle names and the Kettle wordmark are not covered.
 
@@ -341,7 +341,8 @@ Anything that holds text uses a minimum height, never a fixed one, so wrapped te
 - ratios (line height, letter spacing, focus growth) and durations;
 - text sizes, which keep Steam's sizes;
 - Steam baseline values, which are never rounded: the `--en-shadow-` shadows, `--en-focus-affordance` and the backdrop blur;
-- the formula and upper limit of a growing size. A value written as a `clamp()` is checked at its base.
+- the formula and upper limit of a growing size. A value written as a `clamp()` is checked at its base;
+- the sizes of Steam's library artwork (600 by 900, 920 by 430, 3840 by 1240, 1280 by 720 and 256 by 256), which Steam sets; they apply to the app artwork kit's images only.
 
 **Nothing reads the screen.** No size comes from the screen's size, a device or an aspect ratio; text and gutters still grow on wide pages, by at most a fifth, from a page 100rem wide to 160rem.
 
@@ -354,6 +355,16 @@ Components move on their own; apps add no motion CSS. Only things that can be pr
 - **Reduced motion** applies when the device asks for it (`prefers-reduced-motion: reduce`) or when `data-en-motion="reduced"` is set on `<html>` (or on any element, for everything inside it). There is no pulse, no scale, no narrowing ring, no rising or dropping and no sliding or growing; those changes are instant, a tile's ring simply appears, a focused button turns cream at once and a press only darkens. Colour fades stay, at `--en-motion-fast`. Focus is exactly as visible as in full motion.
 - **Full motion** is forced with `data-en-motion="full"` on `<html>`, whatever the device asks for. Use it only when the app has its own motion setting and the user chose full motion there.
 - Without the attribute, Enamel follows the device.
+
+## App artwork
+
+Every Enamelware app's Steam library artwork comes from the app artwork kit, so the apps match each other and Enamel. `python3 tools/build_artwork.py path/to/artwork.json` reads one app's inputs file and writes five PNGs into the folder it names. The App artwork page shows them for an invented example app.
+
+- **Inputs, kept in the app's own repo:** the name and the medium (the wordmark's two lines), a motif SVG (the symbol on the plate), optionally the wordmark's font file with its licence, colour overrides, an output folder and a speckle seed. The app's name, wordmark, font and motif belong to the app and never ship in Enamel.
+- **The look:** the page colour with a very faint random speckle (seeded, never a grid) and the satin top light; the wordmark in cream and the medium in soft text with wide letter spacing; the motif in cream on an enamel plate of the raised grey, with an accent rim and the soft short satin shadow. Satin, never gloss, and no progress bar. Every default colour is a token.
+- **The images:** capsule (600 by 900, the plate above the wordmark), wide capsule (920 by 430, the plate left of the wordmark), hero (3840 by 1240, no text, a large plate cropped off the right edge, its left half and bottom quarter left clear for Steam's logo), logo (1280 by 720, transparent, the wordmark inside the middle four fifths) and icon (256 by 256, the plate alone on a transparent ground, also the app-menu icon).
+- **Rendering:** with what is already installed (rsvg-convert, and fc-scan for a font's name). A font file is used from a temporary folder and never installed. The same inputs always give the same files. If a tool is missing, the script says so and stops.
+- Nothing from Valve or Steam goes into the kit, its examples or the page.
 
 ## Accents
 
