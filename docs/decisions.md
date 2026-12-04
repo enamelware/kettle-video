@@ -1438,6 +1438,23 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 
 **Reason:** Enamel's notes ask each app to check its screens for text a person needs to copy before adopting it. A path and a command are what someone types or pastes in Desktop Mode or into a bug report; titles, the version and button words are read, not copied. The first scan's result panel is left out because it is one picture for screen readers and the same paths are in Settings. The pointer switch needs the app to notice which input is in use, which is the touch work's job, so it stays off and the pointer behaves as before.
 
+## 2026-12-02 — Touch: the pointer arrow, and where the focus lands after a drag (the touch work)
+
+**Decision:** the app starts with Enamel's pointer switch on (the arrow hidden). A tap, a pen or any key hides it again; only a real mouse or trackpad move to a new place shows it. After a finger drag (or a mouse wheel) has scrolled the focused row out of sight, the next Up or Down lands on the row on screen nearest to it: the top one if the focused row went out of sight above, the bottom one if below. The list doesn't scroll back, and that press moves no further. The Continue watching row does the same sideways with Left and Right. Only a drag or a wheel since the last key counts; a window made smaller, or the app's own scrolling, leaves the keys as they were.
+
+**Reason:** the issue asks that the controller continue "from a row that is on screen, never from one scrolled out of sight". Landing on the nearest row, rather than moving one more, means the first press shows where the focus is without skipping a row the person may have dragged to. The browser can send a mouse move without the mouse moving (after a scroll, or as a page changes under it), so a move only counts when the pointer is somewhere new.
+
+- **Nova risk:** if the system turns touches into mouse events (Steam Input can, depending on the touchscreen setting), the app sees a mouse and the arrow shows. The device test says which.
+- **Tests:** `tests/touch_check.py`, `tests/enamel_check.py` (the arrow hidden at launch on every screen and width) and `tests/startup_error_check.py` (the start-up problem page).
+
+## 2026-12-03 — Pull requests only through the board script (the pull-requests-through-the-script work)
+
+**Decision:** every `gh pr` command that changes a pull request (create, merge, edit, close, reopen, ready, review, comment, checkout, lock, unlock, revert, update-branch), and every `gh api` write to a pulls path (with `-X`, `--method`, `-f`, `-F` or `--input`, or a GraphQL mutation on a pull request), is in the "deny" list of `.claude/settings.json`, no longer in "ask". `gh pr list`, `view` and `diff`, and reading through `gh api`, stay allowed. `scripts/board.sh` still opens, retargets, merges and closes pull requests: the rules match only the command a session types, never the `gh` calls inside a script.
+
+**Reason:** a session once typed `gh pr create` itself instead of `scripts/board.sh pr-open`. That skipped the script's checks (the body says `Refs #N` and never closes an issue), and with the command on the "ask" list, the designer was the only safeguard. A refusal sends the session back to the script without stopping the run. The broad `gh api` rules stay as they were: reading is allowed, and every other write still asks.
+
+- **Tests:** `tests/test_pr_permissions.py` (the rules, as the session check matches them), `tests/test_board_pull_requests.py` (the script, with a stand-in `gh`).
+
 ## 2026-12-03 — Bring in Enamel 0.15.0, the app artwork kit (the Enamel 0.15.0 upgrade)
 
 **Decision:** the app takes Enamel 0.15.0 as it is, through the update tool, and the pin moves to v0.15.0. The update tool's list of files stays the same, so the kit's script (`tools/build_artwork.py`) does not come into `vendor/enamel/`; making the app's artwork runs it from Enamel's own folder at the pinned tag, read-only.

@@ -10,8 +10,8 @@ the page fetched came from the app's own server, on the Movies tab, the TV
 Shows tab and one show's episodes, at every window width in
 tests/window_sizes.py (the responsive layout work). Since the Enamel 0.14.0
 upgrade it also checks Enamel's touch-friendly base there: nothing can be
-selected, no scrollbar shows, lists and shelves take a finger drag, and the
-pointer switch stays off.
+selected, no scrollbar shows, lists and shelves take a finger drag, and,
+since the touch work, the pointer switch hides the arrow (no mouse moves here).
 
 Until the second design system step it also checked that the page looked exactly the same with
 the two stylesheets taken out; since the second design system step the app uses Enamel on purpose,
@@ -217,9 +217,9 @@ def main():
             base = built.get(f"{key} base")
             check(f"{key}: nothing can be selected and no scrollbar shows (Enamel's base)",
                   bool(base) and not base["selectable"] and not base["scrollbars"], base)
-            check(f"{key}: lists drag up and down, shelves sideways, and the pointer switch is off",
+            check(f"{key}: lists drag up and down, shelves sideways, and the pointer arrow is hidden",
                   bool(base) and base["lists"] and all("pan-y" in t for t in base["lists"])
-                  and all("pan-x" in t for t in base["shelves"]) and base["pointer"] is None, base)
+                  and all("pan-x" in t for t in base["shelves"]) and base["pointer"] == "hidden", base)
 
     for text, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'} {text}")

@@ -45,6 +45,7 @@ PAGE = "/startup-error.html"
 FILES = {
     PAGE: ("ui/startup-error.html", "text/html; charset=utf-8"),
     "/js/startup_error.js": ("ui/js/startup_error.js", "text/javascript; charset=utf-8"),
+    "/js/pointer.js": ("ui/js/pointer.js", "text/javascript; charset=utf-8"),
     "/css/tokens.css": ("ui/css/tokens.css", "text/css; charset=utf-8"),
     "/css/defaults.css": ("ui/css/defaults.css", "text/css; charset=utf-8"),
     "/vendor/enamel/tokens/enamel.css": ("vendor/enamel/tokens/enamel.css", "text/css; charset=utf-8"),
@@ -132,10 +133,10 @@ def back_to_main_offer(reason: str, root: Path = REPO, environ=None):
         from backend import try_branch, update_check
         if not update_check.is_development(root) or settings_problem(root, environ):
             return None
-        branch = try_branch.current_branch(root, update_check._git)
+        branch = try_branch.current_branch(root, update_check.run_git)
         if branch == try_branch.MAIN:
             return None
-        return branch or try_branch.head(root, update_check._git)[:7]
+        return branch or try_branch.head(root, update_check.run_git)[:7]
     except Exception:
         return None
 
@@ -155,7 +156,7 @@ def back_to_main(root: Path = REPO, environ=None, git=None, now=None) -> dict:
         paths = app_paths.for_app(root, environ)
         settings = load_settings(root, paths)
         text = try_branch.back_to_main_at_start(
-            root, git or update_check._git, Path(settings.get("data_dir") or paths.data_dir),
+            root, git or update_check.run_git, Path(settings.get("data_dir") or paths.data_dir),
             paths.settings_file, [settings.get("movies_path"), settings.get("tv_path")], environ,
             (now or datetime.now)())
         return {"ok": True, "text": text}

@@ -36,8 +36,10 @@ It does the same steps: it checks the download first, installs Kettle Video, add
 
 ## Adding it to Steam
 
-1. In Desktop Mode, open the app menu, find **Kettle Video** (under Multimedia), right-click it and choose **Add to Steam**.
-2. In Gaming Mode, set the controller layout for it: Library, Kettle Video, the controller icon. Kettle Video works with keyboard keys, so each button is bound to a key: D-pad = arrows, A = Space, B = q, X = Backspace, Y = a, L1 = j, R1 = l, Start = m, and the left stick left and right = arrows. Step-by-step: [`docs/device-setup.md`](docs/device-setup.md), "Controller layout".
+1. In Desktop Mode, open the app menu, find **Kettle Video** (under Multimedia), right-click it and choose **Add to Steam**. (The **Install Kettle Video** file in Downloads is the installer, not the app: don't add that one.)
+2. In Gaming Mode, give it the community controller layout: Library, Kettle Video, the controller icon, then choose the current layout, open **Community Layouts** and pick a layout named **Kettle Video**. There are two, each made for a different set of controls: pick the one made for your device ([`docs/device-setup.md`](docs/device-setup.md), "Controller layout", says which is which), then apply it. The layouts are listed only while the shortcut keeps the exact name "Kettle Video". Steam can be slow to list or download community layouts; the manual set-up always works.
+
+   The manual set-up: Kettle Video works with keyboard keys, so each button is bound to a key: D-pad = arrows, A = Space, B = q, X = Backspace, Y = a, L1 = j, R1 = l, Start = m, and the left stick left and right = arrows. Step-by-step: [`docs/device-setup.md`](docs/device-setup.md), "Controller layout".
 
 ## Library artwork
 

@@ -67,6 +67,21 @@ Then choose Return to Gaming Mode.
 
 Steam Input turns buttons into keyboard keys. The same keys work in the list and in mpv.
 
+### The community layout (quickest)
+
+Two community layouts named **Kettle Video** are published, both binding the keys in the table below:
+
+- one made for the Steam Deck's controls;
+- one made for Armada handhelds such as the Retroid Pocket Nova. It suits other devices with similar controls too.
+
+Steps: Library, Kettle Video, controller icon. Choose the current layout, open **Community Layouts**, pick the **Kettle Video** layout made for your device, and apply it. Then try every key in the table, in the list and in mpv.
+
+- Steam lists them only for a shortcut named exactly "Kettle Video", which is what **Add to Steam** on the installed copy's app menu entry gives. A development copy's shortcut is "Kettle Video (dev)" (or `launch.sh`, added with Browse), so they aren't listed for it: use the manual way below, or export a layout you already have (see the end of this section).
+- Steam can be slow to list or download community layouts, and its menu names can change. The manual way below always works.
+- On Armada, community layouts for a non-Steam shortcut are less tested: if it doesn't appear or a key doesn't work, use the manual way.
+
+### The manual way
+
 | Button | Bind to | In the list | While mpv plays |
 | --- | --- | --- | --- |
 | D-pad up / down | Up / Down arrow | Move the highlight | Up: show where I am. Down: nothing |
