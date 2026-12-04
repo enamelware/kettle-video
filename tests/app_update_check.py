@@ -251,7 +251,7 @@ def run(env, profile, shots_dir, check):
         # The running app is 1.0.0 here, whatever VERSION says, so the invented
         # release 1.1.0 stays newer after the real version moves on.
         patches = [mock.patch.object(settings_screen, "version", lambda root: "1.0.0"),
-                   mock.patch.object(app_update, "_version", lambda root: "1.0.0"),
+                   mock.patch.object(update_check, "app_version", lambda root: "1.0.0"),
                    mock.patch.object(update_check, "is_development", lambda root: development["on"]),
                    mock.patch.object(update_check, "remote_main", lambda root: "0" * 40),
                    mock.patch.object(app_update.Updater, "_pull_main",

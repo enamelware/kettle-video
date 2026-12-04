@@ -6,6 +6,7 @@
 Run as: python3 -m backend.server
 """
 
+import contextlib
 import json
 import os
 import secrets
@@ -194,6 +195,59 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
     prune_watching(library["index"])
     with watching_lock:
         watching.clean_pictures()
+
+    # Choosing folders: onboarding saves both, Settings one kind's. Each keeps
+    # its own checks, sentences, log lines and lock order; these are the steps
+    # they share.
+    def other_kind(kind):
+        return "tv" if kind == "movies" else "movies"
+
+    def chosen_folders(ids):
+        """The path and refusal sentence of each folder id from the folder
+        search (both None for a null id), read together, and
+        onboarding.GONE when an id given is no longer known, else None."""
+        with folder_search_lock:
+            found = [(folder_search["paths"].get(i), folder_search["problems"].get(i)) if i else (None, None)
+                     for i in ids]
+        gone = any(i and path is None for i, (path, _) in zip(ids, found))
+        return found, onboarding.GONE if gone else None
+
+    def save_choice(area, save):
+        """save(settings_file) writes the chosen folders. None once saved, or
+        onboarding.SAVE_FAILED after a log line headed by area (no folder in it)."""
+        if settings_file is None:
+            _log(f"{area}: no settings file to save to")
+            return onboarding.SAVE_FAILED
+        try:
+            save(settings_file)
+        except onboarding.SaveError as exc:
+            _log(f"{area}: {exc}")
+            return onboarding.SAVE_FAILED
+        return None
+
+    @contextlib.contextmanager
+    def changing_folders():
+        """Holds library_lock for the caller's checks and save, and gives it
+        use(paths): the saved folders ({kind: path or None}) take effect at
+        once. The current folders live in three places that must agree:
+        settings, roots and Continue watching's media folders. use() updates
+        the first two and drops the cached library answer; once the lock is
+        released, Continue watching is told. Nothing changes if the caller
+        leaves without calling use()."""
+        used = []
+
+        def use(paths):
+            for kind, path in paths.items():
+                settings[onboarding.KEYS[kind]] = path or ""
+                roots[kind] = path or ""
+            library["answer"] = None
+            used.append(True)
+
+        with library_lock:
+            yield use
+        if used:
+            with watching_lock:
+                watching.set_media_roots([r for r in roots.values() if r])
 
     def save_stop(target, rel, capture_dir):
         """After mpv: keep what the quit script saved. Returns the stamp
@@ -673,7 +727,7 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                 message = found.problem or onboarding.problem(movies, found.path)
             else:
                 with library_lock:
-                    other = roots["tv" if kind == "movies" else "movies"]
+                    other = roots[other_kind(kind)]
                 message = found.problem or settings_screen.problem(kind, found.path, other)
             self._send_json(HTTPStatus.OK, {
                 "ok": True, "picked": True, "folder": folder_finder.folder_answer(found),
@@ -689,30 +743,19 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
             body = self._read_choice(onboarding.KEYS)
             if body is None:
                 return
-            with folder_search_lock:
-                paths = {kind: folder_search["paths"].get(body[kind]) if body.get(kind) else None
-                         for kind in onboarding.KEYS}
-                refused = [folder_search["problems"].get(body.get(kind)) for kind in onboarding.KEYS]
-            if any(body.get(kind) and paths[kind] is None for kind in onboarding.KEYS):
-                return self._send_json(HTTPStatus.OK, {"ok": False, "message": onboarding.GONE})
+            found, gone = chosen_folders([body.get(kind) for kind in onboarding.KEYS])
+            if gone:
+                return self._send_json(HTTPStatus.OK, {"ok": False, "message": gone})
+            paths = {kind: path for kind, (path, _) in zip(onboarding.KEYS, found)}
+            refused = [problem for _, problem in found]
             message = next(filter(None, refused), None) or onboarding.problem(paths["movies"], paths["tv"])
             if message:
                 return self._send_json(HTTPStatus.OK, {"ok": False, "message": message})
-            if settings_file is None:
-                _log("onboarding: no settings file to save to")
-                return self._send_json(HTTPStatus.OK, {"ok": False, "message": onboarding.SAVE_FAILED})
-            try:
-                onboarding.save_folders(settings_file, paths["movies"], paths["tv"])
-            except onboarding.SaveError as exc:
-                _log(f"onboarding: {exc}")
-                return self._send_json(HTTPStatus.OK, {"ok": False, "message": onboarding.SAVE_FAILED})
-            with library_lock:
-                for kind, key in onboarding.KEYS.items():
-                    settings[key] = paths[kind] or ""
-                    roots[kind] = paths[kind] or ""
-                library["answer"] = None
-            with watching_lock:
-                watching.set_media_roots([r for r in roots.values() if r])
+            failed = save_choice("onboarding", lambda file: onboarding.save_folders(file, paths["movies"], paths["tv"]))
+            if failed:
+                return self._send_json(HTTPStatus.OK, {"ok": False, "message": failed})
+            with changing_folders() as use:
+                use(paths)
             _log(onboarding.log_line(paths["movies"], paths["tv"]))
             self._send_json(HTTPStatus.OK, {"ok": True})
 
@@ -803,34 +846,22 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                     or not (body.get("id") is None or isinstance(body.get("id"), str)):
                 return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid choice"})
             kind, chosen = body["kind"], body.get("id")
-            path = None
-            if chosen:
-                with folder_search_lock:
-                    path = folder_search["paths"].get(chosen)
-                    refused = folder_search["problems"].get(chosen)
-                if path is None:
-                    return self._send_json(HTTPStatus.OK, {"ok": False, "message": onboarding.GONE})
-                if refused:
-                    return self._send_json(HTTPStatus.OK, {"ok": False, "message": refused})
-            other = "tv" if kind == "movies" else "movies"
-            with library_lock:
+            [(path, refused)], gone = chosen_folders([chosen])
+            if gone or refused:
+                return self._send_json(HTTPStatus.OK, {"ok": False, "message": gone or refused})
+            # Saved under the library lock, so no scan can start in between.
+            with changing_folders() as use:
                 if settings_screen.same_folder(path, roots[kind]):
                     return self._send_json(HTTPStatus.OK, {"ok": True, "changed": False})
-                message = settings_screen.problem(kind, path, roots[other])
+                message = settings_screen.problem(kind, path, roots[other_kind(kind)])
                 if message is None and scan_state["state"] == "scanning":
                     message = settings_screen.SCANNING
                 if message:
                     return self._send_json(HTTPStatus.OK, {"ok": False, "message": message})
-                if settings_file is None:
-                    _log("settings: no settings file to save to")
-                    return self._send_json(HTTPStatus.OK, {"ok": False, "message": onboarding.SAVE_FAILED})
-                try:
-                    onboarding.save_folder(settings_file, kind, path)
-                except onboarding.SaveError as exc:
-                    _log(f"settings: {exc}")
-                    return self._send_json(HTTPStatus.OK, {"ok": False, "message": onboarding.SAVE_FAILED})
-                settings[onboarding.KEYS[kind]] = path or ""
-                roots[kind] = path or ""
+                failed = save_choice("settings", lambda file: onboarding.save_folder(file, kind, path))
+                if failed:
+                    return self._send_json(HTTPStatus.OK, {"ok": False, "message": failed})
+                use({kind: path})
                 moved = library_index.move_folder(library["index"], kind, path) if path else library["index"]
                 if moved is not library["index"]:
                     library["index"] = moved
@@ -838,9 +869,6 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                         library_index.save(index_path, moved)
                     except Exception as exc:
                         _log(f"settings: the saved library couldn't be updated ({type(exc).__name__}); the rescan saves it")
-                library["answer"] = None
-            with watching_lock:
-                watching.set_media_roots([r for r in roots.values() if r])
             _log(settings_screen.log_line(kind, path))
             scan = start_scan()[1] if path else None
             self._send_json(HTTPStatus.OK, {"ok": True, "changed": True, "scan": scan})
