@@ -1446,3 +1446,11 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 
 - **Nova risk:** if the system turns touches into mouse events (Steam Input can, depending on the touchscreen setting), the app sees a mouse and the arrow shows. The device test says which.
 - **Tests:** `tests/touch_check.py`, `tests/enamel_check.py` (the arrow hidden at launch on every screen and width) and `tests/startup_error_check.py` (the start-up problem page).
+
+## 2026-12-03 — Pull requests only through the board script (the pull-requests-through-the-script work)
+
+**Decision:** every `gh pr` command that changes a pull request (create, merge, edit, close, reopen, ready, review, comment, checkout, lock, unlock, revert, update-branch), and every `gh api` write to a pulls path (with `-X`, `--method`, `-f`, `-F` or `--input`, or a GraphQL mutation on a pull request), is in the "deny" list of `.claude/settings.json`, no longer in "ask". `gh pr list`, `view` and `diff`, and reading through `gh api`, stay allowed. `scripts/board.sh` still opens, retargets, merges and closes pull requests: the rules match only the command a session types, never the `gh` calls inside a script.
+
+**Reason:** a session once typed `gh pr create` itself instead of `scripts/board.sh pr-open`. That skipped the script's checks (the body says `Refs #N` and never closes an issue), and with the command on the "ask" list, the designer was the only safeguard. A refusal sends the session back to the script without stopping the run. The broad `gh api` rules stay as they were: reading is allowed, and every other write still asks.
+
+- **Tests:** `tests/test_pr_permissions.py` (the rules, as the session check matches them), `tests/test_board_pull_requests.py` (the script, with a stand-in `gh`).

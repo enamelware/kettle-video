@@ -486,7 +486,7 @@ class PullTheLatestVersion(unittest.TestCase):
     def updater(self, playing=False):
         def recording_git(root, args, timeout):
             self.git_calls.append(args[0])
-            return update_check._git(root, args, timeout)
+            return update_check.run_git(root, args, timeout)
 
         return app_update.Updater(self.copy, self.lines.append,
                                   restart=lambda root, note: self.restarts.append((Path(root), note)),
@@ -582,7 +582,7 @@ class PullTheLatestVersion(unittest.TestCase):
             problem = fail_on(args, calls)
             if problem is not None:
                 raise problem
-            return update_check._git(root, args, timeout)
+            return update_check.run_git(root, args, timeout)
 
         return app_update.Updater(self.copy, self.lines.append,
                                    restart=lambda root, note: self.restarts.append((Path(root), note)),
