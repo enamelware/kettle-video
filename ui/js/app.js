@@ -6,6 +6,7 @@ import { actionButton, addSpan } from "./dom.js";
 import { createKeyboardController, pickerOpen, showPresses } from "./keyboard.js";
 import { menuRows, plural, scanProgressText, scanResultText, SCAN_FAILED } from "./home_menu.js";
 import { createOnboarding } from "./onboarding.js";
+import { followPointer } from "./pointer.js";
 import { createSettings } from "./settings.js";
 import { keepScreenOn } from "./screen_awake.js";
 import { STILL_WORKING_MS } from "./still_working.js";
@@ -1207,6 +1208,7 @@ function continueToFolders(keyboard) {
 
 async function main() {
   showPresses();
+  followPointer();
   // Keys work from the start, so q quits while the loading screen shows.
   // Until the list arrives there are no rows, so only quit does anything.
   const keyboard = createKeyboardController({
@@ -1294,6 +1296,14 @@ async function main() {
     const row = event.target.closest('.parsed-row[data-kind="movie"]');
     if (row && mode === "parsed" && !keyboard.isBusy()) handleSelect(keyboard, row);
   });
+  // TV Shows (the tap to open work): a tap on a show opens its episodes, a tap on an
+  // episode plays it. A tap on a missing show or episode only selects it, as before.
+  for (const [listEl, kind] of [[sections.tv, "show"], [episodesEl, "episode"]]) {
+    listEl.addEventListener("click", (event) => {
+      const row = event.target.closest(`.parsed-row[data-kind="${kind}"]:not([data-status="missing"])`);
+      if (row && mode === "parsed" && !keyboard.isBusy()) handleSelect(keyboard, row);
+    });
+  }
   // The strip never takes the focus, so the row keeps it while tapping.
   letterStripEl.addEventListener("mousedown", (event) => event.preventDefault());
   // A shorter window can leave the marked letter out of a strip that scrolls
@@ -1316,7 +1326,7 @@ async function main() {
   confirmEl.addEventListener("en-select", (event) => {
     if (event.detail.value === "remove") confirmRemove(keyboard);
   });
-  // A tap on a tab selects it; touch in the lists stays as it is.
+  // A tap on a tab selects it.
   for (const name of TAB_ORDER) {
     tabs[name].addEventListener("click", () => {
       if (!keyboard.isBusy()) switchTab(keyboard, name);

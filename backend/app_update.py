@@ -139,7 +139,7 @@ def release_download(release: dict, archive_name: str, version: str) -> Optional
     """The archive and checksum of this version, from the check's answer:
     {"archive": url, "checksum": url, "file": name, "size": bytes | None},
     or None unless both are there, at this app's GitHub release addresses."""
-    wanted = f"{archive_name}-{version}.tar.gz"
+    wanted = update_check.archive_file(archive_name, version)
     found = {}
     for asset in release.get("assets") or []:
         if not isinstance(asset, dict):
@@ -201,11 +201,11 @@ def download(url: str, dest: Path, user_agent: str, cancel: threading.Event,
         exc.close()
         raise DownloadFailed(f"GitHub answered {exc.code}")
     except urllib.error.URLError as exc:
-        raise DownloadFailed(f"no answer ({type(exc.reason).__name__})", update_check._offline(exc.reason))
+        raise DownloadFailed(f"no answer ({type(exc.reason).__name__})", update_check.is_offline(exc.reason))
     except (TimeoutError, ConnectionError) as exc:
         raise DownloadFailed(f"no answer ({type(exc).__name__})")
     except OSError as exc:
-        raise DownloadFailed(f"couldn't save it ({type(exc).__name__})", update_check._offline(exc))
+        raise DownloadFailed(f"couldn't save it ({type(exc).__name__})", update_check.is_offline(exc))
 
 
 # --- The restart in place ---
@@ -253,7 +253,7 @@ class Updater:
         self.environ = os.environ if environ is None else environ
         self._download = download or globals()["download"]
         self._installer = installer
-        self._git = git or update_check._git
+        self._git = git or update_check.run_git
         self.lock = threading.Lock()
         self.cancel_asked = threading.Event()
         self.state = {"state": IDLE, "text": ""}
@@ -288,12 +288,11 @@ class Updater:
             if result.get("state") == "newer" and result.get("development"):
                 result["can_pull"] = True
             elif result.get("state") == "newer" and release is not None:
-                archive_name = app_paths.names(self.root).get("ARCHIVE_NAME") or app_paths.DEFAULT_APP_ID
-                found = release_download(release, archive_name, result["version"])
+                found = release_download(release, update_check.archive_name(self.root), result["version"])
                 if found is not None and installed_app_dir(self.root, self.environ) is not None:
                     self.offer = found
                     result["can_update"] = True
-                    size = size_text(found["size"] if found["size"] is not None else result.get("download_size"))
+                    size = size_text(found["size"])
                     if size:
                         result["download_text"] = size
         return result
@@ -336,7 +335,7 @@ class Updater:
 
     def _update(self, offer: dict, app_dir: Path) -> None:
         version = offer["version"]
-        current = _version(self.root)
+        current = update_check.app_version(self.root)
         folder = None
         try:
             _clear_downloads(app_dir.parent)
@@ -462,10 +461,7 @@ class Updater:
         on = self._git(self.root, ["symbolic-ref", "--quiet", "--short", "HEAD"], update_check.TIMEOUT_S)
         if on.stdout.strip() != branch:
             return NOT_ON_MAIN, None
-        remotes = self._git(self.root, ["remote"], update_check.TIMEOUT_S).stdout.split()
-        if not remotes:
-            raise update_check.CheckFailed("no remote")
-        remote = "origin" if "origin" in remotes else remotes[0]
+        remote = update_check.pick_remote(self.root, self._git, update_check.TIMEOUT_S)
         fetched = self._git(self.root, ["fetch", "--quiet", "--no-tags", remote, branch], PULL_TIMEOUT_S)
         if fetched.returncode != 0:
             said = fetched.stderr.lower()
@@ -523,7 +519,7 @@ class Updater:
             current = try_branch.current_branch(self.root, self._git)
             names = try_branch.remote_branches(self.root, self._git)
             try:
-                pulls, titles = self._pulls(_version(self.root)), True
+                pulls, titles = self._pulls(update_check.app_version(self.root)), True
             except update_check.CheckFailed as exc:
                 self.log(f"try a branch: no pull request list ({exc}); branches only")
                 pulls, titles = [], False
@@ -695,13 +691,6 @@ class Updater:
             return
         self.log(f"try a branch: data restored from {backup['id']}")
         self._restart(self.root, try_branch.restored_text(backup))
-
-
-def _version(root: Path) -> str:
-    try:
-        return (Path(root) / "VERSION").read_text(encoding="utf-8").strip() or "unknown"
-    except (OSError, UnicodeDecodeError):
-        return "unknown"
 
 
 def _clear_downloads(parent: Path) -> None:

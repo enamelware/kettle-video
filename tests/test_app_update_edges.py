@@ -112,7 +112,7 @@ class PullEdges(unittest.TestCase):
 
         def git(root, args, timeout):
             calls.append(args[0])
-            done = update_check._git(root, args, timeout)
+            done = update_check.run_git(root, args, timeout)
             if args[0] == "fetch":
                 (self.copy / "app.txt").write_text("a change of its own, made while fetching\n")
             return done

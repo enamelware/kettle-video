@@ -12,6 +12,11 @@
 // first; Left and Right move between the two, A presses the focused one, B
 // always closes. Its answer is shown in the status line, and the button goes.
 
+import { followPointer } from "./pointer.js";
+
+// No pointer arrow by touch or controller, as in the app (the touch work).
+followPointer();
+
 // The app's own play and quit keys (keyboard.js): A sends Space, B sends q.
 const A_KEYS = new Set(["Enter", " ", "Spacebar"]);
 const B_KEYS = new Set(["q", "Q", "Escape"]);

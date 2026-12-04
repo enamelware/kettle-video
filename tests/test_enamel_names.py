@@ -56,8 +56,15 @@ def declared_classes():
     return set(re.findall(r"\.(en-[a-z0-9_-]*[a-z0-9])", css))
 
 
+def declared_attributes():
+    """Every data-en- attribute the vendored components style (Enamel 0.14.0
+    added data-en-selectable and data-en-pointer, the Enamel 0.14.0 upgrade)."""
+    css = (VENDOR / "components" / "enamel-components.css").read_text(encoding="utf-8")
+    return set(re.findall(r"\[(data-en-[\w-]*\w)", css))
+
+
 def known_names():
-    return migration_new_names() | declared_properties() | declared_classes()
+    return migration_new_names() | declared_properties() | declared_classes() | declared_attributes()
 
 
 def used_names():
@@ -105,6 +112,11 @@ class NamesFromMigrationTest(unittest.TestCase):
                 self.assertEqual(NAME.findall(f" {guess};"), [guess])
                 self.assertNotIn(guess, new)
                 self.assertNotIn(guess, known_names())
+
+    def test_attributes_added_in_0_14_0_are_known(self):
+        self.assertIn("data-en-pointer", declared_attributes())
+        self.assertIn("data-en-selectable", declared_attributes())
+        self.assertNotIn("data-en-reduced", declared_attributes())
 
     def test_names_added_in_0_8_0_are_known(self):
         # Declared by the vendored files, not in the 0.7.0 rename list (the Enamel 0.8.0 upgrade).

@@ -74,21 +74,33 @@ items_json() {
     gh project item-list "$NUMBER" --owner "$OWNER" --format json --limit 1000
 }
 
+# This repo's cards on the board, one per line: card ID, issue number,
+# status, labels (comma-separated) and title. The one place the rule lives:
+# a card counts only when its issue lives in this repo (GitHub's own
+# Repository field); other repositories' cards (Enamel) and draft cards,
+# which have no issue, are left out. Every command that reads the board's
+# card list goes through here.
+our_cards() {
+    items_json | python3 -c '
+import json, sys
+repo = sys.argv[1]
+for item in json.load(sys.stdin)["items"]:
+    content = item.get("content") or {}
+    if content.get("repository") != repo or not content.get("number"):
+        continue  # another repository (Enamel) or a draft card
+    labels = ",".join(item.get("labels") or [])
+    print(item["id"], content["number"], item.get("status"), labels, item.get("title"), sep="\t")
+' "$REPO"
+}
+
 # The card ID of issue N on the board (only cards from this repo). The board's
 # card list can take a minute or more to include a card that was just added
 # (the board script fix), so when the list doesn't have it, ask through the issue itself, which
-# is up to date at once. Both ways only ever find this repo's issue.
+# is up to date at once. Both ways only ever find this repo's issue. awk reads
+# the whole list (no early exit), so the list is never cut short.
 item_id() {
-    items_json | python3 -c '
-import json, sys
-number, repo = int(sys.argv[1]), sys.argv[2]
-for item in json.load(sys.stdin)["items"]:
-    content = item.get("content") or {}
-    if content.get("number") == number and content.get("repository") == repo:
-        print(item["id"])
-        sys.exit(0)
-sys.exit(1)
-' "$1" "$REPO" || issue_card_id "$1" || fail "issue #$1 is not on the board"
+    our_cards | awk -F'\t' -v n="$1" '!found && $2 == n { print $1; found = 1 } END { exit !found }' \
+        || issue_card_id "$1" || fail "issue #$1 is not on the board"
 }
 
 # The card ID of issue N on the board, read from the issue's own list of cards.
@@ -153,14 +165,7 @@ all_done() {
 
 # This repo's issue numbers whose cards are in Done.
 done_cards() {
-    items_json | python3 -c '
-import json, sys
-repo = sys.argv[1]
-for item in json.load(sys.stdin)["items"]:
-    content = item.get("content") or {}
-    if content.get("repository") == repo and content.get("number") and item.get("status") == "Done":
-        print(content["number"])
-' "$REPO"
+    our_cards | awk -F'\t' '$3 == "Done" { print $2 }'
 }
 
 in_done() {
@@ -174,16 +179,7 @@ progress_comment_id() {
 
 case "${1:-}" in
     list)
-        items_json | python3 -c '
-import json, sys
-repo = sys.argv[1]
-for item in json.load(sys.stdin)["items"]:
-    content = item.get("content") or {}
-    if content.get("repository") != repo or not content.get("number"):
-        continue  # another repository (Enamel) or a draft card
-    labels = ",".join(item.get("labels") or [])
-    print(content.get("number"), item.get("status"), labels, item.get("title"), sep="\t")
-' "$REPO"
+        our_cards | cut -f2-
         ;;
     add)
         [ "$#" -eq 2 ] || fail "usage: board.sh add N"

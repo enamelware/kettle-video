@@ -36,7 +36,7 @@ that succeeds deletes the oldest, and a failed one leaves the earlier
 backups as they were. Restore puts the newest one back exactly, after a
 confirm naming its branch and date.
 
-Pure logic apart from git (passed in as `git`, update_check._git's shape)
+Pure logic apart from git (passed in as `git`, update_check.run_git's shape)
 and fetch_pulls(), which the tests replace with stand-ins.
 """
 
@@ -185,9 +185,9 @@ def fetch_pulls(version: str, timeout: float = update_check.TIMEOUT_S) -> list:
         raise update_check.CheckFailed(f"GitHub answered {exc.code}")
     except urllib.error.URLError as exc:
         raise update_check.CheckFailed(f"no answer ({type(exc.reason).__name__})",
-                                       update_check._offline(exc.reason))
+                                       update_check.is_offline(exc.reason))
     except OSError as exc:
-        raise update_check.CheckFailed(f"no answer ({type(exc).__name__})", update_check._offline(exc))
+        raise update_check.CheckFailed(f"no answer ({type(exc).__name__})", update_check.is_offline(exc))
     except (ValueError, UnicodeDecodeError):
         raise update_check.CheckFailed("an answer that isn't a pull request list")
     return pulls_from(data)
