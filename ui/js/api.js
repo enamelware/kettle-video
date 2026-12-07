@@ -1,6 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mario Carabotta
 
+// Every POST says its body is JSON; the backend refuses a POST without it.
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+// One request to the backend, and its answer read as JSON. Each request
+// says plainly how it differs from a plain GET:
+//   post     a POST (a body makes it one too)
+//   body     sent as JSON
+//   limitMs  how long it may take before the backend counts as not answering
+//   cache    the browser's cache rule, e.g. "no-store"
+//   failure  names the request in the error thrown for an error answer;
+//            without it, an error answer is read like any other
+//   busyOk   a "busy" answer (409) is read, not thrown
+//   read     false: the answer isn't read, and nothing is returned
+// A backend that doesn't answer, or answers with something that isn't JSON,
+// always throws.
+async function request(path, { post = false, body, limitMs, cache, failure, busyOk = false, read = true } = {}) {
+  const init = {};
+  if (post || body !== undefined) {
+    init.method = "POST";
+    init.headers = JSON_HEADERS;
+    if (body !== undefined) init.body = JSON.stringify(body);
+  }
+  if (limitMs) init.signal = AbortSignal.timeout(limitMs);
+  if (cache) init.cache = cache;
+  const res = await fetch(path, init);
+  if (!read) return undefined;
+  if (failure && !res.ok && !(busyOk && res.status === 409)) {
+    throw new Error(`${failure} failed: ${res.status}`);
+  }
+  return res.json();
+}
+
 // How long the first mpv check may take before the loading screen gives up
 // on it (the settings mistakes work). It answers at once in normal use; a cold Flatpak check
 // can take a few seconds.
@@ -8,104 +40,68 @@ const MPV_STATUS_TIMEOUT_MS = 30000;
 
 // Throws unless the answer is { available: true | false, ... }, so a broken
 // or silent backend never leaves the loading screen spinning.
-async function readMpvStatus(res) {
-  if (!res.ok) throw new Error(`mpv status request failed: ${res.status}`);
-  const status = await res.json();
+async function mpvStatus(path, post) {
+  const status = await request(path, { post, limitMs: MPV_STATUS_TIMEOUT_MS, failure: "mpv status request" });
   if (!status || typeof status.available !== "boolean") {
     throw new Error("unexpected mpv status answer");
   }
   return status;
 }
 
-export async function getMpvStatus() {
-  return readMpvStatus(await fetch("/api/mpv-status", {
-    signal: AbortSignal.timeout(MPV_STATUS_TIMEOUT_MS),
-  }));
+export function getMpvStatus() {
+  return mpvStatus("/api/mpv-status", false);
 }
 
 // Look again on the "mpv not found" screen (the mpv missing screen): the same answer, with
 // mpv_command read again from settings.json first.
-export async function lookForMpvAgain() {
-  return readMpvStatus(await fetch("/api/mpv-status/look-again", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(MPV_STATUS_TIMEOUT_MS),
-  }));
+export function lookForMpvAgain() {
+  return mpvStatus("/api/mpv-status/look-again", true);
 }
 
-export async function getLibrary() {
-  const res = await fetch("/api/library");
-  if (!res.ok) throw new Error(`library request failed: ${res.status}`);
-  return res.json();
+export function getLibrary() {
+  return request("/api/library", { failure: "library request" });
 }
 
 // The saved library (the saved library work): loads at once, never scans. A fixture
 // count (developer only, the Movies list work) asks for that many invented films.
-export async function getParsedLibrary(fixture) {
-  const res = await fetch(fixture ? `/api/library/parsed?fixture=${fixture}` : "/api/library/parsed");
-  if (!res.ok) throw new Error(`parsed library request failed: ${res.status}`);
-  return res.json();
+export function getParsedLibrary(fixture) {
+  return request(fixture ? `/api/library/parsed?fixture=${fixture}` : "/api/library/parsed",
+    { failure: "parsed library request" });
 }
 
 // Starts a scan of both folders, or joins the one already running. While a
 // film plays it answers { busy: true } instead (the quick rescan and Remove work).
-export async function startScan() {
-  const res = await fetch("/api/library/scan", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-  });
-  if (res.status === 409) return res.json();
-  if (!res.ok) throw new Error(`scan request failed: ${res.status}`);
-  return res.json();
+export function startScan() {
+  return request("/api/library/scan", { post: true, failure: "scan request", busyOk: true });
 }
 
 // Deletes everything marked missing from the saved library (the quick rescan and Remove work):
 // { ok, removed } or { ok: false, error }.
-export async function removeMissing() {
-  const res = await fetch("/api/library/remove-missing", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-  });
-  return res.json();
+export function removeMissing() {
+  return request("/api/library/remove-missing", { post: true });
 }
 
-export async function getScanStatus() {
-  const res = await fetch("/api/library/scan/status");
-  if (!res.ok) throw new Error(`scan status request failed: ${res.status}`);
-  return res.json();
+export function getScanStatus() {
+  return request("/api/library/scan/status", { failure: "scan status request" });
 }
 
 // Developer options: { fresh_start, size_readout } when on (the fresh start mode, the sizing spike).
-export async function getDevInfo() {
-  const res = await fetch("/api/dev");
-  if (!res.ok) throw new Error(`dev info request failed: ${res.status}`);
-  return res.json();
+export function getDevInfo() {
+  return request("/api/dev", { failure: "dev info request" });
 }
 
 // Check for updates (issue 111): the only request that goes online, and only
 // when the viewer chooses the row. The server makes it and answers with
 // { state: "current" | "newer" | "error", text, last_checked, notes, ... }.
-export async function checkForUpdates() {
-  const res = await fetch("/api/updates/check", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: "{}",
-  });
-  if (!res.ok) throw new Error(`update check failed: ${res.status}`);
-  return res.json();
+export function checkForUpdates() {
+  return request("/api/updates/check", { body: {}, failure: "update check" });
 }
 
 // Update and restart, Pull the latest version (issue 112). Each starts only
 // after the viewer's yes in Settings; the server does the work in the
 // background and the page follows it with getUpdateStatus().
-async function postUpdate(path, body) {
-  const res = await fetch(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok && res.status !== 409) throw new Error(`${path} failed: ${res.status}`);
-  return res.json();
+function postUpdate(path, body) {
+  return request(path, { body, failure: path, busyOk: true });
 }
 
 // { ok: true, boot, state, text } once started, or { ok: false, text }.
@@ -125,7 +121,7 @@ export function cancelUpdate() {
 // Try a branch (the "Try a branch" work), development copies only. The list
 // goes online, only when the viewer chooses the row: { ok, branches, titles }
 // or { ok: false, text }. The others start like Pull, after the viewer's yes.
-export async function listBranches() {
+export function listBranches() {
   return postUpdate("/api/branches/list", {});
 }
 
@@ -142,10 +138,8 @@ export function restoreData(id) {
 }
 
 // { state, text, running, boot }: boot changes once the restarted server answers.
-export async function getUpdateStatus() {
-  const res = await fetch("/api/updates/status", { cache: "no-store" });
-  if (!res.ok) throw new Error(`update status failed: ${res.status}`);
-  return res.json();
+export function getUpdateStatus() {
+  return request("/api/updates/status", { cache: "no-store", failure: "update status" });
 }
 
 // After a restart in place: { note } ("Updated to 1.1.0"), given once.
@@ -154,14 +148,8 @@ export function takeUpdateNote() {
 }
 
 // Developer option (the sizing spike): the sizes for the launch log's readout line.
-export async function postSizeReadout(sizes) {
-  const res = await fetch("/api/size-readout", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(sizes),
-  });
-  if (!res.ok) throw new Error(`size readout request failed: ${res.status}`);
-  return res.json();
+export function postSizeReadout(sizes) {
+  return request("/api/size-readout", { body: sizes, failure: "size readout request" });
 }
 
 // How long a play or status request may take before the backend counts as
@@ -172,52 +160,32 @@ const PLAYBACK_REQUEST_TIMEOUT_MS = 10000;
 // as { error, hint }; a backend that doesn't answer, or answers with
 // something that isn't JSON, throws. A film from the Movies list is asked
 // for by its ID (the Movies list work), everything else by its relative path.
-export async function play(source, path, id) {
-  const res = await fetch("/api/play", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(id ? { source, id } : { source, path }),
-    signal: AbortSignal.timeout(PLAYBACK_REQUEST_TIMEOUT_MS),
-  });
-  return res.json();
+function playRequest(body) {
+  return request("/api/play", { body, limitMs: PLAYBACK_REQUEST_TIMEOUT_MS });
+}
+
+export function play(source, path, id) {
+  return playRequest(id ? { source, id } : { source, path });
 }
 
 // A Continue watching tile resumes by its ID (the Continue watching work); same answers as play.
-export async function resume(id) {
-  const res = await fetch("/api/play", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ continue: id }),
-    signal: AbortSignal.timeout(PLAYBACK_REQUEST_TIMEOUT_MS),
-  });
-  return res.json();
+export function resume(id) {
+  return playRequest({ continue: id });
 }
 
 // The Continue watching carousel (the Continue watching work): { items: [...] }, at most 6.
-export async function getContinue() {
-  const res = await fetch("/api/continue");
-  if (!res.ok) throw new Error(`continue watching request failed: ${res.status}`);
-  return res.json();
+export function getContinue() {
+  return request("/api/continue", { failure: "continue watching request" });
 }
 
 // X on a tile: { ok }. The resume position is kept.
-export async function removeContinue(id) {
-  const res = await fetch("/api/continue/remove", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id }),
-  });
-  if (!res.ok) throw new Error(`continue watching remove failed: ${res.status}`);
-  return res.json();
+export function removeContinue(id) {
+  return request("/api/continue/remove", { body: { id }, failure: "continue watching remove" });
 }
 
 // Throws unless the answer is { state: "playing" | "idle", ... }.
 export async function getStatus() {
-  const res = await fetch("/api/status", {
-    signal: AbortSignal.timeout(PLAYBACK_REQUEST_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`status request failed: ${res.status}`);
-  const status = await res.json();
+  const status = await request("/api/status", { limitMs: PLAYBACK_REQUEST_TIMEOUT_MS, failure: "status request" });
   if (!status || (status.state !== "playing" && status.state !== "idle")) {
     throw new Error("unexpected status answer");
   }
@@ -229,22 +197,14 @@ export async function getStatus() {
 // Only a note, so a backend that doesn't answer changes nothing.
 export async function reportWakeLock(state) {
   try {
-    await fetch("/api/wake-lock", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ state }),
-    });
+    await request("/api/wake-lock", { body: { state }, read: false });
   } catch (err) {
     // Nothing to do: the film plays on either way.
   }
 }
 
-export async function shutdown() {
-  const res = await fetch("/api/shutdown", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-  });
-  return res.json();
+export function shutdown() {
+  return request("/api/shutdown", { post: true });
 }
 
 // Onboarding (the folder choice screens): { needed } is true when settings.json has
@@ -253,20 +213,14 @@ export async function shutdown() {
 // also asked when the mpv check has just failed (the mpv missing screen).
 const ONBOARDING_TIMEOUT_MS = 10000;
 
-export async function getOnboarding() {
-  const res = await fetch("/api/onboarding", {
-    signal: AbortSignal.timeout(ONBOARDING_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`onboarding request failed: ${res.status}`);
-  return res.json();
+export function getOnboarding() {
+  return request("/api/onboarding", { limitMs: ONBOARDING_TIMEOUT_MS, failure: "onboarding request" });
 }
 
 // The folders with videos, grouped by place (the folder finder): ids, names and
 // counts, never a full path. Searches again on every call.
-export async function findFolders() {
-  const res = await fetch("/api/onboarding/folders");
-  if (!res.ok) throw new Error(`folder search failed: ${res.status}`);
-  return res.json();
+export function findFolders() {
+  return request("/api/onboarding/folders", { failure: "folder search" });
 }
 
 // "Browse somewhere else" (the Browse somewhere else work): opens the system's folder dialog, and
@@ -276,68 +230,44 @@ export async function findFolders() {
 // folder (message when it can't be used); { ok: false, message } otherwise.
 // From Settings (issue 100), settingsKind ("movies" or "tv") checks the
 // folder against the other kind's folder as it is.
-export async function browseFolder(movies, settingsKind) {
-  const res = await fetch("/api/onboarding/browse", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(settingsKind ? { movies, settings: settingsKind } : { movies }),
+export function browseFolder(movies, settingsKind) {
+  return request("/api/onboarding/browse", {
+    body: settingsKind ? { movies, settings: settingsKind } : { movies },
+    failure: "folder dialog",
   });
-  if (!res.ok) throw new Error(`folder dialog failed: ${res.status}`);
-  return res.json();
 }
 
 // Closes a folder dialog that is open; browseFolder then answers as a cancel.
-export async function closeBrowse() {
-  await fetch("/api/onboarding/browse/close", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-  });
+export function closeBrowse() {
+  return request("/api/onboarding/browse/close", { post: true, read: false });
 }
 
 // The choice, by id (null for "I don't have ..."): { ok: true } once both
 // folders are saved, or { ok: false, message } to show in the row.
-export async function chooseFolders(movies, tv) {
-  const res = await fetch("/api/onboarding/choose", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ movies, tv }),
-  });
-  if (!res.ok) throw new Error(`folder choice failed: ${res.status}`);
-  return res.json();
+export function chooseFolders(movies, tv) {
+  return request("/api/onboarding/choose", { body: { movies, tv }, failure: "folder choice" });
 }
 
 // What the scan found, for the result screen (the first scan screen): counts, each folder's
 // place and name, and the notes, never a full path.
-export async function getScanResult() {
-  const res = await fetch("/api/onboarding/result");
-  if (!res.ok) throw new Error(`scan result failed: ${res.status}`);
-  return res.json();
+export function getScanResult() {
+  return request("/api/onboarding/result", { failure: "scan result" });
 }
 
 // The Settings screen (issue 100): { folders, version, licence, credits,
 // not_affiliated }. Each folder is its place path and id, never a full path.
-export async function getSettings() {
-  const res = await fetch("/api/settings");
-  if (!res.ok) throw new Error(`settings request failed: ${res.status}`);
-  return res.json();
+export function getSettings() {
+  return request("/api/settings", { failure: "settings request" });
 }
 
 // A credit's licence text, by the credit's id: { ok, name, text }.
-export async function getLicence(id) {
-  const res = await fetch(`/api/settings/licence?id=${encodeURIComponent(id)}`);
-  if (!res.ok) throw new Error(`licence request failed: ${res.status}`);
-  return res.json();
+export function getLicence(id) {
+  return request(`/api/settings/licence?id=${encodeURIComponent(id)}`, { failure: "licence request" });
 }
 
 // One kind's folder from Settings, by id (null for "Stop using ..."):
 // { ok: true, changed, scan } or { ok: false, message } to show in the row.
 // scan is the rescan the change started (as startScan answers), or null.
-export async function chooseSettingsFolder(kind, id) {
-  const res = await fetch("/api/settings/folder", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ kind, id }),
-  });
-  if (!res.ok) throw new Error(`folder change failed: ${res.status}`);
-  return res.json();
+export function chooseSettingsFolder(kind, id) {
+  return request("/api/settings/folder", { body: { kind, id }, failure: "folder change" });
 }
