@@ -58,6 +58,20 @@ script; it never asks for, reads or stores a token. Without a signed-in gh
 it uploads nothing and prints the steps to do it on GitHub's website.
 Marking a release as the latest is always a step on GitHub, by hand.
 
+A yes given somewhere other than a terminal (for example to Claude Code,
+whose commands never run at one) reaches the script as one option naming
+the release that was shown:
+
+    python3 tools/release.py TAG --confirmed TAG SHA256
+
+The script builds and checks the release again as usual, then uploads
+only if the confirmed tag is the one it built and SHA256 is the whole
+checksum of the archive it has just built, shown in the summary. The
+archive holds everything the other files are made from, so a different
+release always has a different checksum. Anything else (another tag, an
+old or shortened checksum, a missing file) uploads nothing and says why.
+There is no environment variable, setting or saved answer that uploads.
+
 Standard library only; the GitHub CLI is optional, never required.
 """
 
@@ -427,8 +441,13 @@ QUESTION = "Upload it to GitHub as a pre-release? Type yes to upload, anything e
 GH_CHECK_TIMEOUT_S = 30
 GH_UPLOAD_TIMEOUT_S = 30 * 60
 # What publish() ends with.
-UPLOADED, DECLINED, NO_ONE_TO_ASK, WEBSITE_STEPS, UPLOAD_FAILED = (
-    "uploaded", "declined", "no one to ask", "website steps", "upload failed")
+UPLOADED, DECLINED, NO_ONE_TO_ASK, WEBSITE_STEPS, UPLOAD_FAILED, NOT_CONFIRMED = (
+    "uploaded", "declined", "no one to ask", "website steps", "upload failed",
+    "not confirmed")
+# The option that carries a yes given away from a terminal: the tag and the
+# archive's whole checksum, exactly as the summary showed them.
+CONFIRMED = "--confirmed"
+_DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 def upload_files(written):
@@ -447,6 +466,11 @@ def _size(path):
     return f"{size} bytes"
 
 
+def archive_digest(written):
+    """The SHA-256 checksum of the archive as it is on disk now."""
+    return hashlib.sha256(Path(written[0]).read_bytes()).hexdigest()
+
+
 def summary(tag, version, app_name, written):
     """What the upload would publish, in plain words."""
     notes = Path(written[2]).read_text(encoding="utf-8")
@@ -457,6 +481,8 @@ def summary(tag, version, app_name, written):
         "",
         "Files attached:",
         *(f"  {path.name} ({_size(path)})" for path in upload_files(written)),
+        "",
+        f"Archive checksum (SHA-256): {archive_digest(written)}",
         "",
         f"Release text (from {Path(written[2]).name}):",
         *(f"  {line}" if line else "" for line in notes.splitlines()),
@@ -530,20 +556,64 @@ def website_steps(tag, version, app_name, written):
     ])
 
 
+def confirm_command(tag, written):
+    """The command that uploads exactly this release once someone has said
+    yes to its summary away from a terminal."""
+    return f"python3 tools/release.py {tag} {CONFIRMED} {tag} {archive_digest(written)}"
+
+
+def confirmation_problem(tag, written, confirmed):
+    """Why a yes given as (tag, checksum) doesn't confirm the release just
+    built and checked, in plain words; None when it does."""
+    confirmed_tag, confirmed_digest = confirmed
+    if confirmed_tag != tag:
+        return (f"the yes was for the tag {confirmed_tag}, but this run built {tag}. "
+                "A yes only confirms the release whose summary was shown")
+    folder = privacy_guard._shown(Path(written[0]).parent)
+    for path in written:
+        if not Path(path).is_file():
+            return f"{Path(path).name} is missing from {folder}"
+    digest = confirmed_digest.strip().casefold()
+    if not _DIGEST.fullmatch(digest):
+        return ("the confirmed checksum isn't a whole SHA-256 checksum (64 letters and "
+                "digits, exactly as the summary shows it)")
+    built = archive_digest(written)
+    if digest != built:
+        return ("the confirmed checksum doesn't match the archive just built. The release "
+                "changed since that summary was shown: show the new summary and ask again")
+    recorded = Path(written[1]).read_text(encoding="utf-8").split()
+    if not recorded or recorded[0].casefold() != built:
+        return f"{Path(written[1]).name} doesn't match the archive just built"
+    return None
+
+
 def publish(tag, version, app_name, written, read=input, interactive=None,
-            which=shutil.which, run=subprocess.run):
-    """Show the summary, ask, and only on "yes" make the pre-release.
-    Returns one of UPLOADED, DECLINED, NO_ONE_TO_ASK, WEBSITE_STEPS,
-    UPLOAD_FAILED."""
-    print(summary(tag, version, app_name, written))
-    answer = ask(QUESTION, read, interactive)
-    if answer is None:
-        print("No one is at a terminal to answer, so nothing was uploaded.")
-        return NO_ONE_TO_ASK
-    if not said_yes(answer):
-        print("Nothing was uploaded: the answer wasn't yes. The files stay in "
-              f"{privacy_guard._shown(Path(written[0]).parent)}.")
-        return DECLINED
+            which=shutil.which, run=subprocess.run, confirmed=None):
+    """Show the summary, then make the pre-release only on "yes": typed at
+    the terminal, or given away from it as confirmed, a (tag, checksum)
+    pair that must match this exact release. Returns one of UPLOADED,
+    DECLINED, NO_ONE_TO_ASK, NOT_CONFIRMED, WEBSITE_STEPS, UPLOAD_FAILED."""
+    if confirmed is not None:
+        # Checked before the summary, which reads the files.
+        problem = confirmation_problem(tag, written, confirmed)
+        if problem:
+            print(f"Nothing was uploaded: {problem}.")
+            return NOT_CONFIRMED
+        print(summary(tag, version, app_name, written))
+        print("The yes given for this summary matches this release: its tag and its "
+              "archive's checksum.")
+    else:
+        print(summary(tag, version, app_name, written))
+        answer = ask(QUESTION, read, interactive)
+        if answer is None:
+            print("No one is at a terminal to answer, so nothing was uploaded. To upload "
+                  "this exact release once its summary has had a yes, run:")
+            print(f"  {confirm_command(tag, written)}")
+            return NO_ONE_TO_ASK
+        if not said_yes(answer):
+            print("Nothing was uploaded: the answer wasn't yes. The files stay in "
+                  f"{privacy_guard._shown(Path(written[0]).parent)}.")
+            return DECLINED
     gh, why = signed_in_gh(which, run)
     if gh is None:
         print(f"Nothing was uploaded: {why}. To make the pre-release on GitHub's website:")
@@ -575,6 +645,10 @@ def main(argv=None, read=input, interactive=None, which=shutil.which, run=subpro
     parser.add_argument("--out")
     parser.add_argument("--repo", default=str(ROOT))
     parser.add_argument("--list", default=str(privacy_guard.DEFAULT_LIST))
+    parser.add_argument(CONFIRMED, nargs=2, metavar=("TAG", "SHA256"),
+                        help="upload without asking, only if TAG and the archive's whole "
+                             "SHA-256 checksum match the release this run builds: a yes "
+                             "given to its summary away from a terminal")
     args = parser.parse_args(argv)
     try:
         written = release(args.tag, args.out, args.repo, args.list)
@@ -588,8 +662,9 @@ def main(argv=None, read=input, interactive=None, which=shutil.which, run=subpro
     # release() already checked the tag's names.env and that the tag is v<VERSION>.
     names = read_names(_tag_file(args.repo, args.tag, NAMES_FILE))
     outcome = publish(args.tag, args.tag[1:], names["APP_NAME"], written,
-                      read=read, interactive=interactive, which=which, run=run)
-    return 1 if outcome == UPLOAD_FAILED else 0
+                      read=read, interactive=interactive, which=which, run=run,
+                      confirmed=args.confirmed)
+    return 1 if outcome in (UPLOAD_FAILED, NOT_CONFIRMED) else 0
 
 
 if __name__ == "__main__":
