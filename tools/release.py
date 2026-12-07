@@ -7,6 +7,7 @@ From a release tag it builds the archive the installer installs, the
 archive's checksum and the release's notes:
 
     python3 tools/release.py TAG [--out FOLDER] [--repo FOLDER] [--list FILE]
+                             [--confirmed TAG SHA256]
 
     TAG       a release tag, v<VERSION>: the tag's own VERSION file must say
               the same version (v0.1.0-dev for VERSION 0.1.0-dev)
@@ -14,6 +15,8 @@ archive's checksum and the release's notes:
               git ignores)
     --repo    the git repo to read the tag from (default: this one)
     --list    the privacy guard's word list (default: the guard's own)
+    --confirmed TAG SHA256
+              a yes given away from a terminal (see below)
 
 It writes, named from installer/names.env (the one place for installer
 names):
