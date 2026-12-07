@@ -18,6 +18,36 @@ from backend import library_index
 from tests.test_continue_watching import AVAILABLE, FILMS, INDEX, ROOTS, SHOW, SPLIT, library, movie
 
 
+class SavedFilesTest(unittest.TestCase):
+    """The one walk: each saved item in saved order, with its files."""
+
+    def walk(self, index, source, root=None):
+        return list(library_index.saved_files(index, source, root or ROOTS[source]))
+
+    def test_films_with_their_parts_in_saved_order(self):
+        walked = self.walk(INDEX, "movies")
+        self.assertEqual([item["id"] for item, _ in walked], [m["id"] for m in FILMS + [SPLIT]])
+        self.assertEqual(walked[-1][1], SPLIT["parts"])
+
+    def test_a_film_whose_first_part_is_missing_keeps_every_part_in_order(self):
+        split = movie("Split", "Split Film", [("Part 1", "Split/a.mkv"), ("Part 2", "Split/b.mkv")],
+                      part_status=(0, "missing"))
+        [(item, parts)] = self.walk(library([split]), "movies")
+        self.assertIs(item, split)
+        self.assertEqual([p["path"] for p in parts], ["Split/a.mkv", "Split/b.mkv"])
+        self.assertTrue(library_index.is_missing(parts[0]))
+
+    def test_a_show_with_every_episode_across_its_seasons(self):
+        walked = dict((item["id"], [e["path"] for e in files]) for item, files in self.walk(INDEX, "tv"))
+        self.assertEqual(walked[SHOW["id"]],
+                         ["Show/S01/e1.mkv", "Show/S01/e2.mkv", "Show/S02/e5.mkv", "Show/Specials/sp3.mkv"])
+
+    def test_nothing_without_a_library_for_this_same_folder(self):
+        self.assertEqual(self.walk(None, "movies"), [])
+        self.assertEqual(self.walk(INDEX, "movies", root="/media/Elsewhere"), [])
+        self.assertEqual(self.walk({"schema_version": 1, "sources": {}}, "tv"), [])
+
+
 class MoviePlayPathTest(unittest.TestCase):
     """The Movies list's play by ID: its first part still there, else its
     first part; the first saved film with that ID and at least one part."""

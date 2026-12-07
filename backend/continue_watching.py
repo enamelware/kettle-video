@@ -89,9 +89,10 @@ def in_carousel(entry: dict) -> bool:
 def locate(index: Optional[dict], roots: dict, source: str, rel: str) -> Optional[dict]:
     """What a played file belongs to: its film, or its show for an episode.
     None if it isn't in the saved library (nothing is recorded then)."""
-    saved = library_index.entry_for(index, source, roots[source]) if source in roots else None
-    for item in (saved or {}).get("items", []):
-        if any(child["path"] == rel for child in library_index.children(source, item)):
+    if source not in roots:
+        return None
+    for item, files in library_index.saved_files(index, source, roots[source]):
+        if any(child["path"] == rel for child in files):
             return {"key": item["id"], "kind": "movie" if source == "movies" else "episode", "source": source}
     return None
 
@@ -101,13 +102,14 @@ def play_title(index: Optional[dict], roots: dict, source: str, rel: str) -> Opt
     wording as the tiles. "Title (Year)" for a film, "Show · S2 E5" for an
     episode, "Title (Year) · Part 2" for a part. None if the file isn't in
     the saved library."""
-    saved = library_index.entry_for(index, source, roots[source]) if source in roots else None
-    for item in (saved or {}).get("items", []):
-        child = next((c for c in library_index.children(source, item) if c["path"] == rel), None)
+    if source not in roots:
+        return None
+    for item, files in library_index.saved_files(index, source, roots[source]):
+        child = next((c for c in files if c["path"] == rel), None)
         if child is None:
             continue
         # The same "Title (Year)" as the list; a show's name stays plain.
-        title = parsed_library._title(item.get("title"), item.get("year") if source == "movies" else None)
+        title = parsed_library.title_with_year(item.get("title"), item.get("year") if source == "movies" else None)
         label = _label(source, item, child)
         return f"{title} · {label}" if label else title
     return None
@@ -117,10 +119,9 @@ def _find(index: Optional[dict], roots: dict, entry: dict):
     """(library item, its part or episode) for an entry, or None once the
     library no longer holds that file."""
     source = entry["source"]
-    saved = library_index.entry_for(index, source, roots[source])
-    for item in (saved or {}).get("items", []):
+    for item, files in library_index.saved_files(index, source, roots[source]):
         if item["id"] == entry["key"]:
-            child = next((c for c in library_index.children(source, item) if c["path"] == entry["file"]), None)
+            child = next((c for c in files if c["path"] == entry["file"]), None)
             return (item, child) if child is not None else None
     return None
 
