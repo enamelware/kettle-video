@@ -321,18 +321,23 @@ if [ -n "$FIREFOX_KIND" ] && [ -d "$PROFILE_HOME/$OLD_PROFILE_NAME" ]; then
 fi
 
 # Open the kiosk window on a page (the app, or the start-up problem).
+# MOZ_USE_XINPUT2=1 (the Nova touch fix): under X11, as in Gaming Mode,
+# Firefox only reads touches as touches with it; without it a finger drag
+# arrives as a mouse click-and-drag, which scrolls nothing and shows the
+# arrow. SteamOS sets it for every session itself; other systems, such as
+# Armada, may not, so the launcher sets it for the app's Firefox only.
 start_firefox() {
   local url="$1"
   PROFILE_DIR="$PROFILE_HOME/$PROFILE_NAME"
   if [ "$FIREFOX_KIND" = "system" ]; then
     write_profile_prefs "$PROFILE_DIR"
-    firefox --no-remote --new-instance -profile "$PROFILE_DIR" -kiosk "$url" >>"$FIREFOX_LOG" 2>&1 9>&- &
+    MOZ_USE_XINPUT2=1 firefox --no-remote --new-instance -profile "$PROFILE_DIR" -kiosk "$url" >>"$FIREFOX_LOG" 2>&1 9>&- &
     FIREFOX_PID=$!
   else
     FIREFOX_IS_FLATPAK=1
     write_profile_prefs "$PROFILE_DIR"
     FLATPAK_ID_FILE="$LOG_DIR/firefox-instance-$TIMESTAMP"
-    flatpak run --instance-id-fd=8 org.mozilla.firefox --no-remote -profile "$PROFILE_DIR" -kiosk "$url" >>"$FIREFOX_LOG" 2>&1 8>"$FLATPAK_ID_FILE" 9>&- &
+    flatpak run --instance-id-fd=8 --env=MOZ_USE_XINPUT2=1 org.mozilla.firefox --no-remote -profile "$PROFILE_DIR" -kiosk "$url" >>"$FIREFOX_LOG" 2>&1 8>"$FLATPAK_ID_FILE" 9>&- &
     FIREFOX_PID=$!
     for _ in $(seq 1 50); do
       FLATPAK_INSTANCE="$(tr -dc '0-9' <"$FLATPAK_ID_FILE" 2>/dev/null)"
