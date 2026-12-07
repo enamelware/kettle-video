@@ -40,7 +40,7 @@ from pathlib import Path
 from tests.launch_port import own_port
 
 ROOT = Path(__file__).resolve().parent.parent
-THIS ="tests/test_kettle_video_name.py"
+THIS = "tests/test_kettle_video_name.py"
 RENAMED_ON = "2026-11-17"
 HISTORY = {"docs/decisions.md", "CHANGELOG.md", "docs/changelog.md"}
 HISTORY_FILES = ("docs/audit-2026-10.md",)

@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT))
 from backend import app_paths  # noqa: E402
 from tests.launch_port import own_port  # noqa: E402
 
-COPY =["launch.sh", "backend", "ui", "vendor", "installer"]
+COPY = ["launch.sh", "backend", "ui", "vendor", "installer"]
 NAME = app_paths.read_names((ROOT / "installer" / "names.env").read_text(encoding="utf-8"))
 
 # Opens the app the way the page does, then quits it.
