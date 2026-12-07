@@ -43,6 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from backend import app_paths, app_update  # noqa: E402
+from tests.launch_port import own_port  # noqa: E402
 from tests.test_installer import BROKEN_SERVER, snapshot  # noqa: E402
 
 NAME = app_paths.read_names((ROOT / "installer" / "names.env").read_text(encoding="utf-8"))
@@ -207,6 +208,7 @@ class RestartInPlace(unittest.TestCase):
                      "KETTLE_FRESH_START", "KETTLE_PRETEND_NO_MPV", "MOZ_HEADLESS", "XDG_DATA_HOME",
                      "XDG_CONFIG_HOME", "XDG_STATE_HOME", app_update.NOTE_ENV):
             self.env.pop(name, None)
+        self.env["KETTLE_VIDEO_PORT"] = own_port()
 
     def launch(self):
         logs = self.places["LOGS_DIR"]
