@@ -2,7 +2,7 @@
 
 Enamel is a design system for controller-first apps that feel at home in Steam's Gaming Mode: Steam's own baseline with one accent colour on top, like a thin coat of enamel over steel. It is the shared set of tokens and rules those apps use for their look. Coral is the default accent.
 
-Tokens live in `tokens/enamel.css`. Components live in `components/enamel-components.css`, with one small behaviour script, `components/enamel-components.js`, for the picker dialog and the toast. The style guide has five pages: `docs/overview.html` (overview), `docs/index.html` (token reference), `docs/components.html` (components), `docs/motion.html` (motion) and `docs/resize.html` (every component in frames that resize, and at fixed widths).
+Tokens live in `tokens/enamel.css`. Components live in `components/enamel-components.css`, with one small behaviour script, `components/enamel-components.js`, for the picker dialog and the toast. The style guide has six pages: `docs/overview.html` (overview), `docs/index.html` (token reference), `docs/components.html` (components), `docs/motion.html` (motion), `docs/resize.html` (every component in frames that resize, and at fixed widths) and `docs/artwork.html` (the app artwork kit, see "App artwork" below).
 
 Licence: MIT (see `LICENSE` and `NOTICE.md`); the Enamel and Kettle names and the Kettle wordmark are not covered.
 
@@ -164,6 +164,16 @@ A size in rem grows with the user's text size and a size in px does not (see "Sc
 
 Link `tokens/enamel.css`, then `components/enamel-components.css`. For the picker dialog and the toast, also load `components/enamel-components.js` (see "Behaviour script" below); without it they still look right. Class names start with `en-`. State comes from standard attributes, never extra classes. Every focus style applies on `:focus-visible` and on `data-focused="true"`, for apps that manage focus themselves. Sizes with no token are component variables (`--en-c-`) at the top of the file. A size is in rem if it should grow with the user's text and in px if not (see "Scaling" below), and each component is sized by its content and the space it is given: text wraps, rows of hints, tabs and buttons wrap, and heights are minimums. A larger font may make a target bigger, never smaller.
 
+### Base
+- Attributes: `data-en-selectable` on anything that stays selectable; `data-en-pointer="hidden"` on `<html>` to hide the pointer.
+- State: none of its own.
+- Every page that links the components stylesheet behaves like part of the device, not a web page, in four ways:
+  - **No selecting.** A long press, a drag or a double tap selects nothing, and there is no tap flash. With the behaviour script, a long press on a touchscreen opens no browser menu either (a mouse's right click is left alone). Text fields stay selectable, with their cursor and copy and paste, and so does anything marked `data-en-selectable`, such as a path a person may want to copy.
+  - **No visible scrollbars.** Scrollable areas show none, in Firefox and in Chromium browsers. They still scroll by finger, by moving the focus (the focused element scrolls into view, its focus style fully shown), and with a wheel or trackpad.
+  - **Drag to scroll.** A finger drag on a list (`.en-rows`) moves it up and down, and on a shelf (`.en-shelf`) sideways, instead of selecting. A two-finger pinch still zooms. A swipe past a shelf's end doesn't carry on to the page behind it.
+  - **A switch to hide the pointer.** `data-en-pointer="hidden"` on `<html>` hides the mouse pointer; clicks and taps still work. Enamel only provides the switch: each app decides when to set it, for example while the controller is in use, and removes it when the mouse moves.
+- Motion: none.
+
 ### Hint bar
 - Classes: `.en-hintbar`, `.en-hint`, `.en-glyph`, `.en-glyph--shoulder` (for L1 and R1).
 - State: none.
@@ -291,7 +301,7 @@ Link `tokens/enamel.css`, then `components/enamel-components.css`. For the picke
 - It is for devices that stutter. It drops the soft shadows and the lift and press movement, and keeps everything else: colours, cream focus, the accent underside and the speckle.
 
 ### Behaviour script
-`components/enamel-components.js` is plain JavaScript with no dependencies and no build step. Load it after the stylesheets. It does only this: opens and closes a picker, keeps focus inside it, moves focus and stops at the ends, selects, cancels and returns focus to where it came from; shows a toast, updates it, and hides it three seconds after its last update, one at a time; and keeps the picker's layer and the toast clear of the hint bar. It sets only the state attributes above and one measurement: on each hint bar's parent element it keeps `--en-c-hintbar-height` at the bar's real height, which grows when its hints wrap, so a picker dialog or toast inside that parent stops just above the bar (the toast the script makes goes in `<body>`). Use one hint bar per parent. Without the script, or while the hint bar is hidden or gone, both stop `--en-size-bar` above the bottom, the bar's height on one line. It never sets colours or timings, and how long a leaving animation lasts comes from the motion tokens. It knows nothing about controllers.
+`components/enamel-components.js` is plain JavaScript with no dependencies and no build step. Load it after the stylesheets. It does only this: opens and closes a picker, keeps focus inside it, moves focus and stops at the ends, selects, cancels and returns focus to where it came from; shows a toast, updates it, and hides it three seconds after its last update, one at a time; keeps the picker's layer and the toast clear of the hint bar; and stops the browser's long-press menu on a touchscreen, except in text fields and on anything marked `data-en-selectable`. It sets only the state attributes above and one measurement: on each hint bar's parent element it keeps `--en-c-hintbar-height` at the bar's real height, which grows when its hints wrap, so a picker dialog or toast inside that parent stops just above the bar (the toast the script makes goes in `<body>`). Use one hint bar per parent. Without the script, or while the hint bar is hidden or gone, both stop `--en-size-bar` above the bottom, the bar's height on one line. It never sets colours or timings, and how long a leaving animation lasts comes from the motion tokens. It knows nothing about controllers.
 
 Functions, on `window.EnamelUI`:
 - `picker.open(dialog, opener)`: open a `.en-dialog`. Focus goes to the row with `autofocus`, else the current choice, else the first row. `opener` is where focus returns; it defaults to what had focus.
@@ -331,7 +341,8 @@ Anything that holds text uses a minimum height, never a fixed one, so wrapped te
 - ratios (line height, letter spacing, focus growth) and durations;
 - text sizes, which keep Steam's sizes;
 - Steam baseline values, which are never rounded: the `--en-shadow-` shadows, `--en-focus-affordance` and the backdrop blur;
-- the formula and upper limit of a growing size. A value written as a `clamp()` is checked at its base.
+- the formula and upper limit of a growing size. A value written as a `clamp()` is checked at its base;
+- the sizes of Steam's library artwork (600 by 900, 920 by 430, 3840 by 1240, 1280 by 720 and 256 by 256), which Steam sets; they apply to the app artwork kit's images only.
 
 **Nothing reads the screen.** No size comes from the screen's size, a device or an aspect ratio; text and gutters still grow on wide pages, by at most a fifth, from a page 100rem wide to 160rem.
 
@@ -344,6 +355,16 @@ Components move on their own; apps add no motion CSS. Only things that can be pr
 - **Reduced motion** applies when the device asks for it (`prefers-reduced-motion: reduce`) or when `data-en-motion="reduced"` is set on `<html>` (or on any element, for everything inside it). There is no pulse, no scale, no narrowing ring, no rising or dropping and no sliding or growing; those changes are instant, a tile's ring simply appears, a focused button turns cream at once and a press only darkens. Colour fades stay, at `--en-motion-fast`. Focus is exactly as visible as in full motion.
 - **Full motion** is forced with `data-en-motion="full"` on `<html>`, whatever the device asks for. Use it only when the app has its own motion setting and the user chose full motion there.
 - Without the attribute, Enamel follows the device.
+
+## App artwork
+
+Every Enamelware app's Steam library artwork comes from the app artwork kit, so the apps match each other and Enamel. `python3 tools/build_artwork.py path/to/artwork.json` reads one app's inputs file and writes five PNGs into the folder it names. The App artwork page shows them for an invented example app.
+
+- **Inputs, kept in the app's own repo:** the name and the medium (the wordmark's two lines), a motif SVG (the symbol on the plate), optionally the wordmark's font file with its licence, colour overrides, an output folder and a speckle seed. The app's name, wordmark, font and motif belong to the app and never ship in Enamel.
+- **The look:** the page colour with a very faint random speckle (seeded, never a grid) and the satin top light; the wordmark in cream and the medium in soft text with wide letter spacing; the motif in cream on an enamel plate of the raised grey, with an accent rim and the soft short satin shadow. Satin, never gloss, and no progress bar. Every default colour is a token.
+- **The images:** capsule (600 by 900, the plate above the wordmark), wide capsule (920 by 430, the plate left of the wordmark), hero (3840 by 1240, no text, a large plate cropped off the right edge, its left half and bottom quarter left clear for Steam's logo), logo (1280 by 720, transparent, the wordmark inside the middle four fifths) and icon (256 by 256, the plate alone on a transparent ground, also the app-menu icon).
+- **Rendering:** with what is already installed (rsvg-convert, and fc-scan for a font's name). A font file is used from a temporary folder and never installed. The same inputs always give the same files. If a tool is missing, the script says so and stops.
+- Nothing from Valve or Steam goes into the kit, its examples or the page.
 
 ## Accents
 

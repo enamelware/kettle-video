@@ -1432,6 +1432,21 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **Keeping it in step:** a file added to the library has to be added to the tree, or it counts as private and the check says so.
 - **Tests:** `tests/test_privacy_guard.py` (`SampleLibrary`, with an invented library and invented names), and `tests/storage_privacy_check.py` on the real card.
 
+## 2026-12-02 — Bring in Enamel 0.14.0, a touch-friendly base (the Enamel 0.14.0 upgrade)
+
+**Decision:** the app takes Enamel 0.14.0 as it is, through the update tool, and the pin moves to v0.14.0. Its base makes nothing selectable, hides every scrollbar and lets lists and shelves scroll by finger, on every screen. Only text a person would copy stays selectable (`data-en-selectable`): a folder's path in Settings, the "mpv not found" screen's sentences (with the install command) and the start-up problem screen's lines (with where the log is). The app's own rules that hid two scrollbars and kept the letter strip unselectable are removed, since Enamel now does both. The pointer switch stays unused here.
+
+**Reason:** Enamel's notes ask each app to check its screens for text a person needs to copy before adopting it. A path and a command are what someone types or pastes in Desktop Mode or into a bug report; titles, the version and button words are read, not copied. The first scan's result panel is left out because it is one picture for screen readers and the same paths are in Settings. The pointer switch needs the app to notice which input is in use, which is the touch work's job, so it stays off and the pointer behaves as before.
+
+## 2026-12-02 — Touch: the pointer arrow, and where the focus lands after a drag (the touch work)
+
+**Decision:** the app starts with Enamel's pointer switch on (the arrow hidden). A tap, a pen or any key hides it again; only a real mouse or trackpad move to a new place shows it. After a finger drag (or a mouse wheel) has scrolled the focused row out of sight, the next Up or Down lands on the row on screen nearest to it: the top one if the focused row went out of sight above, the bottom one if below. The list doesn't scroll back, and that press moves no further. The Continue watching row does the same sideways with Left and Right. Only a drag or a wheel since the last key counts; a window made smaller, or the app's own scrolling, leaves the keys as they were.
+
+**Reason:** the issue asks that the controller continue "from a row that is on screen, never from one scrolled out of sight". Landing on the nearest row, rather than moving one more, means the first press shows where the focus is without skipping a row the person may have dragged to. The browser can send a mouse move without the mouse moving (after a scroll, or as a page changes under it), so a move only counts when the pointer is somewhere new.
+
+- **Nova risk:** if the system turns touches into mouse events (Steam Input can, depending on the touchscreen setting), the app sees a mouse and the arrow shows. The device test says which.
+- **Tests:** `tests/touch_check.py`, `tests/enamel_check.py` (the arrow hidden at launch on every screen and width) and `tests/startup_error_check.py` (the start-up problem page).
+
 ## 2026-12-03 — Pull requests only through the board script (the pull-requests-through-the-script work)
 
 **Decision:** every `gh pr` command that changes a pull request (create, merge, edit, close, reopen, ready, review, comment, checkout, lock, unlock, revert, update-branch), and every `gh api` write to a pulls path (with `-X`, `--method`, `-f`, `-F` or `--input`, or a GraphQL mutation on a pull request), is in the "deny" list of `.claude/settings.json`, no longer in "ask". `gh pr list`, `view` and `diff`, and reading through `gh api`, stay allowed. `scripts/board.sh` still opens, retargets, merges and closes pull requests: the rules match only the command a session types, never the `gh` calls inside a script.
@@ -1439,3 +1454,17 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** a session once typed `gh pr create` itself instead of `scripts/board.sh pr-open`. That skipped the script's checks (the body says `Refs #N` and never closes an issue), and with the command on the "ask" list, the designer was the only safeguard. A refusal sends the session back to the script without stopping the run. The broad `gh api` rules stay as they were: reading is allowed, and every other write still asks.
 
 - **Tests:** `tests/test_pr_permissions.py` (the rules, as the session check matches them), `tests/test_board_pull_requests.py` (the script, with a stand-in `gh`).
+
+## 2026-12-03 — Bring in Enamel 0.15.0, the app artwork kit (the Enamel 0.15.0 upgrade)
+
+**Decision:** the app takes Enamel 0.15.0 as it is, through the update tool, and the pin moves to v0.15.0. The update tool's list of files stays the same, so the kit's script (`tools/build_artwork.py`) does not come into `vendor/enamel/`; making the app's artwork runs it from Enamel's own folder at the pinned tag, read-only.
+
+**Reason:** `vendor/enamel/` holds what the app's pages load and the documents that go with it. The kit is a tool run once in a while by hand, not part of the app, and copying it would add a file to `vendor/` and to the licences list that the running app never uses. Enamel's folder is already needed to bring a release in, so the script is at hand there at the pinned tag.
+
+## 2026-12-03 — Kettle Video's Steam library artwork (the Steam library artwork work)
+
+**Decision:** the five images are made with Enamel's app artwork kit from `artwork/artwork.json` (KETTLE / VIDEO, Rubik Mono One, the play triangle, Enamel's colours with no overrides) and kept in `ui/artwork/`, which the release already carries; the inputs stay outside the release. The kit runs from Enamel's clone at the pinned tag with `python3 -B`, so nothing is written in Enamel's folder; the test takes the kit's three files at the tag through `scripts/peek.sh show` instead, so it never depends on where Enamel's clone stands. The installed menu entry points at `ui/artwork/icon.png`; `ui/kettle-video.png` becomes a shortcut to it, and the placeholder icon and `tools/make_icon.py` are removed.
+
+**Reason:** `ui/` is where the app's own pictures live and what the installer, updater and uninstaller already place and remove, so no installer step is new and the uninstall removes the images with the app files. The in-app update replaces only the app files, never the menu entry, so an entry written by an earlier install still names `ui/kettle-video.png`: the shortcut keeps it showing the icon, now the new one, without a second copy of the image.
+
+**README steps:** Claude Code can't use Steam's screens, so the five steps in the README's "Library artwork" weren't tried by it. They follow Steam's own menu names as Steam community guides give them (Manage › Set custom artwork; Set custom background and Set custom logo on the game's page; the icon square in Properties), and the designer's check by eye on the Steam Deck is their try. A step that doesn't work is taken out of the README and described on the issue instead (decided on the Steam library artwork work; reply there to change it).

@@ -91,6 +91,9 @@ return {
   slow: visible(document.querySelector('#loading [data-role="slow"]')),
   shown: visible(box),
   lines: [...box.querySelectorAll('p:not([data-role])')].map((p) => p.textContent),
+  // Which lines can be selected and copied (the Enamel 0.14.0 upgrade); "auto"
+  // takes its parent's value, so the first one up that isn't auto counts.
+  lineSelect: [...box.querySelectorAll('p:not([data-role])')].map((el) => { for (let x = el; x; x = x.parentElement) { const v = getComputedStyle(x).userSelect; if (v !== 'auto') return v; } return 'auto'; }),
   note: visible(note) ? note.textContent : null,
   button: visible(button),
   words: button ? button.textContent : null,
@@ -594,6 +597,8 @@ def other_launches(w):
     w.open(app.url(), "w320")
     s = w.wait(lambda s: not s["loading"] and s["shown"])
     check("later launch: the message shows with no button", s["lines"] == MISSING_LINES and not s["button"], s)
+    check("later launch: the install hint can be selected and copied, 'Press q to exit.' can't",
+          s["lineSelect"] == ["text"] * (len(MISSING_LINES) - 1) + ["none"], s["lineSelect"])
     check("later launch: the hint bar is as before", s["hints"] == ["A Select", "B Quit"], s["hints"])
     m.press(ENTER)
     time.sleep(0.3)

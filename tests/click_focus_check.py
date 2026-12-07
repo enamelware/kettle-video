@@ -10,12 +10,14 @@ library from test_parsed_library.py, in a temporary data folder. Playing is
 faked: the request is recorded, mpv never starts, and the app is told it is
 "playing" for a moment so "Playing..." shows. Checks:
 
-  - a click on a show or an episode only selects it (nothing plays, a show
-    doesn't open); a click or tap on a film plays it (the Movies list work)
-  - a click while "Playing..." is up changes nothing
-  - click a show, Enter: its episodes open; click an episode, Enter: it plays
+  - a click or tap on a film plays it (the Movies list work)
+  - a click or tap on a show opens its episodes, with the focus on the first
+    one, and a click or tap on an episode plays it (the tap to open
+    work); after it ends the focus is back on that episode
+  - a finger drag over the shows or the episodes opens and plays nothing
+  - a click or tap while "Playing..." is up changes nothing
   - after a click, Down and Up move on from the clicked row
-  - a tap (touch) on a film plays it
+  - a tap on a missing show or episode only selects it
   - a click while the loading screen is up changes nothing
 
 Since the Home shell work the films and the shows are in two tabs, the Movies tab
@@ -123,6 +125,29 @@ def click_row(m, index, pointer="mouse"):
     time.sleep(0.3)
 
 
+# A finger drag from the middle of the n-th visible row: down, a quick move up
+# by DRAG_PX (well past the distance Firefox still counts as a tap), then up.
+# The timing is short on purpose: with DRAG_PX at 0 the same gesture is a tap
+# and opens the row, so these checks fail if a drag ever counts as one.
+DRAG_PX = 60
+
+
+def drag_row(m, index):
+    x, y = m.send("WebDriver:ExecuteScript", {"script": ROW_CENTRE_JS, "args": [index]})["value"]
+    m.send("WebDriver:PerformActions", {"actions": [{
+        "type": "pointer", "id": "touch", "parameters": {"pointerType": "touch"},
+        "actions": [
+            {"type": "pointerMove", "x": x, "y": y, "origin": "viewport", "duration": 0},
+            {"type": "pointerDown", "button": 0},
+            {"type": "pointerMove", "x": x, "y": y - DRAG_PX // 2, "origin": "viewport", "duration": 30},
+            {"type": "pointerMove", "x": x, "y": y - DRAG_PX, "origin": "viewport", "duration": 30},
+            {"type": "pointerUp", "button": 0},
+        ],
+    }]})
+    m.send("WebDriver:ReleaseActions", {})
+    time.sleep(0.5)
+
+
 # The films' IDs, in list order (the Movies list work: films play by ID).
 FILM_IDS_JS = "return [...document.querySelectorAll('.file-row[data-kind=\"movie\"]')].map(r => r.dataset.id);"
 
@@ -190,35 +215,61 @@ def check_clicks(m, played, check):
     check("click the TV Shows tab: it is selected and focused, the shows show",
           s["selectedTab"] == "tv" and s["focusedTab"] == "tv" and s["rows"] == ["Kiri Anime", "Test Show"], s)
 
-    # A show: its episodes open; then an episode plays.
-    click_row(m, 1)
-    time.sleep(0.5)
-    s = state(m)
-    check("click a show alone only selects it: episodes not opened",
-          not s["episodes"] and s["library"] and s["focusedIndex"] == 1, s)
-    m.press(ENTER)
-    s = wait(m, lambda s: s["episodes"], 3)
-    check("click a show, Enter: its episodes open",
-          s["episodes"] and s["showTitle"] == "Test Show" and s["focusedIndex"] == 0, s)
+    # A drag over the shows opens nothing (the touch work's rule).
     count = len(played)
-    click_row(m, 2)
-    time.sleep(0.5)
-    check("click an episode alone plays nothing", len(played) == count, played)
-    m.press(ENTER)
-    wait(m, lambda s: s["playing"], 3)
-    check("click an episode, Enter: the clicked episode is asked for",
-          played[-1:] == [{"source": "tv", "path": TV_FILES[5]}], played)
+    drag_row(m, 1)
+    s = state(m)
+    check("drag over a show: its episodes don't open",
+          not s["episodes"] and s["library"] and len(played) == count, s)
+
+    # A tap on a show opens its episodes, with the focus on the first one (the tap to open work).
+    click_row(m, 1, pointer="touch")
+    s = wait(m, lambda s: s["episodes"], 3)
+    check("tap a show: its episodes open, the focus on the first one",
+          s["episodes"] and s["showTitle"] == "Test Show" and s["focusedIndex"] == 0 and len(played) == count, s)
+
+    # A drag over the episodes plays nothing.
+    drag_row(m, 2)
+    s = state(m)
+    check("drag over an episode: nothing plays", not s["playing"] and len(played) == count, played)
+
+    # A tap on an episode plays it; a tap while "Playing..." changes nothing; when
+    # it ends the focus is back on that episode, as with A.
+    click_row(m, 2, pointer="touch")
+    s = wait(m, lambda s: s["playing"], 3)
+    check("tap an episode: the tapped episode plays",
+          s["playing"] and played[count:] == [{"source": "tv", "path": TV_FILES[5]}], played)
+    click_row(m, 0, pointer="touch")
+    s = state(m)
+    check("tap while Playing...: focus stays on the episode playing, nothing else plays",
+          s["focusedIndex"] == 2 and len(played) == count + 1, s)
     s = wait(m, lambda s: not s["playing"], PLAYING_S + 5)
+    check("after the episode ends: the focus is back on it",
+          s["episodes"] and s["focusedIndex"] == 2, s)
+
+    # A mouse click on an episode plays it too; Down and Up carry on from it.
     click_row(m, 1)
+    s = wait(m, lambda s: s["playing"], 3)
+    check("click an episode: the clicked episode plays",
+          played[-1:] == [{"source": "tv", "path": TV_FILES[4]}] and len(played) == count + 2, played)
+    wait(m, lambda s: not s["playing"], PLAYING_S + 5)
     m.press(DOWN)
     check("episodes: click, then Down: the row below", state(m)["focusedIndex"] == 2)
     click_row(m, 1)
+    wait(m, lambda s: not s["playing"], PLAYING_S + 5)
     m.press(UP)
     check("episodes: click, then Up: the row above", state(m)["focusedIndex"] == 0)
 
     m.press("q")
     s = wait(m, lambda s: s["library"], 3)
     check("B from the episodes: back on the show, as before", s["library"] and s["focusedIndex"] == 1, s)
+
+    # A mouse click on a show opens it too.
+    click_row(m, 0)
+    s = wait(m, lambda s: s["episodes"], 3)
+    check("click a show: its episodes open", s["episodes"] and s["showTitle"] == "Kiri Anime", s)
+    m.press("q")
+    wait(m, lambda s: s["library"], 3)
 
     # A tap (touch) works like a click, on a tab and on a row.
     click_tab(m, "movies", pointer="touch")
@@ -231,6 +282,34 @@ def check_clicks(m, played, check):
     check("tap a film: the tapped film plays",
           played[-1:] == [{"source": "movies", "id": film_ids[0]}] and len(played) == count + 1, played)
     wait(m, lambda s: not s["playing"], PLAYING_S + 5)
+
+
+def check_missing(m, played, tv_dir, check):
+    # A whole show and one episode go missing; a rescan marks them.
+    shutil.rmtree(tv_dir / "Kiri Anime")
+    (tv_dir / TV_FILES[4]).unlink()
+    m.press("r")
+    s = wait(m, lambda s: s["toast"] and not s["rescanning"], 15)
+    check("rescan after removing files: it finishes", s["toast"] and not s["rescanning"], s)
+    click_tab(m, "tv")
+    s = state(m)
+    check("the missing show says so", s["rows"][:1] == ["Kiri Anime Missing"], s)
+    count = len(played)
+    click_row(m, 0, pointer="touch")
+    s = state(m)
+    check("tap a missing show: it is only selected, as before",
+          s["library"] and not s["episodes"] and s["focusedIndex"] == 0 and s["banner"] is None, s)
+    click_row(m, 1, pointer="touch")
+    s = wait(m, lambda s: s["episodes"], 3)
+    check("tap the show still there: its episodes open", s["episodes"] and s["showTitle"] == "Test Show", s)
+    click_row(m, 1, pointer="touch")
+    time.sleep(0.5)
+    s = state(m)
+    check("tap a missing episode: it is only selected, nothing plays, as before",
+          s["focusedIndex"] == 1 and not s["playing"] and len(played) == count and s["banner"] is None, s)
+    m.press("q")
+    wait(m, lambda s: s["library"], 3)
+    click_tab(m, "movies")
 
 
 def check_loading(m, played, port, check):
@@ -283,6 +362,7 @@ def run(env, profile, check):
             set_window(m, *WINDOW)
             m.send("WebDriver:Navigate", {"url": f"http://127.0.0.1:{port}/"})
             check_clicks(m, played, check)
+            check_missing(m, played, tmp / "TV Shows", check)
             check_loading(m, played, port, check)
         finally:
             if m is not None:

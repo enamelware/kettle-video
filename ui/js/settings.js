@@ -180,6 +180,9 @@ export function createSettings({ keyboard, onboarding, onHints, onClose, onFolde
       const folder = data.folders[kind];
       const item = row("settings-folder", KIND_NAMES[kind], folder.set ? folder.path : NOT_SET);
       item.dataset.folder = kind;
+      // A folder's path can still be selected and copied (Enamel 0.14.0's base
+      // makes everything else unselectable).
+      if (folder.set) item.querySelector(".en-row__meta").dataset.enSelectable = "";
       return item;
     });
     foldersEl.replaceChildren(...folderRows);

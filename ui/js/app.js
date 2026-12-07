@@ -6,6 +6,7 @@ import { actionButton, addSpan } from "./dom.js";
 import { createKeyboardController, pickerOpen, showPresses } from "./keyboard.js";
 import { menuRows, plural, scanProgressText, scanResultText, SCAN_FAILED } from "./home_menu.js";
 import { createOnboarding } from "./onboarding.js";
+import { followPointer } from "./pointer.js";
 import { createSettings } from "./settings.js";
 import { keepScreenOn } from "./screen_awake.js";
 import { STILL_WORKING_MS } from "./still_working.js";
@@ -1087,19 +1088,23 @@ const MPV_CHECK_FAILED = "The app couldn't check whether mpv is ready to play.";
 // What the screen says for an mpv check's answer; null when the check failed.
 // A problem with mpv_command comes with its hint; otherwise mpv is missing and
 // the install hint shows. Each version ends by saying how to leave.
+const MPV_EXIT = "Press q to exit.";
+
 function mpvLines(status) {
-  const exit = "Press q to exit.";
-  if (!status) return [MPV_CHECK_FAILED, exit];
-  return status.problem ? [status.problem, status.hint, exit] : [status.install_hint, exit];
+  if (!status) return [MPV_CHECK_FAILED, MPV_EXIT];
+  return status.problem ? [status.problem, status.hint, MPV_EXIT] : [status.install_hint, MPV_EXIT];
 }
 
 // The sentences, one p each, ahead of Look again's line and button if they
-// show. The button stays where it is, so it keeps the focus.
+// show. The button stays where it is, so it keeps the focus. Every line but
+// the last can still be selected and copied, such as the install command
+// (Enamel 0.14.0's base makes everything else unselectable).
 function writeMpvLines(lines) {
   for (const old of mpvMissingEl.querySelectorAll("p:not([data-role])")) old.remove();
   mpvMissingEl.prepend(...lines.map((line) => {
     const p = document.createElement("p");
     p.textContent = line;
+    if (line !== MPV_EXIT) p.dataset.enSelectable = "";
     return p;
   }));
 }
@@ -1203,6 +1208,7 @@ function continueToFolders(keyboard) {
 
 async function main() {
   showPresses();
+  followPointer();
   // Keys work from the start, so q quits while the loading screen shows.
   // Until the list arrives there are no rows, so only quit does anything.
   const keyboard = createKeyboardController({
@@ -1290,6 +1296,14 @@ async function main() {
     const row = event.target.closest('.parsed-row[data-kind="movie"]');
     if (row && mode === "parsed" && !keyboard.isBusy()) handleSelect(keyboard, row);
   });
+  // TV Shows (the tap to open work): a tap on a show opens its episodes, a tap on an
+  // episode plays it. A tap on a missing show or episode only selects it, as before.
+  for (const [listEl, kind] of [[sections.tv, "show"], [episodesEl, "episode"]]) {
+    listEl.addEventListener("click", (event) => {
+      const row = event.target.closest(`.parsed-row[data-kind="${kind}"]:not([data-status="missing"])`);
+      if (row && mode === "parsed" && !keyboard.isBusy()) handleSelect(keyboard, row);
+    });
+  }
   // The strip never takes the focus, so the row keeps it while tapping.
   letterStripEl.addEventListener("mousedown", (event) => event.preventDefault());
   // A shorter window can leave the marked letter out of a strip that scrolls
@@ -1312,7 +1326,7 @@ async function main() {
   confirmEl.addEventListener("en-select", (event) => {
     if (event.detail.value === "remove") confirmRemove(keyboard);
   });
-  // A tap on a tab selects it; touch in the lists stays as it is.
+  // A tap on a tab selects it.
   for (const name of TAB_ORDER) {
     tabs[name].addEventListener("click", () => {
       if (!keyboard.isBusy()) switchTab(keyboard, name);

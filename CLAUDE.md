@@ -25,7 +25,7 @@ The Steam Deck (SteamOS, x86) is the dev and first-test device; the Retroid Pock
 - Check every UI change across window widths, from Enamel's smallest supported box to very wide (screenshots).
 - Class names and `data-` hooks are internal, but `docs/spec.md`, "Theming hooks", lists them all: update it in the same commit.
 - Settings live in one JSON file, read through the backend. The app writes it only when onboarding saves the two folders and when Settings changes one kind's folder.
-- Brand v0.1: Enamel's colours and single accent (vendored at 0.13.1 since the Enamel 0.13.1 upgrade); the loading screen wordmark "Kettle" in bundled Rubik Mono One, the only Mustard left. Details: `docs/spec.md`, "Brand v0.1".
+- Brand v0.1: Enamel's colours and single accent (vendored at 0.15.0 since the Enamel 0.15.0 upgrade); the loading screen wordmark "Kettle" in bundled Rubik Mono One, the only Mustard left. Details: `docs/spec.md`, "Brand v0.1".
 
 ## Library and architecture
 

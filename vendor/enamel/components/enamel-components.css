@@ -1,5 +1,5 @@
 /*
- * Enamel components, version 0.13.1.
+ * Enamel components, version 0.15.0.
  * Copyright (c) 2026 Mario Carabotta
  * SPDX-License-Identifier: MIT
  * Plain CSS. Link tokens/enamel.css first, then this file.
@@ -13,7 +13,9 @@
  * of hints, tabs and buttons wrap, heights are minimums, and tiles take
  * their width from their shelf (a size container).
  * State comes from standard attributes: aria-selected, aria-pressed,
- * aria-current, disabled, open, hidden, plus data-closing="true" while a picker
+ * aria-current, disabled, open, hidden, plus data-en-selectable on text that
+ * stays selectable, data-en-pointer="hidden" on <html> to hide the pointer
+ * (see "Base" below), data-closing="true" while a picker
  * or toast leaves, and data-pressed="true" while an app holds a button or picker
  * row down from a controller (a keyboard, mouse or touch press needs no attribute). Every focus style applies on :focus-visible and on
  * data-focused="true" (for apps that manage focus themselves, and for static
@@ -92,6 +94,34 @@
    scales everything, pixels included, the way browser zoom does; at 100% it does
    nothing. It never touches the root font size, which stays the user's own. */
 :root { zoom: var(--en-root-size); }
+
+/* Base: how every Enamel page behaves under a finger.
+   No selecting: a long press, a drag or a double tap selects nothing, with no
+   tap flash. Text fields stay selectable, and so does anything marked
+   data-en-selectable (such as a path a person may want to copy). The
+   behaviour script also stops the long-press menu. */
+:root {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-selectable] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+/* No visible scrollbars. Scrolling still works by finger, by moving the focus,
+   and with a wheel or trackpad. Firefox and current Chromium read
+   scrollbar-width; older Chromium reads the scrollbar pseudo-element. */
+:root, :root * { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
+/* Drag to scroll: a finger drag on a list moves it up and down, and on a shelf
+   sideways (or the page up and down), instead of selecting; a pinch still zooms. See the
+   list (c) and the shelf (d) below. */
+/* The pointer switch: data-en-pointer="hidden" on <html> hides the mouse
+   pointer. Clicks and taps still work. Each app decides when to set it. */
+:root[data-en-pointer="hidden"], :root[data-en-pointer="hidden"] * { cursor: none; }
 
 /* The focus ring's breath: it dims to --en-pulse-min and comes back. */
 @keyframes en-focus-pulse {
@@ -238,6 +268,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  touch-action: pan-y pinch-zoom;      /* a finger drag scrolls it up and down; a pinch still zooms (Base) */
 }
 .en-row {
   display: flex;
@@ -383,6 +414,8 @@
   padding: var(--en-c-shelf-room);
   scroll-padding: var(--en-c-shelf-room);
   overflow-x: auto;
+  overscroll-behavior-x: contain;      /* a swipe past its end stops here (Base) */
+  touch-action: pan-x pan-y pinch-zoom; /* a finger drag scrolls it sideways, or the page up and down; a pinch still zooms (Base) */
   container-type: inline-size;
 }
 

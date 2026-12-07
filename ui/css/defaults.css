@@ -508,11 +508,9 @@ body[data-show-paths] .row-path {
   max-width: 100%;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
   font-size: var(--font-size-letter-strip);
   line-height: 1;
   color: var(--en-text-muted);
-  user-select: none;
 }
 
 .letter-strip[hidden] {
@@ -577,7 +575,6 @@ body[data-show-paths] .row-path {
   column-gap: var(--en-c-shelf-gap);
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: none;
   /* Enamel's shelf pads the row with room for the focus ring, which the
      sideways scroll would cut off; this margin keeps the tiles lined up
      with the page. */

@@ -8,6 +8,16 @@ and everything under it up to the next `## ` line.
 This file starts at 0.1.0-dev (the release script work). Earlier history is in
 `docs/decisions.md` and git's log.
 
+## 1.2.0
+
+Easier to use with a finger, and a finished look in Steam's library.
+
+- Tap a TV show to open its episodes, and tap an episode to play it, as a tap on a film already plays it.
+- Drag a finger to scroll the lists, the Continue watching row, Settings and the licence texts; a drag never opens or plays anything. A long press or a drag no longer selects text, no scrollbars show, and the mouse pointer stays hidden until you move a real mouse or trackpad.
+- Kettle Video has its own Steam library artwork: a cover, a wide banner, a background, a logo and an icon, installed with the app. The README shows how to set them on your Kettle Video shortcut in Steam, and the app menu uses the new icon.
+- Controller set-up is quicker: the README starts with the community "Kettle Video" controller layouts in Steam. Binding each button by hand still works.
+- Kettle Video now uses Enamel 0.15.0, the design system it is built with.
+
 ## 1.1.0
 
 An easier way to install, and a gentler resume after sleep.

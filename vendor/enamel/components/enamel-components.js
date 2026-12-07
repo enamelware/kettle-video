@@ -1,5 +1,5 @@
 /*
- * Enamel components behaviour, version 0.13.1.
+ * Enamel components behaviour, version 0.15.0.
  * Copyright (c) 2026 Mario Carabotta
  * SPDX-License-Identifier: MIT
  * Plain JavaScript, no dependencies, no build step. Load it after the two
@@ -7,8 +7,9 @@
  * focus inside it, moves focus (stopping at the ends), selects and cancels,
  * and returns focus to where it came from; shows and updates a toast, hides
  * it three seconds after its last update, one at a time; and keeps the
- * picker's layer and the toast clear of the hint bar, however tall it is.
- * It knows nothing about controllers. It answers Up, Down, Enter and Escape
+ * picker's layer and the toast clear of the hint bar, however tall it is;
+ * and stops the browser's long-press menu on a touchscreen outside text
+ * fields and text marked data-en-selectable. It knows nothing about controllers. It answers Up, Down, Enter and Escape
  * and taps, and the same actions are plain functions on window.EnamelUI for
  * apps that handle their own input. It only sets state attributes
  * (data-focused, open, hidden, data-closing) and one measurement, the hint
@@ -285,6 +286,22 @@
       records.forEach(function (rec) { Array.prototype.forEach.call(rec.addedNodes, watchBars); });
     }).observe(root, { childList: true, subtree: true });
   }
+
+  // ---- Base: no long-press menu ---------------------------------------------
+
+  // A long press on a touchscreen opens no browser menu, except in a text
+  // field or on text marked data-en-selectable. A mouse's right click is
+  // left alone.
+  var lastPointer = "";
+  window.addEventListener("pointerdown", function (ev) { lastPointer = ev.pointerType; }, true);
+  window.addEventListener("keydown", function () { lastPointer = ""; }, true);
+  window.addEventListener("contextmenu", function (ev) {
+    var type = ev.pointerType || lastPointer;
+    if (type !== "touch" && type !== "pen") return;
+    var t = ev.target;
+    if (t && t.closest && t.closest('input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-selectable]')) return;
+    ev.preventDefault();
+  }, true);
 
   window.EnamelUI = {
     picker: {

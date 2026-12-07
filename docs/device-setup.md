@@ -61,9 +61,26 @@ Do this in Desktop Mode, in Konsole.
 
 Then choose Return to Gaming Mode.
 
+**Library artwork:** Kettle Video's five Steam library images are in the copy's `ui/artwork/` folder (an installed copy: `~/.local/share/kettle-video/app/ui/artwork/`). Set them by hand in Desktop Mode, in Steam's Library, with the steps in the README's "Library artwork": cover `capsule.png`, wide banner `wide-capsule.png`, background `hero.png`, logo `logo.png`, icon `icon.png`. Nothing writes them into Steam's folders. They are made with Enamel's app artwork kit from `artwork/artwork.json`; to make them again, run the kit at the pinned tag (`ENAMEL_PIN`) from Enamel's clone next to this one: `python3 -B ../enamel/tools/build_artwork.py artwork/artwork.json` (it needs rsvg-convert and fc-scan, and the clone must be at a commit where the kit's files match the tag; `tests/test_steam_artwork.py` checks the images still match).
+
 ## 3. Controller layout (Gaming Mode)
 
 Steam Input turns buttons into keyboard keys. The same keys work in the list and in mpv.
+
+### The community layout (quickest)
+
+Two community layouts named **Kettle Video** are published, both binding the keys in the table below:
+
+- one made for the Steam Deck's controls;
+- one made for Armada handhelds such as the Retroid Pocket Nova. It suits other devices with similar controls too.
+
+Steps: Library, Kettle Video, controller icon. Choose the current layout, open **Community Layouts**, pick the **Kettle Video** layout made for your device, and apply it. Then try every key in the table, in the list and in mpv.
+
+- Steam lists them only for a shortcut named exactly "Kettle Video", which is what **Add to Steam** on the installed copy's app menu entry gives. A development copy's shortcut is "Kettle Video (dev)" (or `launch.sh`, added with Browse), so they aren't listed for it: use the manual way below, or export a layout you already have (see the end of this section).
+- Steam can be slow to list or download community layouts, and its menu names can change. The manual way below always works.
+- On Armada, community layouts for a non-Steam shortcut are less tested: if it doesn't appear or a key doesn't work, use the manual way.
+
+### The manual way
 
 | Button | Bind to | In the list | While mpv plays |
 | --- | --- | --- | --- |
