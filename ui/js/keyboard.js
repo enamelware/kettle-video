@@ -83,12 +83,13 @@ export function createKeyboardController({
   let rows = [];
   let currentIndex = -1;
   let busy = false;
-  let onTabs = false; // the focus is on the tab strip, not in the list
-  let onCarousel = false; // the focus is on a Continue watching tile
+  // Where the focus is: "row" (in the list), "tabs" (the tab strip), "tile"
+  // (a Continue watching tile) or "bar" (the action bar). One setting, so
+  // the focus is only ever in one place.
+  let focusOn = "row";
+  // While it is on the bar, where it came from, so Down goes back there.
+  let cameFrom = "row";
   let tileIndex = 0; // the tile focused last, for Up from the tabs
-  // The focus is on the action bar. onTabs and onCarousel keep saying where
-  // it came from, so Down goes back there.
-  let onBar = false;
   let barIndex = 0;
   let upDownScroll = false; // see setRows
   let wordsAboveFirst = false; // see setRows
@@ -106,14 +107,26 @@ export function createKeyboardController({
     return getBarButtons ? getBarButtons() : [];
   }
 
+  // The place under the bar: where the focus is, or, on the bar, where it
+  // came from.
+  function place() {
+    return focusOn === "bar" ? cameFrom : focusOn;
+  }
+
+  // The focus moves onto the bar, remembering where it came from.
+  function enterBar(index) {
+    if (focusOn !== "bar") cameFrom = focusOn;
+    focusOn = "bar";
+    barIndex = index;
+  }
+
   // Focuses a button on the action bar (stopping at the ends). Since the Home polish
   // the bar isn't docked: its buttons sit at the top of the page, so the
   // page goes to the top. False when the bar isn't shown.
   function focusBar(index = barIndex) {
     const list = barButtons();
     if (list.length === 0) return false;
-    onBar = true;
-    barIndex = Math.max(0, Math.min(index, list.length - 1));
+    enterBar(Math.max(0, Math.min(index, list.length - 1)));
     list[barIndex].focus({ preventScroll: true });
     window.scrollTo(0, 0);
     return true;
@@ -121,7 +134,7 @@ export function createKeyboardController({
 
   // Down from the bar: back to the tile, tab or row it came from.
   function leaveBar() {
-    onBar = false;
+    focusOn = cameFrom;
     refocus();
   }
 
@@ -130,9 +143,7 @@ export function createKeyboardController({
   function focusTile(index) {
     const list = tiles();
     if (list.length === 0) return false;
-    onBar = false;
-    onTabs = false;
-    onCarousel = true;
+    focusOn = "tile";
     tileIndex = Math.max(0, Math.min(index, list.length - 1));
     const tile = list[tileIndex];
     tile.focus({ preventScroll: true });
@@ -143,9 +154,7 @@ export function createKeyboardController({
 
   function focusRow(index) {
     if (rows.length === 0) return;
-    onBar = false;
-    onTabs = false;
-    onCarousel = false;
+    focusOn = "row";
     currentIndex = Math.max(0, Math.min(index, rows.length - 1));
     const row = rows[currentIndex];
     // A row can change height when it takes or loses the focus (a long film
@@ -192,9 +201,7 @@ export function createKeyboardController({
   function focusTabs() {
     const tab = getTab ? getTab() : null;
     if (!tab) return false;
-    onBar = false;
-    onTabs = true;
-    onCarousel = false;
+    focusOn = "tabs";
     tab.focus({ preventScroll: true });
     window.scrollTo(0, 0);
     return true;
@@ -209,25 +216,25 @@ export function createKeyboardController({
   }
 
   function refocus() {
-    if (onBar && focusBar(barIndex)) return;
-    if (onCarousel && focusTile(tileIndex)) return;
-    if (onTabs && focusTabs()) return;
+    if (focusOn === "bar" && focusBar(barIndex)) return;
+    if (place() === "tile" && focusTile(tileIndex)) return;
+    if (place() === "tabs" && focusTabs()) return;
     focusRow(currentIndex);
   }
 
   // The row the list is on; null while the focus is on the bar, the tabs or
   // a tile.
   function currentRow() {
-    return !onBar && !onTabs && !onCarousel && currentIndex >= 0 ? rows[currentIndex] : null;
+    return focusOn === "row" && currentIndex >= 0 ? rows[currentIndex] : null;
   }
 
   // The tile's place in the carousel while one has the focus, else -1.
   function currentTileIndex() {
-    return onCarousel && !onBar ? tileIndex : -1;
+    return focusOn === "tile" ? tileIndex : -1;
   }
 
   function isOnBar() {
-    return onBar;
+    return focusOn === "bar";
   }
 
   // A message on its own ("mpv not found", the responsive layout work) has nothing to focus.
@@ -371,7 +378,7 @@ export function createKeyboardController({
     if (event.key === "ArrowDown") {
       event.preventDefault();
       if (busy) return;
-      if (onBar) {
+      if (focusOn === "bar") {
         leaveBar();
         return;
       }
@@ -384,7 +391,7 @@ export function createKeyboardController({
         return;
       }
       // From the carousel, Down goes to the tabs.
-      if (onCarousel) {
+      if (focusOn === "tile") {
         focusTabs();
         return;
       }
@@ -395,15 +402,15 @@ export function createKeyboardController({
       }
       if (scrollDownToFirstRow()) return;
       // From the tabs, Down goes into the list, onto the row it was on.
-      focusRow(onTabs ? currentIndex : currentIndex + 1);
+      focusRow(focusOn === "tabs" ? currentIndex : currentIndex + 1);
       return;
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      if (busy || onBar) return;
+      if (busy || focusOn === "bar") return;
       // Up from the top row of content (a tile, or the tabs without the
       // carousel) goes to the action bar.
-      if (onCarousel) {
+      if (focusOn === "tile") {
         focusBar(0);
         return;
       }
@@ -416,7 +423,7 @@ export function createKeyboardController({
         return;
       }
       // Up from the tabs goes to the tile focused last, if the carousel shows.
-      if (onTabs) {
+      if (focusOn === "tabs") {
         if (!focusTile(tileIndex)) focusBar(0);
         return;
       }
@@ -441,33 +448,33 @@ export function createKeyboardController({
       if (busy) return;
       const step = event.key === "ArrowLeft" ? -1 : 1;
       // On the bar: the next button, stopping at the ends.
-      if (onBar) focusBar(barIndex + step);
+      if (focusOn === "bar") focusBar(barIndex + step);
       // On the carousel: the next tile, stopping at the ends (no letter jumps).
-      else if (onCarousel) {
+      else if (focusOn === "tile") {
         const near = nearestTileOnScreen();
         focusTile(near >= 0 ? near : tileIndex + step);
       }
-      else if (onTabs && onSwitchTab) onSwitchTab(step);
-      else if (!onTabs && currentIndex >= 0 && onSideStep) onSideStep(step);
+      else if (focusOn === "tabs" && onSwitchTab) onSwitchTab(step);
+      else if (focusOn === "row" && currentIndex >= 0 && onSideStep) onSideStep(step);
       return;
     }
     if (PLAY_KEYS.has(event.key)) {
       event.preventDefault();
       if (busy) return;
-      if (onBar) {
+      if (focusOn === "bar") {
         const button = barButtons()[barIndex];
         if (button && onBarSelect) onBarSelect(button);
-      } else if (onCarousel) {
+      } else if (focusOn === "tile") {
         const tile = tiles()[tileIndex];
         if (tile) onPlay(tile);
-      } else if (!onTabs && currentIndex >= 0 && rows[currentIndex]) {
+      } else if (focusOn === "row" && currentIndex >= 0 && rows[currentIndex]) {
         onPlay(rows[currentIndex]);
       }
       return;
     }
     if (REMOVE_KEYS.has(event.key)) {
       event.preventDefault();
-      const tile = onCarousel && !onBar ? tiles()[tileIndex] : null;
+      const tile = focusOn === "tile" ? tiles()[tileIndex] : null;
       if (!busy && tile && onRemove) onRemove(tile);
       return;
     }
@@ -508,30 +515,21 @@ export function createKeyboardController({
   function handleFocusin(event) {
     const button = barButtons().indexOf(event.target);
     if (button >= 0) {
-      if (busy && !(onBar && button === barIndex)) refocus();
-      else if (!busy) {
-        onBar = true;
-        barIndex = button;
-      }
+      if (busy && !(focusOn === "bar" && button === barIndex)) refocus();
+      else if (!busy) enterBar(button);
       return;
     }
     const tab = getTab ? getTab() : null;
     if (tab && event.target === tab) {
-      if (busy && (onBar || !onTabs)) refocus();
-      else {
-        onBar = false;
-        onTabs = true;
-        onCarousel = false;
-      }
+      if (busy && focusOn !== "tabs") refocus();
+      else focusOn = "tabs";
       return;
     }
     const tile = tiles().indexOf(event.target);
     if (tile >= 0) {
-      if (busy && (onBar || !(onCarousel && tile === tileIndex))) refocus();
+      if (busy && !(focusOn === "tile" && tile === tileIndex)) refocus();
       else if (!busy) {
-        onBar = false;
-        onTabs = false;
-        onCarousel = true;
+        focusOn = "tile";
         tileIndex = tile;
       }
       return;
@@ -539,12 +537,10 @@ export function createKeyboardController({
     const index = rows.indexOf(event.target);
     if (index < 0) return;
     if (busy) {
-      if (onBar || onTabs || onCarousel || index !== currentIndex) refocus();
+      if (focusOn !== "row" || index !== currentIndex) refocus();
       return;
     }
-    onBar = false;
-    onTabs = false;
-    onCarousel = false;
+    focusOn = "row";
     currentIndex = index;
   }
 
