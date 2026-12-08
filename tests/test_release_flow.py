@@ -17,6 +17,19 @@ real gh is ever run, nothing goes online, no tag is made in this repo):
   - with the GitHub CLI missing or signed out it prints the website steps
     and uploads nothing.
 
+A yes given away from a terminal (the confirmed upload work, for a yes
+given in a Claude Code session):
+
+  - the summary shows the archive's checksum, and a run with no one at a
+    terminal prints the one command that uploads exactly that release;
+  - `--confirmed TAG SHA256` with the tag and checksum shown uploads the
+    four files as a pre-release, never the latest, with the notes as its
+    text, without asking;
+  - another tag, a wrong, shortened or old checksum, a checksum file that
+    doesn't match, a missing file or a missing half of the confirmation
+    upload nothing and say why; the release check still runs first; and
+    nothing but that option can stand in for the yes.
+
 And for the app, against a stand-in GitHub that answers "latest" the way
 GitHub does (never a pre-release or a draft):
 
@@ -33,6 +46,7 @@ Run: scripts/test.sh unit tests.test_release_flow
 """
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -51,7 +65,7 @@ from unittest import mock
 from backend import app_update, update_check
 from tests.test_app_update import InstalledCopy, release_answer, wait_for
 from tests.test_installer import make_archive
-from tests.test_release import SCRIPT, ReleaseTestCase, release
+from tests.test_release import SCRIPT, ReleaseTestCase, git, release
 
 ROOT = Path(__file__).resolve().parent.parent
 TODAY = date(2026, 11, 27)
@@ -228,6 +242,203 @@ class TheScriptAsks(ReleaseTestCase):
                                 which=lambda name: FAKE_GH, run=FakeGh())
         self.assertEqual(code, 1)
         self.assertIn("Release stopped", out.getvalue())
+
+
+class AYesAwayFromATerminal(ReleaseTestCase):
+    """The confirmed upload work: a yes given to the summary somewhere
+    other than a terminal reaches the script as --confirmed TAG SHA256,
+    and confirms only the release that summary showed."""
+
+    def run_main(self, *extra, interactive=False, gh=None):
+        gh = gh or FakeGh()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = release.main(
+                ["v0.2.0", "--repo", self.repo, "--out", self.out, "--list", self.list,
+                 *extra],
+                read=never_read, interactive=interactive,
+                which=lambda name: FAKE_GH if name == "gh" else None, run=gh)
+        return code, out.getvalue(), gh
+
+    def shown_digest(self):
+        """The checksum a run with no one at the terminal shows, checked
+        against the archive it built."""
+        code, said, gh = self.run_main()
+        self.assertEqual(code, 0, said)
+        self.assertEqual(gh.commands, [])
+        [digest] = re.findall(r"Archive checksum \(SHA-256\): ([0-9a-f]{64})", said)
+        archive = Path(self.out, f"{self.stem()}.tar.gz").read_bytes()
+        self.assertEqual(digest, hashlib.sha256(archive).hexdigest())
+        return digest, said
+
+    def expected_files(self):
+        return TheScriptAsks.expected_files(self)
+
+    def assert_nothing_uploaded(self, code, said, gh, *words):
+        self.assertEqual(code, 1, said)
+        self.assertEqual(gh.commands, [])
+        self.assertIn("Nothing was uploaded", said)
+        self.assertNotIn("Traceback", said)
+        for word in words:
+            self.assertIn(word, said)
+
+    def test_no_one_at_the_terminal_shows_the_command_for_this_release(self):
+        digest, said = self.shown_digest()
+        self.assertIn("nothing was uploaded", said)
+        self.assertIn(f"python3 tools/release.py v0.2.0 --confirmed v0.2.0 {digest}", said)
+
+    def test_the_confirmed_release_uploads_as_a_pre_release_never_the_latest(self):
+        digest, _said = self.shown_digest()
+        for interactive in (False, True):
+            with self.subTest(interactive=interactive):
+                code, said, gh = self.run_main("--confirmed", "v0.2.0", digest,
+                                               interactive=interactive)
+                self.assertEqual(code, 0, said)
+                self.assertIn(digest, said)
+                [command] = gh.uploads()
+                self.assertEqual(command[:4], [FAKE_GH, "release", "create", "v0.2.0"])
+                self.assertEqual(command[4:8], self.expected_files())
+                options = command[8:]
+                self.assertIn("--prerelease", options)
+                self.assertIn("--latest=false", options)
+                self.assertIn("--verify-tag", options)
+                self.assertNotIn("--latest", options)
+                self.assertNotIn("--draft", options)
+                self.assertEqual(options[options.index("--repo") + 1], update_check.REPO)
+                self.assertEqual(options[options.index("--notes-file") + 1],
+                                 os.path.join(self.out, f"{self.stem()}-notes.md"))
+                self.assertIn("as a pre-release", said)
+
+    def test_the_checksum_may_be_given_in_capitals(self):
+        digest, _said = self.shown_digest()
+        code, said, gh = self.run_main("--confirmed", "v0.2.0", digest.upper())
+        self.assertEqual(code, 0, said)
+        self.assertEqual(len(gh.uploads()), 1)
+
+    def test_another_tag_uploads_nothing(self):
+        digest, _said = self.shown_digest()
+        for tag in ("v0.1.0", "0.2.0", "v0.2.0 "):
+            with self.subTest(tag=tag):
+                code, said, gh = self.run_main("--confirmed", tag, digest)
+                self.assert_nothing_uploaded(code, said, gh, "this run built v0.2.0")
+
+    def test_a_wrong_or_shortened_checksum_uploads_nothing(self):
+        digest, _said = self.shown_digest()
+        wrong = ("0" * 64, digest[:-1] + ("0" if digest[-1] != "0" else "1"))
+        for given in wrong:
+            with self.subTest(given=given):
+                code, said, gh = self.run_main("--confirmed", "v0.2.0", given)
+                self.assert_nothing_uploaded(code, said, gh, "doesn't match the archive")
+        for given in (digest[:12], digest + "0", "", "yes"):
+            with self.subTest(given=given):
+                code, said, gh = self.run_main("--confirmed", "v0.2.0", given)
+                self.assert_nothing_uploaded(code, said, gh, "isn't a whole SHA-256 checksum")
+
+    def test_an_old_checksum_after_a_rebuild_uploads_nothing(self):
+        old, _said = self.shown_digest()
+        self.write("backend/app.py", "print('tagged again')\n")
+        self.commit_and_tag("v0.2.0-again")
+        git(self.repo, "tag", "-d", "v0.2.0")
+        git(self.repo, "tag", "v0.2.0", "v0.2.0-again")
+        code, said, gh = self.run_main("--confirmed", "v0.2.0", old)
+        self.assert_nothing_uploaded(code, said, gh, "show the new summary and ask again")
+
+    def test_a_missing_half_of_the_confirmation_uploads_nothing(self):
+        digest, _said = self.shown_digest()
+        for extra in (["--confirmed"], ["--confirmed", "v0.2.0"], ["--confirmed", digest]):
+            with self.subTest(extra=extra):
+                gh = FakeGh()
+                with contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(io.StringIO()):
+                    with self.assertRaises(SystemExit) as stopped:
+                        self.run_main(*extra, gh=gh)
+                self.assertNotEqual(stopped.exception.code, 0)
+                self.assertEqual(gh.commands, [])
+
+    def test_a_missing_file_or_a_checksum_file_that_differs_uploads_nothing(self):
+        digest, _said = self.shown_digest()
+        names = release.read_names((ROOT / "installer" / "names.env").read_text(encoding="utf-8"))
+        written = [Path(self.out, name) for name in (
+            f"{self.stem()}.tar.gz", f"{self.stem()}.tar.gz.sha256",
+            f"{self.stem()}-notes.md", "install.sh", release.launcher_name(names))]
+
+        def publish():
+            gh = FakeGh()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                outcome = release.publish("v0.2.0", "0.2.0", names["APP_NAME"], written,
+                                          read=never_read, interactive=False,
+                                          which=lambda name: FAKE_GH, run=gh,
+                                          confirmed=("v0.2.0", digest))
+            return outcome, out.getvalue(), gh
+
+        written[1].write_text("0" * 64 + f"  {written[0].name}\n", encoding="utf-8")
+        outcome, said, gh = publish()
+        self.assertEqual(outcome, release.NOT_CONFIRMED)
+        self.assertEqual(gh.commands, [])
+        self.assertIn(f"{written[1].name} doesn't match", said)
+        for path in written:
+            with self.subTest(missing=path.name):
+                kept = path.read_bytes()
+                path.unlink()
+                outcome, said, gh = publish()
+                path.write_bytes(kept)
+                self.assertEqual(outcome, release.NOT_CONFIRMED)
+                self.assertEqual(gh.commands, [])
+                self.assertIn(f"{path.name} is missing", said)
+                self.assertNotIn(str(Path.home()) + "/", said)
+
+    def test_the_release_check_still_runs_before_a_confirmed_upload(self):
+        digest, _said = self.shown_digest()
+        self.write("backend/app.py", "# watched Quillmoor Abbey\n")
+        self.commit_and_tag("v0.2.0-again")
+        git(self.repo, "tag", "-d", "v0.2.0")
+        git(self.repo, "tag", "v0.2.0", "v0.2.0-again")
+        code, said, gh = self.run_main("--confirmed", "v0.2.0", digest)
+        self.assertEqual(code, 1, said)
+        self.assertIn("Release stopped", said)
+        self.assertEqual(gh.commands, [])
+
+    def test_nothing_else_can_stand_in_for_the_yes(self):
+        # No environment variable, setting or saved answer: the script
+        # reads no environment and writes no answer anywhere.
+        source = Path(release.__file__).read_text(encoding="utf-8")
+        for never in ("os.environ", "getenv(", "import os", "import json",
+                      "import configparser"):
+            self.assertFalse(never in source, never)
+
+    def test_a_real_confirmed_run_with_a_stand_in_gh(self):
+        # The script as Claude Code runs it: no terminal, a stand-in gh
+        # first on PATH that notes every call and answers yes to all.
+        bin_dir = Path(self.tmp, "bin")
+        bin_dir.mkdir()
+        called = Path(self.tmp, "gh-calls")
+        gh = bin_dir / "gh"
+        gh.write_text(f"#!/bin/sh\necho \"$@\" >> '{called}'\n", encoding="utf-8")
+        gh.chmod(0o755)
+        env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+
+        def run(*extra):
+            return subprocess.run(
+                [sys.executable, str(SCRIPT), "v0.2.0", "--repo", self.repo, "--out",
+                 self.out, "--list", self.list, *extra],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60, env=env)
+
+        first = run()
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        self.assertFalse(called.exists())
+        [command] = re.findall(r"python3 tools/release\.py (v0\.2\.0 --confirmed .+)",
+                               first.stdout)
+        wrong = run("--confirmed", "v0.2.0", "0" * 64)
+        self.assertEqual(wrong.returncode, 1, wrong.stdout + wrong.stderr)
+        self.assertFalse(called.exists())
+        confirmed = run(*command.split()[1:])
+        self.assertEqual(confirmed.returncode, 0, confirmed.stdout + confirmed.stderr)
+        calls = called.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(calls[0], "auth status --hostname github.com")
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(calls[1].startswith("release create v0.2.0 "), calls[1])
+        self.assertIn("--prerelease --latest=false", calls[1])
 
 
 # --- The app: Check for updates stays on the latest release ---

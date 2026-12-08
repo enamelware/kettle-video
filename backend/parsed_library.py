@@ -49,7 +49,9 @@ def folder_problem(root: str) -> Optional[str]:
     return None
 
 
-def _title(title: str, year: Optional[int]) -> str:
+def title_with_year(title: str, year: Optional[int]) -> str:
+    """"Title (Year)", or the title alone without a year: the list's
+    wording, which Continue watching's play titles share."""
     line = title or "(no title)"
     return f"{line} ({year})" if year is not None else line
 
@@ -57,7 +59,7 @@ def _title(title: str, year: Optional[int]) -> str:
 def render_movie(movie) -> dict:
     count = len(movie.parts)
     return {
-        "display_title": _title(movie.title, movie.year),
+        "display_title": title_with_year(movie.title, movie.year),
         "subtitle": _plural(count, "part") if count > 1 else "",
         "parts": [{"label": p.label, "path": p.path} for p in movie.parts],
     }
@@ -85,7 +87,7 @@ def render_show(show) -> dict:
         parts.append(_plural(specials, "special"))
     flat = seasons == 0
     return {
-        "display_title": _title(show.title, show.year),
+        "display_title": title_with_year(show.title, show.year),
         "subtitle": ", ".join(parts),
         "path": show.path,
         "seasons": [
