@@ -166,6 +166,15 @@ return {
 };
 """
 
+# Home's menu and Settings, for the walk from onboarding into Settings.
+MENU = "m"
+MENU_JS = """
+const menu = document.getElementById('home-menu');
+const row = menu.open ? menu.querySelector('.en-picker__row[data-focused="true"]') : null;
+const settings = document.getElementById('settings');
+return {menu: row ? row.textContent.trim() : null, settings: !!settings && !settings.hidden};
+"""
+
 TAP_JS = """
 const row = document.querySelectorAll('#onboarding .folder-row')[arguments[0]];
 row.scrollIntoView({block: 'center'});
@@ -646,6 +655,49 @@ class Run:
         s = wait(m, lambda s: s["firstScan"], 10)
         check(f"{where}: the folder from the dialog is saved", s["firstScan"]
               and json.loads(settings_file.read_text())["movies_path"] == str(outside), s["firstScan"])
+
+    def browse_pick_not_kept(self):
+        """Nothing from onboarding is left over in the folder screen Settings
+        opens (the onboarding reset work): a folder picked with Browse on
+        screen 1 but not chosen never shows up there, and only the folder in
+        use carries the Movies badge, focused and the one row marked."""
+        check, m, dialog = self.check, self.m, self.dialog
+        where = "a Browse pick, then Settings"
+        leftover = self.tmp / "private-parent" / "Leftover"
+        if not leftover.exists():
+            make(str(leftover), ["Theta/t.mkv", "Iota/i.mkv"])
+        port, settings_file = self.server()
+        self.open(port, "w1280")
+        self.press_until(DOWN, lambda s: s["kind"] == "browse")
+        dialog.answer(leftover)
+        m.press(ENTER)
+        s = wait(m, lambda s: s["text"] == "Somewhere else › Leftover")
+        check(f"{where}: the picked folder gets its row", s["text"] == "Somewhere else › Leftover", s)
+        self.press_until(UP, lambda s: s["at"] == 0)
+        m.press(ENTER)
+        wait(m, lambda s: s["step"] == "2" and s["at"] == 0)
+        m.press(DOWN)
+        wait(m, lambda s: s["at"] == 1)
+        m.press(ENTER)
+        wait(m, lambda s: s["firstScan"], 20)
+        m.press(ENTER)
+        wait(m, lambda s: s["library"] and not s["open"], 10)
+        m.press(MENU)
+        wait(m, lambda s: s["menu"] == "Rescan library", 5, MENU_JS)
+        m.press(DOWN)
+        wait(m, lambda s: s["menu"] == "Settings", 5, MENU_JS)
+        m.press(ENTER)
+        wait(m, lambda s: s["settings"], 10, MENU_JS)
+        m.press(ENTER)  # Movies, the first row
+        s = wait(m, lambda s: s["open"] and s["listShown"] and s["at"] >= 0, 20)
+        movies = json.loads(settings_file.read_text())["movies_path"]
+        check(f"{where}: the folder screen shows no row for the earlier pick",
+              not any("Leftover" in name for name in s["names"]) and "Leftover" not in movies, s["names"])
+        check(f"{where}: the Movies badge on the folder in use only, focused and the one row marked, no message",
+              [i for i, text in s["badges"] if text == "Movies"] == [s["at"]]
+              and s["marked"] == [s["at"]] and not s["messages"], s)
+        m.press("q")
+        wait(m, lambda s: s["settings"], 10, MENU_JS)
 
     def answers(self, port):
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/onboarding", timeout=2) as answer:
@@ -1299,6 +1351,7 @@ def run(env, profile, shots_dir, check):
             r.second_press_with_library()
             r.plain_list_after_save()
             r.failed_save()
+            r.browse_pick_not_kept()
             check("the invented folders are byte-for-byte unchanged",
                   {k: snapshot(str(v)) for k, v in places.items()} == media_before)
             private = [str(tmp), "CardLabel", "home-of-someone", "Alpha", "Collection", "private-parent", "Outside"]
