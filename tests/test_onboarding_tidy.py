@@ -93,7 +93,7 @@ class ButtonsTest(unittest.TestCase):
         self.assertIn("button.tabIndex = -1;", DOM)
         self.assertIn('button.type = "button";', DOM)
         for source in (APP, ONBOARDING):
-            self.assertRegex(source, r'import \{ actionButton, addSpan \} from "\./dom\.js";')
+            self.assertRegex(source, r'import \{ actionButton, addSpan(, \w+)* \} from "\./dom\.js";')
             self.assertNotIn("en-button--primary", source)
 
     def test_same_classes_and_kinds_as_before(self):
