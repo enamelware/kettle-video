@@ -15,7 +15,7 @@
 // saved library, with no search and no choice behind it.
 
 import * as api from "./api.js";
-import { actionButton, addSpan } from "./dom.js";
+import { actionButton, addSpan, markFocusAndTaps } from "./dom.js";
 import { plural, SCAN_FAILED } from "./home_menu.js";
 import { STILL_WORKING, STILL_WORKING_MS } from "./still_working.js";
 
@@ -698,45 +698,48 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     onHints();
   }
 
-  // Enamel styles a focused row on data-focused (the app moves the real
-  // focus itself). A row's message goes away when the focus leaves it.
-  groupsEl.addEventListener("focusin", (event) => {
-    const row = event.target.closest(CHOICES);
-    if (row) row.dataset.focused = "true";
+  // The focus mark Enamel styles a row on, and a tap choosing the row as A
+  // does (dom.js). A row's message goes away when the focus leaves it.
+  markFocusAndTaps(groupsEl, CHOICES, {
+    onLeave: (row) => {
+      const message = row.querySelector(".en-row__message");
+      if (message) message.replaceChildren();
+      clearBrowseProblem();
+    },
+    canTap: () => open && !keyboard.isBusy(),
+    choose,
   });
-  groupsEl.addEventListener("focusout", (event) => {
-    const row = event.target.closest(CHOICES);
-    if (!row) return;
-    delete row.dataset.focused;
-    const message = row.querySelector(".en-row__message");
-    if (message) message.replaceChildren();
-    clearBrowseProblem();
-  });
-  // A tap chooses the row, as A does.
-  groupsEl.addEventListener("click", (event) => {
-    const row = event.target.closest(CHOICES);
-    if (!row || !open || keyboard.isBusy()) return;
-    if (document.activeElement !== row) row.focus({ preventScroll: true });
-    choose(row);
-  });
+
+  // What the screen remembers, reset once for each way in (the onboarding
+  // reset work), so nothing from an earlier visit shows up on the next one.
+  // next: Settings' change, or null for onboarding. first: the step to open
+  // on, or null for the scan's own screen, which runScan sets up straight
+  // away (with result and scanning). nothingChosen: the scan opened on its
+  // own, with no folder chosen first.
+  function startFresh({ next = null, first = null, nothingChosen = false } = {}) {
+    change = next;
+    if (change) el.dataset.change = change.kind;
+    else delete el.dataset.change;
+    if (first !== null) {
+      step = first;
+      result = null;
+      scanning = false;
+    }
+    answer = null;
+    failed = false;
+    movies = null;
+    moviesRow = null;
+    tvRow = null;
+    noChoices = nothingChosen;
+    picks = [];
+  }
 
   return {
     // pending: a search already started (at launch, while the loading
     // screen shows), else the search starts now.
     open(pending) {
       open = true;
-      change = null;
-      delete el.dataset.change;
-      step = 1;
-      answer = null;
-      failed = false;
-      movies = null;
-      moviesRow = null;
-      tvRow = null;
-      result = null;
-      scanning = false;
-      noChoices = false;
-      picks = [];
+      startFresh({ first: 1 });
       el.hidden = false;
       render();
       groupsEl.hidden = true;
@@ -746,15 +749,7 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     // designer's answer on the first scan screen), so it scans those and shows what it found.
     openScan() {
       open = true;
-      change = null;
-      delete el.dataset.change;
-      answer = null;
-      failed = false;
-      movies = null;
-      moviesRow = null;
-      tvRow = null;
-      picks = [];
-      noChoices = true;
+      startFresh({ nothingChosen: true });
       el.hidden = false;
       keyboard.setRows([]);
       runScan();
@@ -765,18 +760,7 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     // to change nothing; onBack() on B. Either way the screen has closed.
     openChange(kind, ids, { onSaved, onBack }) {
       open = true;
-      change = { kind, ids, onSaved, onBack };
-      el.dataset.change = kind;
-      step = kind === "movies" ? 1 : 2;
-      answer = null;
-      failed = false;
-      movies = null;
-      moviesRow = null;
-      tvRow = null;
-      result = null;
-      scanning = false;
-      noChoices = false;
-      picks = [];
+      startFresh({ next: { kind, ids, onSaved, onBack }, first: kind === "movies" ? 1 : 2 });
       el.hidden = false;
       window.scrollTo(0, 0);
       render();
