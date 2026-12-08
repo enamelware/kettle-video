@@ -51,6 +51,9 @@ urllib.request.urlopen(req, timeout=10).read()
 # Closes by itself straight away, as on the Nova, with a status of its own.
 FAILING_FIREFOX = "#!/bin/sh\nexit 3\n"
 
+# Stopped by a signal, as a crash would be.
+CRASHING_FIREFOX = "#!/bin/sh\nkill -SEGV $$\n"
+
 # What Steam adds for games, as seen in a Desktop Mode launch.
 STEAM_ADDS = {
     "SteamGameId": "12345",
@@ -258,6 +261,35 @@ class TheLaunchPath(unittest.TestCase):
         text = self.launch()
         self.assertIn("firefox ended with exit status 3", text)
         self.assertIn("firefox closed without ever opening the app", text)
+
+    def test_the_log_names_the_signal_that_stopped_firefox(self):
+        self.write_bin("firefox", CRASHING_FIREFOX)
+        text = self.launch()
+        self.assertIn("firefox ended on signal 11 (SEGV)", text)
+        self.assertNotIn("firefox ended with exit status", text)
+
+    def test_the_session_settings_leave_out_the_overlay_library(self):
+        self.add_session({"PATH": self.path, "HOME": str(self.home), "DISPLAY": ":7"})
+        self.env.update(STEAM_ADDS, LD_PRELOAD="/nowhere/gameoverlayrenderer.so")
+        text = self.launch()
+        self.assertIn("page loaded", text)
+        got = self.firefox_env()
+        self.assertNotIn("LD_PRELOAD", got)
+        self.assertNotIn("SteamGameId", got)
+        self.assertIn("left out:", text)
+        self.assertIn("LD_PRELOAD", text.split("left out:", 1)[1].splitlines()[0])
+
+    def test_a_failing_settings_helper_still_opens_the_app_unchanged(self):
+        # Only the temporary copy's helper is broken, never the real one.
+        (self.app / "backend" / "firefox_env.py").write_text("raise SystemExit(1)\n")
+        self.add_session({"PATH": self.path, "DISPLAY": ":7"})
+        self.env.update(STEAM_ADDS, DISPLAY=":1")
+        text = self.launch()
+        self.assertIn("could not work out firefox's settings", text)
+        self.assertIn("page loaded", text)
+        got = self.firefox_env()
+        self.assertEqual(got["DISPLAY"], ":1")
+        self.assertEqual(got["STEAM_ONLY_SETTING"], "1")
 
 
 if __name__ == "__main__":
