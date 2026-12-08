@@ -320,10 +320,45 @@ if [ -n "$FIREFOX_KIND" ] && [ -d "$PROFILE_HOME/$OLD_PROFILE_NAME" ]; then
   log "the old Firefox profile folder $OLD_PROFILE_NAME (in $PROFILE_HOME) is no longer used; it can be removed by hand"
 fi
 
+# The settings the app's Firefox starts with (backend/firefox_env.py, the
+# Desktop Mode shortcut fix): started by Steam in Desktop Mode, the desktop
+# session's own, as the app menu gives them, instead of the ones Steam adds
+# for games; otherwise unchanged. It changes this script's own settings, so
+# only what it starts from here on gets them (Firefox, a dialog): the app's
+# server is already running with the ones it was given.
+FIREFOX_SETTINGS_DONE=0
+use_firefox_settings() {
+  [ "$FIREFOX_SETTINGS_DONE" -eq 1 ] && return
+  FIREFOX_SETTINGS_DONE=1
+  local lines
+  if lines="$(python3 -m backend.firefox_env 2>>"$LOGFILE" 9>&-)"; then
+    eval "$lines"
+  else
+    log "could not work out firefox's settings — starting it with them unchanged"
+  fi
+}
+
+# How the Firefox this script started ended, in the log, so a window that
+# closes by itself says why (the Desktop Mode shortcut fix).
+FIREFOX_FIRST_PID=""
+log_firefox_end() {
+  [ -n "$FIREFOX_FIRST_PID" ] || return
+  kill -0 "$FIREFOX_FIRST_PID" 2>/dev/null && return
+  local status
+  wait "$FIREFOX_FIRST_PID" 2>/dev/null
+  status=$?
+  if [ "$status" -gt 128 ]; then
+    log "firefox ended on signal $((status - 128)) ($(kill -l "$status" 2>/dev/null))"
+  else
+    log "firefox ended with exit status $status"
+  fi
+}
+
 # Open the kiosk window on a page (the app, or the start-up problem).
 start_firefox() {
   local url="$1"
   PROFILE_DIR="$PROFILE_HOME/$PROFILE_NAME"
+  use_firefox_settings
   if [ "$FIREFOX_KIND" = "system" ]; then
     write_profile_prefs "$PROFILE_DIR"
     firefox --no-remote --new-instance -profile "$PROFILE_DIR" -kiosk "$url" >>"$FIREFOX_LOG" 2>&1 9>&- &
@@ -347,6 +382,7 @@ start_firefox() {
       log "could not tell which flatpak instance is the app's firefox; watching the launcher only"
     fi
   fi
+  FIREFOX_FIRST_PID="$FIREFOX_PID"
   log "firefox pid: $FIREFOX_PID (output going to $FIREFOX_LOG)"
 }
 
@@ -460,6 +496,7 @@ EXIT_CODE=0
 
 if kill -0 "$BACKEND_PID" 2>/dev/null; then
   log "firefox exited (or was closed) first after $(seconds_since_launch) s — stopping backend"
+  log_firefox_end
   if ! grep -q "page loaded" "$LOGFILE"; then
     log "firefox closed without ever opening the app; if this keeps happening, the app's Firefox profile ($PROFILE_NAME) may be damaged"
   fi
