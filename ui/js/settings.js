@@ -24,7 +24,7 @@
 // branch and date in its confirm.
 
 import * as api from "./api.js";
-import { addSpan } from "./dom.js";
+import { addSpan, markFocusAndTaps } from "./dom.js";
 
 const KIND_NAMES = { movies: "Movies", tv: "TV shows" };
 const NOT_SET = "Not set";
@@ -527,25 +527,14 @@ export function createSettings({ keyboard, onboarding, onHints, onClose, onFolde
     }
   }
 
-  // Enamel lifts a row on data-focused (the app moves the real focus itself).
-  el.addEventListener("focusin", (event) => {
-    const item = event.target.closest(ROWS);
-    if (!item) return;
-    item.dataset.focused = "true";
-    requestAnimationFrame(() => {
+  // The focus mark Enamel lifts a row on, and a tap choosing the row as A
+  // does (dom.js). A focused row also brings the words around it into view.
+  markFocusAndTaps(el, ROWS, {
+    onFocus: (item) => requestAnimationFrame(() => {
       if (document.activeElement === item) showAround(item);
-    });
-  });
-  el.addEventListener("focusout", (event) => {
-    const item = event.target.closest(ROWS);
-    if (item) delete item.dataset.focused;
-  });
-  // A tap chooses the row, as A does.
-  el.addEventListener("click", (event) => {
-    const item = event.target.closest(ROWS);
-    if (!item || !open || keyboard.isBusy()) return;
-    if (document.activeElement !== item) item.focus({ preventScroll: true });
-    select(item);
+    }),
+    canTap: () => open && !keyboard.isBusy(),
+    choose: select,
   });
 
   function close() {

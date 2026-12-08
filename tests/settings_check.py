@@ -56,6 +56,7 @@ sys.path.insert(0, str(REPO))
 
 from backend import app_update, folder_dialog, folder_finder, library_index, settings_screen  # noqa: E402
 from backend.server import make_handler  # noqa: E402
+from tests.click_focus_check import tap  # noqa: E402
 from tests.loading_screen_check import UI_DIR, Marionette, free_port  # noqa: E402
 from tests.window_sizes import FIREFOX_FLAG, SIZES, WINDOW, set_window  # noqa: E402
 
@@ -150,6 +151,29 @@ def check_base(m, check, label, marked):
     b = m.js(BASE_JS)
     check(f"{label}: only {marked or 'nothing'} can be selected, and no scrollbar shows",
           not b["selectable"] and b["marked"] == marked and not b["scrollbars"], b)
+
+
+# A row's centre, in viewport pixels, after scrolling it into view.
+ROW_CENTRE_JS = """
+const row = [...document.querySelectorAll('#settings .settings-row')][arguments[0]];
+row.scrollIntoView({ block: 'center' });
+const r = row.getBoundingClientRect();
+return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)];
+"""
+
+
+def tap_row(m, index):
+    """Tap a Settings row once the page has stopped scrolling. A row taking
+    the focus brings the words around it into view on the next frame, so a
+    row measured before then can have moved by the time of the tap."""
+    last, still, end = None, 0, time.time() + 5
+    while still < 3 and time.time() < end:  # the same scroll on three reads in a row
+        y = m.js("return window.scrollY;")
+        still = still + 1 if y == last else 0
+        last = y
+        time.sleep(0.05)
+    x, y = m.send("WebDriver:ExecuteScript", {"script": ROW_CENTRE_JS, "args": [index]})["value"]
+    tap(m, x, y, "touch")
 
 
 def wait_state(m, predicate, timeout=5):
@@ -268,7 +292,15 @@ def check_licence(m, shots_dir, check, credits):
     check("A on mpv shows its note and link instead of a licence text",
           s["licenceTitle"] == "mpv" and s["paragraphs"] == 0
           and s["licenceNotes"][1:] == [settings_screen.NOT_BUNDLED_NOTE, "https://mpv.io/"], s)
-    press(m, B, lambda s: s["settings"])
+    s = press(m, B, lambda s: s["settings"])
+    # A tap on a row chooses it, as A does (the shared focus marker work):
+    # guessit's row, tapped while the focus is on mpv's.
+    tap_row(m, guessit)
+    s = wait_state(m, lambda s: s["licence"])
+    check("a tap on guessit's row shows its licence", s["licence"] and s["licenceTitle"] == "guessit 4.4.0", s)
+    s = press(m, B, lambda s: s["settings"])
+    check("and B comes back to it, the one row marked focused",
+          s["activeIndex"] == guessit and s["focusedCount"] == 1, s)
 
 
 def focus_folder(m, name):
