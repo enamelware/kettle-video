@@ -511,6 +511,16 @@ def entry_for(index: Optional[dict], source: str, root: str) -> Optional[dict]:
     return entry
 
 
+def saved_files(index: Optional[dict], source: str, root: str):
+    """Each saved film or show of a folder, in saved order, with its files
+    (see children): (item, parts or episodes). Nothing while the library
+    holds nothing for this same folder. The one walk every "which item
+    holds this file" lookup uses; each lookup keeps its own rule."""
+    entry = entry_for(index, source, root)
+    for item in (entry or {}).get("items", []):
+        yield item, children(source, item)
+
+
 # --- The answer for the page ---
 
 
@@ -595,10 +605,9 @@ def movie_play_path(index: Optional[dict], root: str, movie_id: str) -> Optional
     """The relative path to play for a saved film's ID (the Movies list work): its
     first part that is still there, else its first part. None for an ID
     that isn't in the saved library."""
-    entry = entry_for(index, "movies", root)
-    for item in (entry or {}).get("items", []):
-        if item["id"] == movie_id and item["parts"]:
-            part = next((p for p in item["parts"] if not is_missing(p)), item["parts"][0])
+    for item, parts in saved_files(index, "movies", root):
+        if item["id"] == movie_id and parts:
+            part = next((p for p in parts if not is_missing(p)), parts[0])
             return part["path"]
     return None
 
