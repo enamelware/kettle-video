@@ -324,8 +324,8 @@ fi
 # Desktop Mode shortcut fix): started by Steam in Desktop Mode, the desktop
 # session's own, as the app menu gives them, instead of the ones Steam adds
 # for games; otherwise unchanged. It changes this script's own settings, so
-# only what it starts from here on gets them (Firefox, a dialog): the app's
-# server is already running with the ones it was given.
+# only what it starts from here on gets them (Firefox): the app's server is
+# already running with the ones it was given.
 FIREFOX_SETTINGS_DONE=0
 use_firefox_settings() {
   [ "$FIREFOX_SETTINGS_DONE" -eq 1 ] && return
