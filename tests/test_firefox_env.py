@@ -33,6 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from backend import firefox_env  # noqa: E402
+from tests.launch_port import own_port  # noqa: E402
 
 COPY = ["launch.sh", "backend", "ui", "vendor", "installer"]
 
@@ -193,6 +194,7 @@ class TheLaunchPath(unittest.TestCase):
                 and k != "LD_PRELOAD"}
         self.env = dict(base, HOME=str(self.home), PATH=self.path, XDG_CURRENT_DESKTOP="KDE",
                         KETTLE_TEST_PROC=str(self.tmp / "proc"))
+        self.env["KETTLE_VIDEO_PORT"] = own_port()
         fake_proc(self.tmp / "proc", {})
 
     def write_bin(self, name, text):

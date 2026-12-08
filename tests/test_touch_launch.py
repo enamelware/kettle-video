@@ -21,11 +21,15 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from tests.launch_port import own_port  # noqa: E402
+
 COPY = ["launch.sh", "backend", "ui", "vendor", "installer"]
 SWITCH = "MOZ_USE_XINPUT2"
 
@@ -75,6 +79,7 @@ class TouchSwitch(unittest.TestCase):
                      "KETTLE_LAUNCH_LOG", "MOZ_HEADLESS", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
                      "XDG_STATE_HOME"):
             self.env.pop(name, None)
+        self.env["KETTLE_VIDEO_PORT"] = own_port()
 
     def stand_in(self, name):
         (self.bin / name).write_text(FAKE)

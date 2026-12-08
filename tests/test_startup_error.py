@@ -29,6 +29,7 @@ import unittest
 from pathlib import Path
 
 from backend import startup_error
+from tests.launch_port import own_port
 
 REPO = Path(__file__).resolve().parent.parent
 COPY = ["launch.sh", "backend", "ui", "vendor"]
@@ -103,6 +104,7 @@ class LauncherRun(unittest.TestCase):
         for name in ("KETTLE_VIDEO_PORT", "KETTLE_VIDEO_LAUNCH_START", "KETTLE_DEV_UPDATE",
                      "KETTLE_LAUNCH_LOG", "MOZ_HEADLESS"):
             self.env.pop(name, None)
+        self.env["KETTLE_VIDEO_PORT"] = own_port()
         self.real_firefox = system_firefox(original)
 
     def tearDown(self):

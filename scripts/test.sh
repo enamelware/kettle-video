@@ -7,17 +7,20 @@
 #
 #   scripts/test.sh [quick] [NAME...] [--again]
 #                                    the quick check, run on every issue (aim:
-#                                    under 2 minutes): the unit suite without
-#                                    the timing tests and, alongside it, the
-#                                    browser checks for the screens the change
-#                                    touches: the ones named (e.g.
-#                                    home_shell_check), plus any
-#                                    tests/*_check.py the change itself adds or
-#                                    edits compared with main
+#                                    under 2 minutes, never over 5 for a
+#                                    typical issue): the unit suite without
+#                                    the timing tests, four modules at a time
+#                                    (tests/unit_workers.py) and, alongside
+#                                    it, the browser checks for the screens
+#                                    the change touches, one after another:
+#                                    the ones named (e.g. home_shell_check),
+#                                    plus any tests/*_check.py the change
+#                                    itself adds or edits compared with main.
+#                                    Each part says how long it took
 #   scripts/test.sh full [--again]   everything, run before any VERSION bump or
 #                                    release and at the end of /next all: the
-#                                    whole unit suite, timings included, then
-#                                    every tests/*_check.py
+#                                    whole unit suite in one process, timings
+#                                    included, then every tests/*_check.py
 #   scripts/test.sh all              the same as full
 #   scripts/test.sh privacy          only the privacy guard (the privacy guard work) on
 #                                    every tracked file
@@ -136,7 +139,7 @@ changed_checks() {
 }
 
 quick() {
-    local again="" names=() name key status=0 out unit_pid unit_status
+    local again="" names=() name key status=0 out unit_pid unit_status started unit_started
     for name in "$@"; do
         if [ "$name" = "--again" ]; then
             again=1
@@ -154,13 +157,17 @@ quick() {
     privacy || status=1
 
     # The unit suite runs in the background while the checks run, since
-    # both mostly wait (on servers and Firefox), not on the processor.
+    # both mostly wait (on servers and Firefox), not on the processor. It
+    # runs a few modules at a time (tests/unit_workers.py), except the few
+    # that read the system's lock list: those run alone once the checks
+    # have finished, so no film a check plays can be holding a lock.
     unit_pid=""
     if [ -z "$again" ] && already_passed "$key" unit full; then
         :
     else
         out="$(mktemp)"
-        KETTLE_QUICK=1 python3 -m unittest discover -s tests -t . > "$out" 2>&1 &
+        unit_started=$SECONDS
+        KETTLE_QUICK=1 python3 tests/unit_workers.py together > "$out" 2>&1 &
         unit_pid=$!
     fi
     for name in "${names[@]+"${names[@]}"}"; do
@@ -168,18 +175,22 @@ quick() {
         if [ -z "$again" ] && already_passed "$key" "check-$name" full; then
             continue
         fi
+        started=$SECONDS
         if check "$name"; then
             remember "check-$name" "$key"
         else
             status=1
         fi
+        echo "-- tests/$name.py took $((SECONDS - started)) s"
     done
     if [ -n "$unit_pid" ]; then
         wait "$unit_pid"
         unit_status=$?
-        echo "== unit suite (timing tests are in the full check)"
+        echo "== unit suite (timing tests are in the full check), done $((SECONDS - unit_started)) s after it started"
         cat "$out"
         rm -f "$out"
+        echo "== unit suite: the modules that run alone"
+        KETTLE_QUICK=1 python3 tests/unit_workers.py alone || unit_status=1
         if [ "$unit_status" -eq 0 ]; then
             remember unit "$key"
         else

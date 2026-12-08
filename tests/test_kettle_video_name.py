@@ -37,6 +37,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.launch_port import own_port
+
 ROOT = Path(__file__).resolve().parent.parent
 THIS = "tests/test_kettle_video_name.py"
 RENAMED_ON = "2026-11-17"
@@ -181,6 +183,7 @@ class FreshProfile(unittest.TestCase):
         for name in ("KETTLE_VIDEO_PORT", "KETTLE_VIDEO_LAUNCH_START", "KETTLE_DEV_UPDATE",
                      "KETTLE_LAUNCH_LOG", "MOZ_HEADLESS"):
             self.env.pop(name, None)
+        self.env["KETTLE_VIDEO_PORT"] = own_port()
         self.old = self.home / ".mozilla" / "media-player-profile"
         self.new = self.home / ".mozilla" / "kettle-video-dev-profile"
 

@@ -29,6 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from backend import app_paths  # noqa: E402
+from tests.launch_port import own_port  # noqa: E402
 
 COPY = ["launch.sh", "backend", "ui", "vendor", "installer"]
 NAME = app_paths.read_names((ROOT / "installer" / "names.env").read_text(encoding="utf-8"))
@@ -67,6 +68,7 @@ class LaunchLogs(unittest.TestCase):
                      "KETTLE_LAUNCH_LOG", "MOZ_HEADLESS", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
                      "XDG_STATE_HOME"):
             self.env.pop(name, None)
+        self.env["KETTLE_VIDEO_PORT"] = own_port()
         self.settings = json.dumps({"movies_path": str(self.tmp / "Films"),
                                     "tv_path": str(self.tmp / "Shows"),
                                     "mpv_command": "auto", "mpv_args": []})

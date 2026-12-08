@@ -45,6 +45,7 @@ from backend import continue_watching, library_index, onboarding
 from backend.settings import load_settings
 from backend.server import make_handler
 from tests.test_installer import NAME, ROOT, snapshot
+from tests.launch_port import own_port
 from tests.test_kettle_video_name import FAKE_FIREFOX
 from tests.test_reinstall_keeps_data import VERSION, tracked_app_files
 from tests.test_uninstaller import UninstallTestCase
@@ -350,6 +351,7 @@ class EachCopyHasItsOwnProfile(unittest.TestCase):
                      "KETTLE_LAUNCH_LOG", "MOZ_HEADLESS", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
                      "XDG_STATE_HOME", "KETTLE_FRESH_START"):
             env.pop(name, None)
+        env["KETTLE_VIDEO_PORT"] = own_port()
         proc = subprocess.run(["bash", "launch.sh"], cwd=app, env=env, capture_output=True,
                               text=True, timeout=60)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
