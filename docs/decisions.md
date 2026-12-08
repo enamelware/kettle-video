@@ -1445,7 +1445,7 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 
 **Reason:** the issue asks that the controller continue "from a row that is on screen, never from one scrolled out of sight". Landing on the nearest row, rather than moving one more, means the first press shows where the focus is without skipping a row the person may have dragged to. The browser can send a mouse move without the mouse moving (after a scroll, or as a page changes under it), so a move only counts when the pointer is somewhere new.
 
-- **Nova risk:** if the system turns touches into mouse events (Steam Input can, depending on the touchscreen setting), the app sees a mouse and the arrow shows. The device test says which.
+- **On the Nova:** the device test found touches arriving as a mouse there (no drag scrolling, the arrow showing); the cause and the fix are in "Firefox reads touches as touches on every device" (the Nova touch fix), below.
 - **Tests:** `tests/touch_check.py`, `tests/enamel_check.py` (the arrow hidden at launch on every screen and width) and `tests/startup_error_check.py` (the start-up problem page).
 
 ## 2026-12-03 — Pull requests only through the board script (the pull-requests-through-the-script work)
@@ -1469,6 +1469,18 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** `ui/` is where the app's own pictures live and what the installer, updater and uninstaller already place and remove, so no installer step is new and the uninstall removes the images with the app files. The in-app update replaces only the app files, never the menu entry, so an entry written by an earlier install still names `ui/kettle-video.png`: the shortcut keeps it showing the icon, now the new one, without a second copy of the image.
 
 **README steps:** Claude Code can't use Steam's screens, so the five steps in the README's "Library artwork" weren't tried by it. They follow Steam's own menu names as Steam community guides give them (Manage › Set custom artwork; Set custom background and Set custom logo on the game's page; the icon square in Properties), and the designer's check by eye on the Steam Deck is their try. A step that doesn't work is taken out of the README and described on the issue instead (decided on the Steam library artwork work; reply there to change it).
+
+## 2026-12-07 — Firefox reads touches as touches on every device (the Nova touch fix)
+
+**Decision:** `launch.sh` starts the app's Firefox with `MOZ_USE_XINPUT2=1`: in front of the command for the system Firefox, and as `flatpak run --env=MOZ_USE_XINPUT2=1` for the Flatpak one. It is set for that Firefox only, at every launch, on every device. No device setting and no change to the page.
+
+**Cause found:** in Gaming Mode Firefox runs under X11 (Xwayland inside gamescope), where it reads a finger as a finger only when started with this switch; without it, the X server turns a touch into mouse events: a tap is still a click, but a drag is a click-and-drag that scrolls nothing, and the arrow shows. That is exactly what the device test saw on the Nova. On the Steam Deck the switch was already there: SteamOS sets it for every session, Desktop Mode and Gaming Mode alike, in a login script from its own KDE presets package (`/etc/profile.d/kde.sh`, read by the display manager before either session starts), and the Firefox Flatpak passes it on. Armada is not SteamOS and has no such script, and the Nova runs the system Firefox. The Deck's Firefox (153) still looks for the switch; if a later Firefox reads touches this way by default, setting it changes nothing.
+
+**Reason:** setting it in the launcher gives the Nova what the Deck already had, so the Deck's touch, taps and hidden arrow stay exactly as they were. A Steam Input or touchscreen setting was the other candidate, but a tap opening a film and the arrow showing fits Firefox getting mouse events from the X server, and the Deck working only because of SteamOS's own script explains why one device works and the other doesn't. If a drag still doesn't scroll on the Nova with this, Steam's touchscreen handling is the next place to look, and that would become a set-up step in the README and `docs/device-setup.md`.
+
+**Nova risk:** this is decided from the code, the Deck and Armada's public launch wrapper (which passes the environment on unchanged); it could not be tried on the Nova itself. The check by eye in Gaming Mode on the Nova says whether it is enough.
+
+- **Tests:** `tests/test_touch_launch.py` (the real launcher with a stand-in system Firefox and a stand-in Flatpak, in an environment without the switch: each is started with it), with `tests/touch_check.py`, `tests/enamel_check.py` and `tests/startup_error_check.py` unchanged.
 
 ## 2026-12-08 — Firefox's settings when Steam starts the app in Desktop Mode (the Desktop Mode shortcut fix)
 
