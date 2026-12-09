@@ -179,11 +179,12 @@ class PatternsWithoutTheList(unittest.TestCase):
         # The README's screenshots change often, so the folder is approved (the
         # v1.0.0 release work); a folder of the repo, never a device's path.
         matcher = privacy_guard.Matcher({})
-        for path in ("docs/screenshots/home.png", "docs/screenshots/design-system/x-w320.png"):
+        for path in ("docs/screenshots/home.png", "docs/screenshots/design-system/x-w320.png",
+                     "docs/designs/home-menu/home-default.png"):
             with self.subTest(path=path):
                 self.assertEqual(privacy_guard.path_findings(path, matcher), [])
         for path in ("docs/screenshots.png", "docs/screenshots-old/home.png", "docs/spikes/shot.png",
-                     "screenshots/home.png"):
+                     "screenshots/home.png", "docs/designs.png", "designs/home.png"):
             with self.subTest(path=path):
                 self.assertEqual(privacy_guard.path_findings(path, matcher),
                                  ["picture outside the approved folders"])
