@@ -4,13 +4,24 @@
     "allow": [
       "Read(./**)",
       "Edit(./**)",
+      "Read(~/.claude/plugins/**)",
       "Read(//run/media/**)",
+      "mcp__penpot__high_level_overview",
+      "mcp__penpot__penpot_api_info",
+      "mcp__penpot__export_shape",
+      "mcp__claude_ai_Penpot_MCP__high_level_overview",
+      "mcp__claude_ai_Penpot_MCP__penpot_api_info",
+      "mcp__claude_ai_Penpot_MCP__export_shape",
       "Bash(scripts/test.sh)",
       "Bash(scripts/test.sh *)",
-      "Bash(scripts/board.sh *)",
-      "Bash(scripts/branch-done.sh *)",
-      "Bash(scripts/forget-note.sh *)",
-      "Bash(scripts/peek.sh *)",
+      "Bash(enamelware-board *)",
+      "Bash(enamelware-branch-done *)",
+      "Bash(enamelware-restack *)",
+      "Bash(enamelware-check)",
+      "Bash(enamelware-check *)",
+      "Bash(enamelware-after-release *)",
+      "Bash(enamelware-forget-note *)",
+      "Bash(enamelware-peek *)",
       "Bash(python3 -m backend.*)",
       "Bash(time python3 -m backend.*)",
       "Bash(ls)",
@@ -28,9 +39,11 @@
       "Bash(git branch -r *)",
       "Bash(git rev-list *)",
       "Bash(git rev-parse *)",
+      "Bash(git ls-remote *)",
       "Bash(git add *)",
       "Bash(git rm *)",
       "Bash(git commit *)",
+      "Bash(git revert *)",
       "Bash(git switch main)",
       "Bash(git switch issue-*)",
       "Bash(git switch -c issue-*)",
@@ -39,13 +52,14 @@
       "Bash(git pull --ff-only)",
       "Bash(git merge main)",
       "Bash(git merge origin/main)",
-      "Bash(git merge issue-*)",
-      "Bash(git merge --squash issue-*)",
-      "Bash(git reset --merge)",
+      "Bash(git merge origin/issue-*)",
+      "Bash(git merge --no-ff --no-commit issue-*)",
+      "Bash(git merge --abort)",
       "Bash(git push)",
       "Bash(git push origin main)",
       "Bash(git push origin issue-*)",
       "Bash(git push -u origin issue-*)",
+      "Bash(gh pr list)",
       "Bash(gh pr list *)",
       "Bash(gh pr view *)",
       "Bash(gh pr diff *)",
@@ -79,6 +93,15 @@
       "Bash(npm view *)"
     ],
     "deny": [
+      "Bash(env)",
+      "Bash(env *)",
+      "Bash(printenv)",
+      "Bash(printenv *)",
+      "Bash(set)",
+      "Bash(export)",
+      "Bash(export -p*)",
+      "Bash(declare)",
+      "Bash(declare *)",
       "Bash(sudo)",
       "Bash(sudo *)",
       "Bash(gh auth token*)",
@@ -134,10 +157,13 @@
       "Bash(git rm * /*)",
       "Bash(git rm *~*)",
       "Bash(git rm *..*)",
+      "Bash(git rm *$*)",
       "Bash(git rm -f*)",
       "Bash(git rm * -f*)",
       "Bash(git rm -rf*)",
       "Bash(git rm * -rf*)",
+      "Bash(git rm -fr*)",
+      "Bash(git rm * -fr*)",
       "Bash(git rm *--force*)",
       "Bash(git -C *)",
       "Bash(git clean *)",
@@ -202,24 +228,16 @@
       "Bash(flatpak install *)",
       "Bash(curl *)",
       "Bash(wget *)",
+      "Bash(steam *)",
+      "mcp__penpot__execute_code",
+      "mcp__penpot__submit_feedback",
+      "mcp__claude_ai_Penpot_MCP__execute_code",
+      "mcp__claude_ai_Penpot_MCP__submit_feedback",
       "Edit(.claude/settings.json)",
       "Edit(.claude/settings.local.json)"
     ],
     "defaultMode": "auto",
     "disableBypassPermissionsMode": "disable"
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/agent_guard.py\" session"
-          }
-        ]
-      }
-    ]
   },
   "enabledPlugins": {
     "enamelware@enamelware": true

@@ -3,7 +3,7 @@
 #
 # The bug report form on GitHub's New issue page (the bug report form work). Blank issues
 # stay allowed (config.yml), so issues made with a title and body directly,
-# as /draft does, never go through this form.
+# as /enamelware:draft does, never go through this form.
 # tests/test_bug_report_form.py checks it.
 
 name: "Bug report"

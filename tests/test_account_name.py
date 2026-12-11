@@ -69,7 +69,7 @@ class NoOldAccountName(unittest.TestCase):
 
     def test_the_check_catches_what_it_should(self):
         self.assertTrue(hits([("README.md", "git clone git@github.com:SteamOSTools/kettle-video-private.git")]))
-        self.assertTrue(hits([("scripts/board.sh", 'OWNER="steamostools"')]))
+        self.assertTrue(hits([("scripts/test.sh", 'OWNER="steamostools"')]))
         self.assertTrue(hits([("ui/favicon.png", "\x89PNGsteamostools")]))
         decisions = ("## 2026-10-01 — Old entry\n\nPushed to steamostools/kettle-video-private.\n\n"
                      "## 2026-10-27 — The rename\n\nFrom steamostools to enamelware.\n\n"
@@ -82,9 +82,10 @@ class NoOldAccountName(unittest.TestCase):
         self.assertFalse(hits([("README.md", "Clone git@github.com:enamelware/kettle-video-private.git")]))
 
     def test_board_settings_name_the_new_account(self):
-        board = json.loads((ROOT / ".claude" / "board.json").read_text(encoding="utf-8"))
+        settings = json.loads((ROOT / ".claude" / "enamelware.json").read_text(encoding="utf-8"))
+        board = settings["board"]
         self.assertEqual(board["owner"], "enamelware")
-        self.assertEqual(board["repo"], "enamelware/kettle-video")
+        self.assertEqual(settings["repo"], "enamelware/kettle-video")
         self.assertEqual(board["projectUrl"], "https://github.com/" + "users/enamelware/projects/1")
 
 
