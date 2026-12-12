@@ -4,7 +4,7 @@
 """The app, its docs and the workflow point at the public repo (the public
 repo work, and the go-public work for the workflow): the update check and
 Update and restart use enamelware/kettle-video, the setup steps clone it, the
-board settings and CLAUDE.md's repository line name it, and no file names the
+workflow settings and CLAUDE.md's repository line name it, and no file names the
 private archive except where it has to: the release check's rules, the rename
 checks' test data and decisions dated before the switch.
 
@@ -78,8 +78,8 @@ class PointsAtThePublicRepo(unittest.TestCase):
         self.assertIn(f"git clone https://github.com/{PUBLIC}.git kettle-video", setup)
 
     def test_the_workflow_acts_on_the_public_repo(self):
-        board = json.loads((ROOT / ".claude" / "board.json").read_text(encoding="utf-8"))
-        self.assertEqual(board["repo"], PUBLIC)
+        settings = json.loads((ROOT / ".claude" / "enamelware.json").read_text(encoding="utf-8"))
+        self.assertEqual(settings["repo"], PUBLIC)
         claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
         self.assertIn(f"The repository is `{PUBLIC}`;", claude)
 

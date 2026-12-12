@@ -34,7 +34,7 @@ It fails on:
   docs/ and spikes/, from "title" fields), also inside the scrambled and
   encoded forms above;
 - names, values or files from Steam's client, as Enamel's own clean-up
-  rules them out (its tools/release_check.py, read with scripts/peek.sh):
+  rules them out (its tools/release_check.py):
   Steam's variable prefix and its system or colour names, the words for
   taking values out of Steam's files, a Steam client version, code that
   opens a debug connection to the Steam client, and a reference folder of

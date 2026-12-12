@@ -1,0 +1,86 @@
+{
+  "name": "Kettle Video",
+  "repo": "enamelware/kettle-video",
+  "board": {
+    "owner": "enamelware",
+    "projectNumber": 1,
+    "projectId": "PVT_kwHOE_uqXM4BlN30",
+    "projectUrl": "https://github.com/users/enamelware/projects/1",
+    "statusFieldId": "PVTSSF_lAHOE_uqXM4BlN30zhj7lIo",
+    "statusOptions": {
+      "Drafted": "25f1359e",
+      "Ready for dev": "9d33cf13",
+      "Building": "2f6cc339",
+      "More to do": "69813a3e",
+      "Ready for testing": "d5d91dee",
+      "Done": "56b81ba4"
+    }
+  },
+  "decisionLog": "docs/decisions.md",
+  "quickCheckNames": "the browser checks (tests/*_check.py) for the screens the change touches; the opening comment of each says which screen it drives, and checks the change adds or edits are picked up without naming them",
+  "research": {
+    "sites": []
+  },
+  "agents": {
+    "builder": {
+      "writes": ["."],
+      "neverWrites": ["vendor", "ENAMEL_PIN"]
+    },
+    "finisher": {
+      "writes": ["docs", "README.md"]
+    },
+    "reviewer": {
+      "reads": ["docs/spec.md"],
+      "writes": ["tests", "backend", "ui", "tools", "scripts", "docs", "README.md"]
+    },
+    "test-checker": {
+      "reads": ["docs/dev-environment.md"],
+      "writes": ["tests"]
+    },
+    "test-writer": {
+      "reads": ["docs/dev-environment.md"],
+      "writes": ["tests", "docs", "README.md"]
+    },
+    "refactor-scout": {
+      "reads": ["docs/spec.md", "docs/decisions.md"],
+      "code": ["backend", "ui", "launch.sh", "scripts", "tools"]
+    }
+  },
+  "releases": {
+    "by": "person",
+    "guide": "docs/RELEASING.md"
+  },
+  "otherRepo": {
+    "name": "Enamel",
+    "repo": "enamelware/enamel",
+    "folder": "enamel",
+    "role": "upstream",
+    "draftBringIn": true,
+    "pinFile": "ENAMEL_PIN",
+    "bringInLabel": "brand"
+  },
+  "designSystem": {
+    "name": "Enamel",
+    "repo": "enamelware/enamel"
+  },
+  "design": {
+    "penpotFile": "Kettle Video - App"
+  },
+  "tryBranch": {
+    "how": "Settings › About › \"Try a branch\", pick {branch}, then choose \"Back to main\" when you're done",
+    "commandsIn": "the folder of the development copy the branch was picked on",
+    "savesData": "Try a branch backs up everything first; \"Restore data from before the last switch\" undoes it."
+  },
+  "testingComment": {
+    "extra": [
+      {
+        "heading": "Risk on ARM",
+        "when": "only when the change might behave differently on ARM, Armada or a different screen shape (for example Flatpak or system installs, compiled or native code, performance, or a squarer screen)",
+        "says": "what could differ and what to look for"
+      }
+    ]
+  },
+  "tidy": {
+    "smokeCheck": "open the app, see both tabs list as before, play a film and stop it with B"
+  }
+}

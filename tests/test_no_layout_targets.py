@@ -2,8 +2,8 @@
 # Copyright (C) 2026 Mario Carabotta
 """No device, aspect ratio or screen size is named as a layout target (the responsive layout work).
 
-The interface files, the docs that describe the app as it is, the /next
-instructions and the browser checks must not name a screen's aspect ratio
+The interface files, the docs that describe the app as it is, the
+workflow settings and the browser checks must not name a screen's aspect ratio
 (16:10, 4:3) or tie a device to a screen size. Device facts that aren't
 about the screen (ARM, Armada, mpv as a Flatpak, Steam's settings) are fine,
 and so is a video's own 16:9. The decisions log, the spikes and the audit
@@ -19,8 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 INTERFACE = sorted(p for p in (ROOT / "ui").rglob("*") if p.suffix in {".css", ".js", ".html"})
 DOCS = [ROOT / "CLAUDE.md", ROOT / "README.md", ROOT / "docs" / "spec.md",
         ROOT / "docs" / "dev-environment.md", ROOT / "docs" / "device-setup.md",
-        *sorted((ROOT / ".claude" / "commands").glob("*.md")),
-        *sorted((ROOT / ".claude" / "agents").glob("*.md"))]
+        ROOT / ".claude" / "enamelware.json"]
 CHECKS = sorted((ROOT / "tests").glob("*_check.py")) + [ROOT / "tests" / "window_sizes.py"]
 
 # A screen's aspect ratio, written any way: 16:10, 16x10, 16/10, 4:3, 4x3, 4/3.

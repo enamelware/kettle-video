@@ -1507,3 +1507,14 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 
 - **Privacy:** no check looks inside a picture, so /draft reads every text on the board and looks at the image before committing it; anything that may be real stops it.
 - **Tests:** `tests/test_privacy_guard.py` (the approved folders).
+
+## 2026-12-11 — The workflow comes from the handbook plugin (the handbook v2 work)
+
+**Decision:** Kettle Video keeps no copy of the workflow. The commands, the helper agents, their guard and the workflow scripts, with their tests, are the Enamelware handbook plugin's, version 2.0.0. Kettle Video keeps `scripts/test.sh`, the permission rules, one settings file (`.claude/enamelware.json`) and a short section in `CLAUDE.md` for what is only its own. Older entries in this log name files that are now gone.
+
+**Reason:** a copy in each repo drifts from the others, and the copies no longer get fixes.
+
+- **The tools in `tools/` and the tests never need the plugin:** its scripts exist only inside Claude Code, so whatever needs the settings or Enamel's files reads them itself.
+- **Something Enamel lacks is an issue in Enamel,** one per gap, and the issue here waits for it.
+- **The design tools that could change a design always ask first.**
+- **Tests:** `tests/test_handbook_plugin.py`.
