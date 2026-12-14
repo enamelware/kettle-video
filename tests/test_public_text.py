@@ -75,7 +75,7 @@ class Planted(unittest.TestCase):
                     self.assertIn((2, what), pt.findings(path, "fine\n" + line + "\n"))
 
     def test_a_short_number_after_a_colon_is_caught(self):
-        # The way /draft writes links between issues: "Needs:" or "Series:", then a number.
+        # The way /enamelware:draft writes links between issues: "Needs:" or "Series:", then a number.
         # A CSS colour has 3, 4, 6 or 8 digits, so one or two digits after a
         # colon can only be an issue number.
         for line in ("Needs: " + HASH + "14 first.", "Series: " + HASH + "7, then more",
@@ -94,7 +94,7 @@ class Planted(unittest.TestCase):
                 self.assertEqual(pt.findings("docs/x.md", line), [])
 
     def test_instructions_keep_their_wording_but_not_their_numbers(self):
-        for path in ("CLAUDE.md", ".claude/commands/next.md", ".claude/agents/reviewer.md"):
+        for path in ("CLAUDE.md", ".claude/enamelware.json"):
             with self.subTest(path=path):
                 self.assertEqual(pt.findings(path, "Ask " + THE_OWNER + ".\n"), [])
                 self.assertEqual(pt.findings(path, "Since issue " + HASH + "48.\n"), [(1, pt.ISSUE_NUMBER)])
@@ -207,8 +207,9 @@ class TheRule(unittest.TestCase):
     def test_the_page_explains_the_workflow(self):
         page = read("docs/how-this-repo-is-built.md")
         for words in ("Claude Code", "designer", "The board itself is private", "**Drafted**", "**Ready for dev**",
-                      "**Building**", "**More to do**", "**Ready for testing**", "**Done**", "**/draft**",
-                      "**/next**", "**/tidy**", "**reviewer**", "**test-checker**", "**test-writer**",
+                      "**Building**", "**More to do**", "**Ready for testing**", "**Done**",
+                      "**/enamelware:draft**", "**/enamelware:next**", "**/enamelware:tidy**", "**builder**",
+                      "**fixer**", "**finisher**", "**reviewer**", "**test-checker**", "**test-writer**",
                       "**refactor-scout**", "| S |", "| M |", "| L |", "docs/decisions.md",
                       "Steam Deck (SteamOS)", "Retroid Pocket Nova (Armada)", "privacy guard"):
             self.assertIn(words, page)
@@ -218,7 +219,8 @@ class TheRule(unittest.TestCase):
         for link in re.findall(r"\]\(([^)]+)\)", page):
             with self.subTest(link=link):
                 if link.startswith("http"):
-                    self.assertTrue(link.startswith("https://www.anthropic.com/"), link)
+                    self.assertTrue(link.startswith(("https://www.anthropic.com/",
+                                                     "https://github.com/enamelware/handbook")), link)
                 else:
                     self.assertTrue((ROOT / "docs" / link).resolve().exists(), link)
 
@@ -229,7 +231,7 @@ class OnAStrangersMachine(unittest.TestCase):
     def test_the_doc_names_each_need(self):
         doc = read("docs/dev-environment.md")
         part = doc.split("### On another machine", 1)[1].split("\n### ", 1)[0]
-        for words in ("privacy_guard.py build", "enamelware/enamel.git", "scripts/peek.sh",
+        for words in ("privacy_guard.py build", "enamelware/enamel.git",
                       "tools/update_enamel.py", "org.mozilla.firefox", "settings.json", "gh"):
             self.assertIn(words, part)
 
@@ -245,16 +247,6 @@ class OnAStrangersMachine(unittest.TestCase):
         self.assertIn("isn't on this device", reason)
         self.assertIn("git clone https://github.com/enamelware/enamel.git", reason)
         self.assertIn("second argument", reason)
-
-    def test_peek_says_how_to_get_enamel(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            copy = Path(tmp) / "kettle-video" / "scripts"
-            copy.mkdir(parents=True)
-            (copy / "peek.sh").write_bytes((ROOT / "scripts" / "peek.sh").read_bytes())
-            result = subprocess.run(["bash", str(copy / "peek.sh"), "log"], capture_output=True, text=True)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("No other Kettle repository", result.stderr)
-        self.assertIn("git clone https://github.com/enamelware/enamel.git", result.stderr)
 
     def test_test_sh_says_when_firefox_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:

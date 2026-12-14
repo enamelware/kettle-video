@@ -26,6 +26,7 @@ Run from the repo root:  python3 -m unittest tests.test_enamel -v
 import contextlib
 import http.client
 import io
+import json
 import os
 import re
 import subprocess
@@ -136,14 +137,16 @@ class VendoredFilesTest(unittest.TestCase):
         )
 
     def test_upgrades_are_their_own_issue(self):
-        # /next all drafts "Bring in Enamel <version>" for a newer release and
-        # never upgrades inside another issue; the reviewer holds the line.
-        nxt = (ROOT / ".claude" / "commands" / "next.md").read_text()
-        self.assertIn("scripts/peek.sh tag --sort=-version:refname", nxt)
-        self.assertIn("Bring in Enamel <version>", nxt)
-        self.assertIn("Never upgrade Enamel, or change `ENAMEL_PIN` or `vendor/enamel/`, inside another issue", nxt)
-        reviewer = (ROOT / ".claude" / "agents" / "reviewer.md").read_text()
-        self.assertIn("`ENAMEL_PIN` and `vendor/enamel/` change only in an issue titled", reviewer)
+        # /enamelware:next all drafts "Bring in Enamel <version>" for a newer
+        # release, and no builder may change the copy or the pin in another
+        # issue: both are the workflow settings'.
+        settings = json.loads((ROOT / ".claude" / "enamelware.json").read_text(encoding="utf-8"))
+        enamel = settings["otherRepo"]
+        self.assertEqual((enamel["repo"], enamel["role"]), ("enamelware/enamel", "upstream"))
+        self.assertIs(enamel["draftBringIn"], True)
+        self.assertEqual(ROOT / enamel["pinFile"], tool.PIN_FILE)
+        self.assertEqual(settings["agents"]["builder"]["neverWrites"], ["vendor", enamel["pinFile"]])
+        self.assertIn('in its own "Bring in Enamel" issue', (ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
 
     def test_only_enamel_is_vendored_under_its_new_name(self):
         # The Enamel rename: vendor/enamel/ replaces the folder under the old name.

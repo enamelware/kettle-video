@@ -4,8 +4,7 @@
 """The public-text check: what CLAUDE.md's "Public writing" rules out, in
 every file that would be published. It joins the release check
 (tools/release_check.py, PUBLIC_TEXT_CHECKS) and follows Enamel's own
-public-text check (its tools/release_check.py, read with scripts/peek.sh),
-adapted to Kettle Video.
+public-text check (its tools/release_check.py), adapted to Kettle Video.
 
 It finds:
 - an issue number of the private repo (a hash and a number, such as the
@@ -20,7 +19,8 @@ It finds:
   which keep their wording: public text says "the designer";
 - a claude.ai link (a private chat, document or design canvas);
 - a link to the private planning board, except its own address in the
-  board settings (.claude/board.json), which scripts/board.sh reads.
+  workflow settings (.claude/enamelware.json), which the handbook plugin's
+  board script reads.
 
 Third-party files (vendor/, ui/fonts/) are left out, as in the release
 check. Some patterns would match their own text, so they are built from
@@ -64,8 +64,8 @@ BOARD = re.compile(r"github\.com/(?:users|orgs)/[\w-]+/projects\b", re.I)
 # Files that speak to Claude Code: their wording is the workflow's own and
 # changes only in an issue about the workflow.
 INSTRUCTIONS = ("CLAUDE.md", ".claude/")
-# The board settings hold the board's own address, which the board script reads.
-BOARD_SETTINGS = ".claude/board.json"
+# The workflow settings hold the board's own address, which the plugin's board script reads.
+BOARD_SETTINGS = ".claude/enamelware.json"
 BOARD_ADDRESS = re.compile(r'\s*"projectUrl":\s*"https://github\.com/users/[\w-]+/projects/\d+",?\s*')
 
 

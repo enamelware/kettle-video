@@ -3,35 +3,22 @@
 
 """A test report names the commit it is about (the exact-commit report work).
 
-Checks that:
-- the workflow's instructions ask the builder for the commit it hands over and
-  the quick check's exit code on it, in single and batch mode, and tell the
-  reviewer to compare that commit with the branch tip;
-- the agents' guard lets the reviewer and test-checker read the branch tip;
-- scripts/test.sh keys a remembered pass to the exact code: a changed file or
-  a new file that isn't committed changes the key, an ignored file doesn't.
+The hand-over itself is the handbook plugin's workflow. Checked here:
+scripts/test.sh keys a remembered pass to the exact code: a changed file or
+a new file that isn't committed changes the key, an ignored file doesn't.
 
 Run: python3 -m unittest tests.test_exact_commit_report
 """
 
-import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NEXT = os.path.join(ROOT, ".claude", "commands", "next.md")
-TIDY = os.path.join(ROOT, ".claude", "commands", "tidy.md")
-REVIEWER = os.path.join(ROOT, ".claude", "agents", "reviewer.md")
-TEST_CHECKER = os.path.join(ROOT, ".claude", "agents", "test-checker.md")
-GUARD = os.path.join(ROOT, ".claude", "hooks", "agent_guard.py")
 TEST_SH = os.path.join(ROOT, "scripts", "test.sh")
 DECISIONS = os.path.join(ROOT, "docs", "decisions.md")
-
-HANDED_OVER = "Handed over: commit <short commit>, quick check exit code <code>."
 
 
 def read(path):
@@ -39,63 +26,10 @@ def read(path):
         return f.read()
 
 
-class InstructionsTest(unittest.TestCase):
-    def test_single_mode_hand_over(self):
-        text = read(NEXT)
-        self.assertIn("**Hand-over**", text)
-        self.assertIn("git log -1 --format=%h", text)
-        self.assertIn("a pass from earlier code doesn't count", text)
-        self.assertIn('"Already passed on this exact code" counts as 0', text)
-
-    def test_every_checking_prompt_carries_the_hand_over(self):
-        text = read(NEXT)
-        prompts = re.findall(r"`Issues? #N[^`]*Check the change on branch issue-N[^`]*`", text)
-        self.assertGreaterEqual(len(prompts), 2, "the single-issue and bundle prompts")
-        for prompt in prompts:
-            self.assertIn(HANDED_OVER, prompt)
-        self.assertIn(HANDED_OVER, read(TIDY))
-
-    def test_batch_builder_reply_names_commit_and_exit_code(self):
-        text = read(NEXT)
-        builder = re.search(r"`You are the builder for Kettle issue #N.*?`\n", text, re.S)
-        self.assertIsNotNone(builder)
-        self.assertIn("READY FOR CHECKS: commit <short commit>, quick check exit code <code>",
-                      builder.group(0))
-        self.assertIn("hand-over", builder.group(0))
-        fix_round = re.search(r"\*\*Any FAIL\*\*: send the builder.*", text)
-        self.assertIn("new commit and exit code", fix_round.group(0))
-
-    def test_reviewer_compares_report_with_branch_tip(self):
-        text = read(REVIEWER)
-        self.assertIn("git log -1 --format=%h issue-N", text)
-        self.assertIn("if the two commits differ, the exit code is missing", text)
-        self.assertIn("run the quick check named in your prompt yourself on the branch tip", text)
-        self.assertIn("Report check: the report said", text)
-        self.assertIn("post that line on the issue", read(NEXT))
-
-    def test_test_checker_names_commit_and_exit_code(self):
-        text = read(TEST_CHECKER)
-        self.assertEqual(text.count("Quick check: commit <short commit>"), 2,
-                         "both the PASS and the FAIL answer")
-        self.assertIn("A pass from before your last change doesn't count.", text)
-
+class DecisionTest(unittest.TestCase):
     def test_decision_recorded(self):
         self.assertRegex(read(DECISIONS),
                          r"## \d{4}-\d\d-\d\d — A test report names the commit it is about")
-
-
-class GuardTest(unittest.TestCase):
-    def guard(self, role, command):
-        call = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": ROOT}
-        env = dict(os.environ, CLAUDE_PROJECT_DIR=ROOT)
-        return subprocess.run([sys.executable, GUARD, role], input=json.dumps(call),
-                              capture_output=True, text=True, env=env, timeout=10).returncode
-
-    def test_agents_may_read_the_branch_tip_and_run_the_quick_check(self):
-        for role in ("reviewer", "test-checker"):
-            self.assertEqual(self.guard(role, "git log -1 --format=%h issue-17"), 0, role)
-            self.assertEqual(self.guard(role, "scripts/test.sh home_shell_check"), 0, role)
-            self.assertEqual(self.guard(role, "scripts/test.sh"), 0, role)
 
 
 class CodeKeyTest(unittest.TestCase):

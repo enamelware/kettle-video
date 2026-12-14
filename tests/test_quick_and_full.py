@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Mario Carabotta
 
-"""The quick and full checks (CLAUDE.md, "How we work"): the timing tests run
+"""The quick and full checks (CLAUDE.md, "Workflow in this repo"): the timing tests run
 only in full, scripts/test.sh refuses checks that don't exist, and a pass is
 remembered outside the repo against the exact code. Since the quick check
 work, the quick check runs the unit suite a few modules at a time

@@ -6,7 +6,7 @@ Kettle Video is a small, controller-first browser for local movies and TV shows,
 
 ## Devices
 
-The Steam Deck (SteamOS, x86) is the dev and first-test device; the Retroid Pocket Nova (Armada, ARM) is tested less often, so flag ARM or Armada risks on the issue ("Nova risk"). Test in Gaming Mode, not just Desktop Mode. Window: Firefox in kiosk mode (`launch.sh`); keep the UI independent of the window layer.
+The Steam Deck (SteamOS, x86) is the dev and first-test device; the Retroid Pocket Nova (Armada, ARM) is tested less often, so flag ARM or Armada risks on the issue ("Risk on ARM"). Test in Gaming Mode, not just Desktop Mode. Window: Firefox in kiosk mode (`launch.sh`); keep the UI independent of the window layer.
 
 ## Hard rules
 
@@ -15,7 +15,7 @@ The Steam Deck (SteamOS, x86) is the dev and first-test device; the Retroid Pock
 - **Media folders are read-only**, to the app and to Claude Code (reading them to test is fine). Stay inside this directory otherwise; never touch `~/.ssh` or credentials.
 - **Kettle Video never goes online by itself.** Any request to the internet happens only when the user chooses an action that clearly says it will go online. Any future feature that needs the network must be user-triggered and must update the README's privacy statement first (the kiosk Firefox profile included: `docs/spec.md`, "Updates: never online by itself").
 - **Backend:** Python standard library, plus only the unmodified packages in `vendor/` (`THIRD_PARTY_LICENSES.md`). Never edit `vendor/`.
-- **Enamel** is vendored in `vendor/enamel/`, which must match the tag in `ENAMEL_PIN`; update it only with `tools/update_enamel.py`, in its own "Bring in Enamel" issue. Read `vendor/enamel/DESIGN.md` before interface work. All styling comes from Enamel; never hardcode a size it provides (read its token or measure). A gap goes on this repo's issue with the label `needs enamel`; nothing is written to Enamel's repo.
+- **Enamel** is vendored in `vendor/enamel/`, which must match the tag in `ENAMEL_PIN`; update it only with `tools/update_enamel.py`, in its own "Bring in Enamel" issue. Read `vendor/enamel/DESIGN.md` before interface work. All styling comes from Enamel; never hardcode a size it provides (read its token or measure). A gap is filed as an issue in Enamel (`enamelware-board gap`); nothing is written to Enamel's files.
 - **Do not reimplement playback.** Launch mpv as an external process and return when it exits; resume comes from mpv's saved state. mpv may be missing (e.g. on Armada): detect the system mpv, then the Flatpak (`flatpak info io.mpv.Mpv`), and show `flatpak install flathub io.mpv.Mpv`.
 - **No layout is tied to a screen size, a device or an aspect ratio.** Layouts adapt to the space they get. Breakpoints come from the content and are named by what they do, never by a device or a size. Nothing in the code, styles, tests or docs names a screen size, a device or an aspect ratio as a layout target. The Steam Deck and the Nova are test devices, never targets. Facts about a device that aren't about its screen stay (for example mpv being a Flatpak on the Nova, or Armada's settings).
 
@@ -46,18 +46,23 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Copyright (C) 2026 Mario Carabotta
 ```
 
+## Workflow in this repo
+
+The workflow is the handbook plugin's: /enamelware:draft, /enamelware:next and /enamelware:tidy, their helper agents and scripts, set up by `.claude/enamelware.json` (the board, write areas, the decision log, releases, Enamel and its gaps, the Penpot file, how a branch is tried). Checks only through `scripts/test.sh` (quick: name the browser checks for the screens touched; `full` before an L's pull request, before any release and at the end of /enamelware:next all, see `docs/dev-environment.md`, "Release check").
+
+- **Extra hard stops,** on top of the handbook's: the issue and this file contradicting each other; anything that could change, move or delete the media or other files outside the repo; security.
+- **Files behind the size limits** (the handbook's "Sizes"): the data folder (anything the app saves there, or how it finds it), the format of `settings.json`, design system tokens (`ui/css/tokens.css`, or any token value the app sets), `launch.sh`, the local web server (`backend/server.py`), privacy, and licences (`LICENSE`, `THIRD_PARTY_LICENSES.md`, `vendor/`). A screen is one of the app's screens.
+- **After a change:** a theming hook change updates `docs/spec.md`, "Theming hooks", in the same commit.
+- **Something Enamel lacks** is never styled here: it is filed as its own issue in Enamel (`enamelware-board gap`), and the issue that found it gets `needs enamel` and waits.
+- **Designs** are in the private Penpot file the settings name. /enamelware:draft saves a board as a snapshot in `docs/designs/`, and the privacy guard approves pictures there without looking inside them, so each is looked at first. Builds and reviews use only the snapshot.
+- **Releases** are made by the person, the `docs/RELEASING.md` way; the workflow never bumps, tags or releases.
+- "#N failed: <what happened>" (several numbers allowed): comment the feedback on the issue and move it to More to do; don't start fixing it.
+
 ## How we work
 
-- Issues live on the "Kettle" board (`.claude/board.json`), changed only through `scripts/board.sh`; tests run only through `scripts/test.sh` (quick: name the browser checks for the screens touched; `full` before an L's pull request opens and before any release, see `docs/dev-environment.md`, "Release check"). /draft, /next and /tidy are in `.claude/commands/`.
-- Commits reference the issue (`Refs #N`). Do not push without asking (/next and the "failed" phrase count as asking). `main` only ever holds finished, tested work: the test devices are updated by hand from it. Nothing reaches `main` before it is tested: the handbook's "Testing before main" (`enamelware:operations`). Here, the designer tries a branch on a development install with Settings › About › "Try a branch", then "Back to main"; Try a branch backs up everything the app saves before each switch, and "Restore data from before the last switch" undoes it.
-- Decisions follow the handbook's three levels (`enamelware:decisions`, "Three levels"); the decision log is `docs/decisions.md`. For "decide and flag" only, comment on the issue: "Decided: <what>. Why: <one line>. To change it, reply on this issue." and add the `decided` label, so I can review them together on the board. A theming hook change updates its docs in the same commit (Design rules).
-- An extra hard stop here: the issue and this file contradicting each other.
-- Files behind the handbook's size limits (`enamelware:operations`, "Sizes"): the data folder (anything the app saves there, or how it finds it), the format of `settings.json`, design system tokens (`ui/css/tokens.css`, or any token value the app sets), `launch.sh`, the local web server (`backend/server.py`), privacy, and licences (`LICENSE`, `THIRD_PARTY_LICENSES.md`, `vendor/`).
-- Claude Code runs every test, including runs against the real library (read-only, the paths in this device's `settings.json`). Never ask the owner to run commands.
-- **Designs** live in the designer's private Penpot file "Kettle Video - App": one page per feature or flow (Onboarding, Home, Player…), plus Brand and Steam artwork pages for Kettle's marks; boards are named "Screen / State". /draft snapshots a board into `docs/designs/<short-name>/` (an image and a `design.md`) for an item with "Design: <page> / <board name>", or for an existing issue with "design #N: <page> / <board name>", only when the board's name ends in [Ready]; it uses the read-only Penpot tools and never changes Penpot. Builds and reviews use only the snapshot, never Penpot. The design is the spec: Enamel's components as drawn; it wins over the issue's text for layout and wording, and anything unclear is asked in the issue. Anything Enamel lacks is noted on the issue (`needs enamel`) and in the report. Details: `.claude/commands/draft.md`, "Designs".
-- One issue per session (except /next all and /next N). When asked to continue or change #N, read it and its comments with `gh` first.
-- "#N failed: <what happened>" (several numbers allowed): comment the feedback on the issue and move it to More to do; don't start fixing it.
-- Delete your own memory notes with `scripts/forget-note.sh`, never rm.
+- Commits reference the issue (`Refs #N`). Do not push without asking (/enamelware:next and the "failed" phrase count as asking). `main` only ever holds finished, tested work: the test devices are updated by hand from it. Nothing reaches `main` before it is tested: the handbook's "Testing before main" (`enamelware:operations`). Here, the designer tries a branch on a development install with Settings › About › "Try a branch", then "Back to main"; Try a branch backs up everything the app saves before each switch, and "Restore data from before the last switch" undoes it.
+- Claude Code runs every test, including runs against the real library (read-only, the paths in this device's `settings.json`). Never ask the owner to run commands, except to try a change that is itself a command or a tool.
+- One issue per session (except /enamelware:next all and /enamelware:next N). When asked to continue or change #N, read it and its comments with `gh` first.
 
 ## Public writing
 
@@ -66,7 +71,7 @@ The repo is public, so everything a visitor reads (README, `docs/`, `CHANGELOG.m
 - **Project voice**: "Kettle Video uses…", never "I", "we" or "you", and "the designer", never "owner". Instructions to Claude Code (this file, `.claude/`) may say "you", and keep their wording until a workflow issue changes it. Text addressed to the app's users (README usage steps, `CHANGELOG.md`, on-screen words) may say "you".
 - **Devices** are named only as reference hardware: Steam Deck (SteamOS) and Retroid Pocket Nova (Armada).
 - **Nothing private**: no personal paths, machine or login names, personal media or real titles, other email addresses, or references to private chats, documents, canvases or the private board. Example content is always invented.
-- **No old issue numbers or commit addresses in files**: name earlier work in words ("the onboarding work"). Commit messages still say `Refs #N`. Issues are public tickets with /draft's headings. Past commits are never rewritten.
+- **No old issue numbers or commit addresses in files**: name earlier work in words ("the onboarding work"). Commit messages still say `Refs #N`. Issues are public tickets with /enamelware:draft's headings. Past commits are never rewritten.
 - Workflow terms are explained in `docs/how-this-repo-is-built.md`. Dev tools work on another machine or say what they need (`docs/dev-environment.md`, "On another machine").
 - Checked by `tools/public_text.py`, part of `tools/release_check.py`.
 

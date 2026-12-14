@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Mario Carabotta
 #
 # The one way to run Kettle's automated tests, so a single narrow permission
-# rule covers them (see CLAUDE.md, "How we work").
+# rule covers them (see CLAUDE.md, "Workflow in this repo").
 #
 #   scripts/test.sh [quick] [NAME...] [--again]
 #                                    the quick check, run on every issue (aim:
@@ -18,7 +18,8 @@
 #                                    itself adds or edits compared with main.
 #                                    Each part says how long it took
 #   scripts/test.sh full [--again]   everything, run before any VERSION bump or
-#                                    release and at the end of /next all: the
+#                                    release and at the end of
+#                                    /enamelware:next all: the
 #                                    whole unit suite in one process, timings
 #                                    included, then every tests/*_check.py
 #   scripts/test.sh all              the same as full

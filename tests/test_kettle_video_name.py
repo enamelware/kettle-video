@@ -120,8 +120,8 @@ class NoOldAppNames(unittest.TestCase):
                         "dated headings only count in the decisions log or a changelog")
         self.assertTrue(hits([("launch.sh", 'PROFILE_NAME="media-player-profile"')]),
                         "only the one line naming the old profile is allowed")
-        self.assertTrue(hits([(".claude/board.json", '"repo": "enamelware/media-player",')]),
-                        "the board settings name the renamed repo")
+        self.assertTrue(hits([(".claude/enamelware.json", '"repo": "enamelware/media-player",')]),
+                        "the workflow settings name the renamed repo")
         self.assertTrue(hits([("docs/spikes.md", "Media Player")]), "only docs/spikes/ is history")
 
     def test_new_names_pass(self):

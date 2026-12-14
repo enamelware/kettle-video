@@ -12,7 +12,7 @@
     find it, what happened, what was expected, the steps and whether it
     happens every time, and asks to leave out personal file and folder names;
   - blank issues stay allowed, so issues made with a title and body
-    directly (the way /draft makes them) never go through the form.
+    directly (the way /enamelware:draft makes them) never go through the form.
 
 GitHub reads the form as YAML. The standard library has no YAML reader, so
 the form keeps to a small part of YAML (block mappings and lists, quoted
@@ -207,11 +207,6 @@ class DraftStillWorks(unittest.TestCase):
     def test_blank_issues_stay_allowed(self):
         config = read_yaml(CONFIG.read_text(encoding="utf-8"))
         self.assertIs(config["blank_issues_enabled"], True)
-
-    def test_draft_makes_issues_with_a_title_and_body(self):
-        draft = (REPO / ".claude" / "commands" / "draft.md").read_text(encoding="utf-8")
-        self.assertIn("gh issue create --title ... --body ...", draft)
-        self.assertNotIn("--template", draft)
 
     def test_the_form_is_the_only_template(self):
         self.assertEqual(sorted(p.name for p in TEMPLATES.iterdir()), ["bug_report.yml", "config.yml"])

@@ -6,7 +6,7 @@
 The five images in ui/artwork/ are made by Enamel's app artwork kit from
 artwork/artwork.json. Checked: each image has the size the kit names for it,
 and the logo and the icon have a transparent ground; the kit, taken from
-Enamel at the pinned tag (ENAMEL_PIN, read-only through scripts/peek.sh),
+Enamel at the pinned tag (ENAMEL_PIN, read-only from its clone),
 makes the same images again from the inputs file; the release carries the
 five images and not the inputs; an install puts them in Kettle Video's own
 folder and writes nothing outside it, nor into Steam's folders; the menu
@@ -20,6 +20,7 @@ Run: scripts/test.sh unit tests.test_steam_artwork
 """
 
 import importlib.util
+import json
 import os
 import shutil
 import struct
@@ -38,6 +39,9 @@ import release  # noqa: E402
 
 ARTWORK = ROOT / "ui" / "artwork"
 INPUTS = ROOT / "artwork" / "artwork.json"
+# Enamel's clone, next to this repository, in the folder the workflow settings name.
+ENAMEL = ROOT.parent / json.loads(
+    (ROOT / ".claude" / "enamelware.json").read_text(encoding="utf-8"))["otherRepo"]["folder"]
 # Steam's artwork formats, as the kit names them (tools/build_artwork.py's SIZES).
 SIZES = {"capsule": (600, 900), "wide-capsule": (920, 430), "hero": (3840, 1240),
          "logo": (1280, 720), "icon": (256, 256)}
@@ -101,7 +105,6 @@ class TheImages(unittest.TestCase):
             self.assertEqual(set(first_row_alphas(path)), {0}, kind)
 
     def test_the_inputs_name_the_app_and_its_wordmark_font(self):
-        import json
         inputs = json.loads(INPUTS.read_text(encoding="utf-8"))
         self.assertEqual((inputs["name"], inputs["medium"]), ("KETTLE", "VIDEO"))
         self.assertEqual((INPUTS.parent / inputs["font"]).resolve(),
@@ -125,14 +128,14 @@ class TheKitMakesThemAgain(unittest.TestCase):
         for tool in ("rsvg-convert", "fc-scan"):
             if not shutil.which(tool):
                 self.skipTest(f"{tool} isn't installed: the artwork kit needs it")
-        if not (ROOT.parent / "enamel" / ".git").is_dir():
+        if not (ENAMEL / ".git").is_dir():
             self.skipTest("Enamel's clone isn't next to this repository "
                           "(git clone https://github.com/enamelware/enamel.git ../enamel)")
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
         tag = pinned_tag()
         for path in KIT_FILES:
-            shown = subprocess.run([str(ROOT / "scripts" / "peek.sh"), "show", f"{tag}:{path}"],
+            shown = subprocess.run(["git", "-C", str(ENAMEL), "show", f"{tag}:{path}"],
                                    capture_output=True, timeout=60)
             self.assertEqual(shown.returncode, 0, shown.stderr.decode())
             target = self.tmp / "kit" / path

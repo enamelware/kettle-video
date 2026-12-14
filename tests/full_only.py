@@ -6,7 +6,7 @@
 For the timing tests, which only print how long a large invented library
 takes and cost most of the unit suite's time. `scripts/test.sh` (quick)
 sets KETTLE_QUICK=1 to skip them; `scripts/test.sh full`, and running
-unittest directly, run them as before (see CLAUDE.md, "How we work").
+unittest directly, run them as before (see CLAUDE.md, "Workflow in this repo").
 """
 
 import os

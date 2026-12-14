@@ -84,7 +84,7 @@ LOGS = {".log"}
 # and the app's own pictures. Repo folders only, the same on every copy: never
 # a device's path. No check looks inside a picture, so each screenshot and each
 # design image is looked at before it is committed (docs/screenshots/README.md,
-# .claude/commands/draft.md "Designs").
+# CLAUDE.md "Workflow in this repo").
 APPROVED_PICTURE_FOLDERS = ("docs/screenshots/", "docs/designs/", "ui/", "vendor/")
 APPROVED_LOG_FOLDERS = ()
 # Third-party files, copied unchanged: their authors' addresses and paths stay.
