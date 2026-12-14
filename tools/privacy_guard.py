@@ -79,11 +79,13 @@ PICTURES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".heic", ".avif",
             ".tif", ".tiff"}
 LOGS = {".log"}
 # Screenshots (the README's, from the Blender open movies, and the checks'
-# own from invented test data, in design-system/), and the app's own pictures.
-# Repo folders only, the same on every copy: never a device's path. No check
-# looks inside a picture, so each screenshot is looked at before it is committed
-# (docs/screenshots/README.md).
-APPROVED_PICTURE_FOLDERS = ("docs/screenshots/", "ui/", "vendor/")
+# own from invented test data, in design-system/), design snapshots (boards
+# exported from the designer's mockups, with invented or sample-library text),
+# and the app's own pictures. Repo folders only, the same on every copy: never
+# a device's path. No check looks inside a picture, so each screenshot and each
+# design image is looked at before it is committed (docs/screenshots/README.md,
+# .claude/commands/draft.md "Designs").
+APPROVED_PICTURE_FOLDERS = ("docs/screenshots/", "docs/designs/", "ui/", "vendor/")
 APPROVED_LOG_FOLDERS = ()
 # Third-party files, copied unchanged: their authors' addresses and paths stay.
 THIRD_PARTY = ("vendor/", "ui/fonts/")

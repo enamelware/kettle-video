@@ -1498,3 +1498,12 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 
 - **Not proven on the Nova yet:** the designer's try in Desktop Mode says whether this was the cause. If Firefox still closes, the new log lines say how it ended and with which settings.
 - **Tests:** `tests/test_firefox_env.py` (the choice, the desktop session from a stand-in `/proc`, and the real `launch.sh` with a stand-in Firefox that writes down its settings).
+
+## 2026-12-09 — Designs reach a build as snapshots in the repo (the Penpot design snapshots work)
+
+**Decision:** the designer's mockups are drawn in a private Penpot file. When an item or an issue names a board that is marked ready, /draft saves a snapshot of it in `docs/designs/<short-name>/`: an image of the board and a `design.md` with the Enamel components it uses, the layout in words, every text as written, the states shown and anything Enamel doesn't have. The issue links the snapshot, and the design is its spec for layout and wording. /next and the reviewer read only the snapshot, never Penpot. The privacy guard approves pictures in `docs/designs/`, as it does in `docs/screenshots/`.
+
+**Reason:** builds run unattended (`/next all`) and must not depend on a design tool being open or a file changing under them; a snapshot in the repo is the exact version that was approved, reviewable in the pull request and readable by anyone. Only boards marked ready are taken, so a sketch in progress never becomes a spec by accident.
+
+- **Privacy:** no check looks inside a picture, so /draft reads every text on the board and looks at the image before committing it; anything that may be real stops it.
+- **Tests:** `tests/test_privacy_guard.py` (the approved folders).
