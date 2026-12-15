@@ -479,6 +479,10 @@ class MonitorTest(unittest.TestCase):
                 watch.start(str(write_fake_monitor(folder)))
                 (folder / "sleep").touch()
                 self.assertTrue(wait_until(lambda: fake.state["pause"] is True), "paused for sleep")
+                # The spot is asked for after the pause lands: move the film
+                # only once it is in the log, or the spot read would be 0.
+                self.assertTrue(wait_until(lambda: any("film paused at 62.0 s" in line for line in log)),
+                                "the spot is kept")
                 fake.state["time-pos"] = 0.0
                 (folder / "wake").touch()
                 self.assertTrue(wait_until(lambda: fake.state["time-pos"] == 62.0), "put back on waking")
@@ -577,6 +581,12 @@ class PlayTest(unittest.TestCase):
                 (self.folder / "sleep").touch()
                 self.assertTrue(wait_until(lambda: sleep_pause.ask(control, ["get_property", "pause"])[1] is True),
                                 "paused for sleep")
+                # The pause lands before the app asks for the position and
+                # writes its line: quitting at once could close the player
+                # before it answers ("film paused" with no position). Wait
+                # for the line itself, whatever it says, then check it.
+                self.assertTrue(wait_until(lambda: "pause on sleep: going to sleep;" in log_path.read_text()),
+                                "the sleep is in the log")
             finally:
                 mpv.ask_to_quit(control)
                 thread.join(timeout=10)
