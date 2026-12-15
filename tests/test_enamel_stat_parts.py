@@ -16,6 +16,8 @@ import re
 import unittest
 from pathlib import Path
 
+from tools.update_enamel import pinned_version
+
 ROOT = Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "vendor" / "enamel"
 
@@ -33,7 +35,7 @@ NEW_VARIABLES = ("--en-c-statpanel-min", "--en-c-note-gap")
 
 
 def vendored_version():
-    return (VENDOR / "VERSION").read_text(encoding="utf-8").strip()
+    return pinned_version()
 
 
 def stylesheet():

@@ -36,11 +36,11 @@ class NewScriptTest(unittest.TestCase):
         self.assertTrue((VENDOR / SCRIPT).is_file())
 
     def test_vendored_version_is_at_least_050(self):
-        version = tuple(int(n) for n in (VENDOR / "VERSION").read_text().strip().split("."))
+        version = tuple(int(n) for n in tool.pinned_version().split("."))
         self.assertGreaterEqual(version, (0, 5, 0))
 
     def test_script_carries_the_version_and_licence(self):
-        version = (VENDOR / "VERSION").read_text().strip()
+        version = tool.pinned_version()
         head = (VENDOR / SCRIPT).read_text()[:400]
         self.assertIn(f"version {version}.", head)
         self.assertIn("SPDX-License-Identifier: MIT", head)

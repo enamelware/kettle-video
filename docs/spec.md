@@ -603,7 +603,7 @@ The last part of moving onto Enamel 0.5.0 (the designer's instruction on 2026-10
 
 The vendored design system moves from 0.5.0 to **0.6.0** (Enamel's responsive version; it skips 0.5.1, which it includes), brought in with `python3 tools/update_enamel.py 0.6.0`. Reasons in `docs/decisions.md`.
 
-- **By released version:** the update tool copies the files of a named version from Enamel's release tag (`v0.6.0`), never the folder as it is, and still prints the old and new version. The design-system check compares the app's copy with the tag for the version in `vendor/enamel/VERSION`, never Enamel's `main`; it is skipped with a plain reason where Enamel, its git history or that tag isn't on the device (the Nova).
+- **By released version:** the update tool copies the files of a named version from Enamel's release tag (`v0.6.0`), never the folder as it is, and still prints the old and new version. The design-system check compares the app's copy with the release the app has adopted (recorded in `ENAMEL_PIN`), never Enamel's `main`; it is skipped with a plain reason where Enamel, its git history or that tag isn't on the device (the Nova).
 - **What looks different:** only the hint bar, which is Enamel's own height now, `--en-size-bar` as a minimum (60px at the normal font size; it was the shell's `--shell-bar-height`, 6% of the screen height). Everything else at the usual sizes is the same pixel for pixel (screenshots compared before and after).
 - **What follows the bar:** the page's bottom room, the list's scroll room (a focused row is never under the bar), the letter strip's bottom and the dev box sit on Enamel's `--en-c-hintbar-height`, which Enamel's script keeps at the bar's real height. The remove question's layer meets the bar by Enamel's own rule. `--shell-bar-height` is the top bar's height only.
 - **Hooks:** no class name, `data-` hook or token renamed or removed.
@@ -707,9 +707,10 @@ The vendored copy moves to **0.14.0** (`python3 tools/update_enamel.py 0.14.0`, 
 
 ## Design system: Enamel 0.15.0, the app artwork kit (the Enamel 0.15.0 upgrade)
 
-The vendored copy moves to **0.15.0** (`python3 tools/update_enamel.py 0.15.0`, read from tag v0.15.0). Enamel 0.15.0 adds the app artwork kit: a render script that makes an app's five Steam library images from one small inputs file, a style guide page for it and an "App artwork" section in `DESIGN.md`.
+The vendored copy moves to **0.15.0** (`python3 tools/update_enamel.py v0.15.0`). Enamel 0.15.0 adds the app artwork kit: a render script that makes an app's five Steam library images from one small inputs file, a style guide page for it and an "App artwork" section in `DESIGN.md`.
 
 - **What comes in:** the same files as before. Only `DESIGN.md` changes in substance (its new "App artwork" section, and Steam's artwork sizes as an exception to the multiple-of-4 rule, for the kit's images only); the stylesheets and the behaviour script change only the version in their opening comment.
+- **Where it comes from** (the pinned tag work): the update script downloads the files from GitHub at the commit the tag points to, and `ENAMEL_PIN` records the tag and that commit. Enamel's own `VERSION` file is no longer copied: the version is read from `ENAMEL_PIN` only.
 - **What stays out:** the kit's script (`tools/build_artwork.py`) and its style guide page are not in `vendor/enamel/`, which holds only the files the app's pages load and their documents (see `tools/update_enamel.py`). Making the app's artwork runs the script from Enamel's own folder at the pinned tag, read-only, and keeps the app's inputs in this repository.
 - **What looks different:** nothing. No token, class or behaviour the app uses changed.
 - **Hooks:** no class name, `data-` hook or token renamed, removed or added.

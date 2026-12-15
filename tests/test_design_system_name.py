@@ -9,8 +9,6 @@ Every file git tracks is checked for the old names, except:
 - vendor/, which holds unmodified copies that are never edited (Enamel's
   MIGRATION.md has to list every old name);
 - this file, which has to spell the old names to look for them;
-- the update script's one line naming the design system's old folder, which
-  it falls back to on a device where the folder hasn't been renamed yet;
 - entries in the decisions log dated on or before the rename day, other than
   the rename's own entry: they are history and keep the names they were
   written with.
@@ -26,7 +24,6 @@ THIS = "tests/test_design_system_name.py"
 RENAMED_ON = "2026-10-27"
 HISTORY = "docs/decisions.md"
 THE_RENAME = "(the Enamel rename)"
-FALLBACK = ("tools/update_enamel.py", 'Path.home() / "Development" / "kettle-ui",')
 OLD = re.compile(
     r"kettle-ui|kettle_ui|KettleUI|kettle-components|tokens/kettle\.css|kettle_tokens"
     r"|--kt-|data-kt-|__kt[A-Z]|(?<![\w-])kt-[a-z]",
@@ -59,8 +56,6 @@ def hits(files):
     found = []
     for name, text in files:
         for line in current_text(name, text).splitlines():
-            if (name, line.strip()) == FALLBACK:
-                continue
             if OLD.search(line):
                 found.append(f"{name}: {line.strip()[:120]}")
     return found
@@ -101,8 +96,6 @@ class NoOldDesignSystemNames(unittest.TestCase):
                          [f"{HISTORY}: Still says kettle-ui.", f"{HISTORY}: Uses --kt-accent."])
         self.assertTrue(hits([("docs/spec.md", "## 2026-10-01 — Not history\n\nkettle-ui\n")]),
                         "dated headings only count in the decisions log")
-        self.assertTrue(hits([("tools/update_enamel.py", 'DEFAULT = Path.home() / "kettle-ui"')]),
-                        "only the update script's one fallback line is allowed")
 
     def test_new_names_and_app_names_pass(self):
         for line in ("color: var(--en-accent);", '<ul class="en-rows">', "window.EnamelUI.toast.show(t);",
@@ -110,7 +103,6 @@ class NoOldDesignSystemNames(unittest.TestCase):
                      "Kettle Video", "markt-place", "vendor/enamel/tokens/enamel.css"):
             with self.subTest(line=line):
                 self.assertEqual(hits([("ui/index.html", line)]), [])
-        self.assertEqual(hits([FALLBACK]), [])
 
 
 if __name__ == "__main__":

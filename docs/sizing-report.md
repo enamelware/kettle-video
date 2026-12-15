@@ -109,7 +109,7 @@ At the measuring point, from the Deck's captures (the Nova's for the picker row,
 
 The rows from "Text inset, list row" down come from the second pass (below), from the Deck's captures.
 
-Changing Enamel's sizes is a later step, made in Enamel and then brought in with a "Bring in Enamel" issue. Nothing in Kettle Video changes because of this report.
+Changing Enamel's sizes is a later step, made in Enamel and then taken with an "Update Enamel to <version>" issue. Nothing in Kettle Video changes because of this report.
 
 ## Second pass
 
