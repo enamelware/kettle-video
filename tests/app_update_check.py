@@ -112,15 +112,24 @@ return {
 """
 
 
-def state(m):
-    """The page's state; while the page loads again (the restart) there
-    may be none for a moment."""
-    for _ in range(50):
+def state(m, timeout=5):
+    """The page's state. While the page loads again (the restart) there may
+    be none for a moment: the script fails, or Firefox answers with nothing
+    at all (the page it ran in went away). Ask again until the page
+    answers, for at most `timeout` seconds."""
+    end = time.monotonic() + timeout
+    while True:
         try:
-            return m.js(STATE_JS)
-        except RuntimeError:
-            time.sleep(0.1)
-    return m.js(STATE_JS)
+            s = m.js(STATE_JS)
+        except RuntimeError as exc:
+            s, why = None, exc
+        else:
+            why = "an empty answer"
+        if s is not None:
+            return s
+        if time.monotonic() >= end:
+            raise RuntimeError(f"the page had no state for {timeout} s ({why})")
+        time.sleep(0.1)
 
 
 def wait_state(m, predicate, timeout=5):
@@ -136,7 +145,7 @@ def press(m, key, predicate=None, timeout=5):
     m.press(key)
     if predicate is None:
         time.sleep(0.3)
-        return m.js(STATE_JS)
+        return state(m)
     return wait_state(m, predicate, timeout)
 
 
