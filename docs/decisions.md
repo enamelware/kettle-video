@@ -1518,3 +1518,14 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **Something Enamel lacks is an issue in Enamel,** one per gap, and the issue here waits for it.
 - **The design tools that could change a design always ask first.**
 - **Tests:** `tests/test_handbook_plugin.py`.
+
+## 2026-12-15 — Enamel comes from a pinned tag, straight from GitHub (the pinned tag work)
+
+**Decision:** `tools/update_enamel.py` takes one of Enamel's release tags and nothing else. It asks GitHub for the tag's commit, downloads only the files Kettle Video uses at that commit, and swaps them in once all have arrived. `ENAMEL_PIN` holds the tag and the commit and is the only place the version is recorded; Enamel's own `VERSION` file is no longer copied. An update is an issue called "Update Enamel to <version>"; earlier entries here keep the old name, "Bring in Enamel".
+
+**Reason:** updating needed a clone of Enamel's whole history to read a few files, the version was written down twice, and a tag moved later would have gone unnoticed. Files are asked for by commit, not by tag, so a tag that moves during a download can't mix two versions.
+
+- **Only release tags** (`v` and three numbers) are accepted, so a branch or a commit is refused before anything goes online.
+- **The app never calls the script**, so nothing about the app's privacy changes.
+- **The tests never go online:** they use a stand-in for GitHub, and compare the copy with the pinned commit only where an Enamel clone is next to the repo.
+- **Tests:** `tests/test_enamel.py`.

@@ -17,6 +17,8 @@ import re
 import unittest
 from pathlib import Path
 
+from tools.update_enamel import pinned_version
+
 ROOT = Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "vendor" / "enamel"
 UI = ROOT / "ui"
@@ -32,7 +34,7 @@ NEW_PARTS = {
 
 
 def vendored_version():
-    return (VENDOR / "VERSION").read_text().strip()
+    return pinned_version()
 
 
 class OnboardingPartsTest(unittest.TestCase):

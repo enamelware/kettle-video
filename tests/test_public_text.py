@@ -241,13 +241,6 @@ class OnAStrangersMachine(unittest.TestCase):
                 privacy_guard.read_list(Path(tmp) / "words.txt")
         self.assertIn("python3 tools/privacy_guard.py build", str(caught.exception))
 
-    def test_a_missing_enamel_folder_says_how_to_get_one(self):
-        import update_enamel
-        reason = update_enamel.why_not_released(Path("/nowhere-invented/enamel"), "0.1.0")
-        self.assertIn("isn't on this device", reason)
-        self.assertIn("git clone https://github.com/enamelware/enamel.git", reason)
-        self.assertIn("second argument", reason)
-
     def test_test_sh_says_when_firefox_is_missing(self):
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp)

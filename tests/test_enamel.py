@@ -1,20 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Mario Carabotta
 
-"""The vendored design system, Enamel (the first design system step and the Enamel rename).
+"""The vendored design system, Enamel (the first design system step, the Enamel rename, the pinned tag work).
 
-Checks: the copies in vendor/enamel/ are byte-for-byte the same as
-Enamel's release of the version pinned in ENAMEL_PIN, read from its tag in
-Enamel's folder (v0.7.0 for 0.7.0), never from its main branch or
-the folder as it is, so newer versions and work in progress never fail
-these tests (the finished-version check, the Enamel 0.6.0 upgrade; skipped with a plain reason where that folder
-or the tag isn't, e.g. the Nova); the copy's VERSION agrees with the pin,
-which holds exactly one tag, and an update moves the pin with the copies; the update script copies a named
-version from its tag, never the folder as it is, prints the old and new
-version (run on temporary folders, so the tests never change vendor/ or
-Enamel), copies what changed and rewrites nothing when nothing
-changed; the folder is ~/Development/enamel, or the folder under the
-design system's old name when that is the only one (the Enamel rename);
+Checks: vendor/enamel/ holds exactly the files the update script takes, with
+the version pinned in ENAMEL_PIN, the only place it is recorded; they are
+byte-for-byte those of the pinned commit, read from an Enamel clone next to
+this repo (skipped with a plain reason where there is none); the update
+script, with a stand-in for GitHub and temporary folders (the tests never go
+online or change vendor/), takes a tag and nothing else, downloads its files
+at the tag's commit, records both, and leaves the copy and the pin as they
+were whenever anything is refused or fails; nothing in the app calls it;
 vendor/ holds Enamel only, under its new name; the page links both stylesheets
 before its own, then loads the behaviour script (the picker confirm work) before the
 app; the server sends those three files, and nothing else under vendor/;
@@ -27,12 +23,12 @@ import contextlib
 import http.client
 import io
 import json
-import os
 import re
 import subprocess
 import tempfile
 import threading
 import unittest
+import urllib.error
 from unittest import mock
 from html.parser import HTMLParser
 from http.server import ThreadingHTTPServer
@@ -44,13 +40,14 @@ from tools import update_enamel as tool
 ROOT = Path(__file__).resolve().parent.parent
 UI_DIR = ROOT / "ui"
 VENDOR = ROOT / "vendor" / "enamel"
-SOURCE = tool.DEFAULT_SOURCE
+CLONE = ROOT.parent / "enamel"
 STYLESHEETS = ["vendor/enamel/tokens/enamel.css", "vendor/enamel/components/enamel-components.css"]
 SCRIPT = "vendor/enamel/components/enamel-components.js"  # the picker's behaviour (the picker confirm work)
 
 
-def git(folder, *args):
-    return subprocess.run(["git", "-C", str(folder), *args], capture_output=True, timeout=30)
+def files_in(folder):
+    return {path.relative_to(folder).as_posix(): path.read_bytes()
+            for path in folder.rglob("*") if path.is_file()}
 
 
 def recorded_version():
@@ -58,34 +55,36 @@ def recorded_version():
     return tool.pinned_version()
 
 
-def mismatched_files(source):
-    """The vendored files that differ from Enamel's release of the recorded version."""
-    version = recorded_version()
-    return [name for name in tool.FILES
-            if (VENDOR / name).read_bytes() != tool.released_file(source, version, name)]
-
-
 class VendoredFilesTest(unittest.TestCase):
-    def test_every_file_is_vendored(self):
+    def test_only_the_files_the_script_takes_are_vendored(self):
+        # Enamel's own VERSION is not among them: ENAMEL_PIN records the version.
+        self.assertEqual(set(files_in(VENDOR)), set(tool.FILES))
+        self.assertNotIn("VERSION", tool.FILES)
+
+    def test_the_pin_records_the_tag_and_its_commit(self):
+        tag, commit = tool.read_pin()
+        self.assertRegex(tag, r"^v\d+\.\d+\.\d+$")
+        self.assertRegex(commit or "no commit", r"^[0-9a-f]{40}$")
+
+    def test_copies_match_the_pinned_commit(self):
+        # Catches a copy edited by hand. Reads the pinned commit, never the
+        # clone's branches or its folder as it is.
+        commit = tool.read_pin()[1]
+        self.assertIsNotNone(commit, "ENAMEL_PIN records no commit")
+        if not (CLONE / ".git").exists():
+            self.skipTest("Enamel's clone isn't next to this repository "
+                          "(git clone https://github.com/enamelware/enamel.git ../enamel)")
         for name in tool.FILES:
             with self.subTest(name=name):
-                self.assertTrue((VENDOR / name).is_file(), f"vendor/enamel/{name} is missing")
-
-    def test_copies_match_the_source(self):
-        # The Enamel 0.6.0 upgrade: compared with the release tag for the version the app
-        # records (v0.7.0), never with Enamel's main or its folder as it is.
-        version = recorded_version()
-        reason = tool.why_not_released(SOURCE, version)
-        if reason:
-            self.skipTest(reason)
-        for name in tool.FILES:
-            with self.subTest(name=name):
-                self.assertEqual((VENDOR / name).read_bytes(), tool.released_file(SOURCE, version, name))
-
+                shown = subprocess.run(["git", "-C", str(CLONE), "show", f"{commit}:{name}"],
+                                       capture_output=True, timeout=30)
+                if shown.returncode:
+                    self.skipTest(f"Enamel's clone doesn't have the pinned commit: "
+                                  f"{shown.stderr.decode().strip()}")
+                self.assertEqual((VENDOR / name).read_bytes(), shown.stdout)
 
     def test_stylesheets_carry_the_vendored_version_and_licence(self):
-        version = (VENDOR / "VERSION").read_text().strip()
-        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        version = recorded_version()
         for name in ("tokens/enamel.css", "components/enamel-components.css"):
             with self.subTest(name=name):
                 head = (VENDOR / name).read_text()[:400]
@@ -95,7 +94,7 @@ class VendoredFilesTest(unittest.TestCase):
 
     def test_listed_in_third_party_licenses(self):
         text = (ROOT / "THIRD_PARTY_LICENSES.md").read_text()
-        version = (VENDOR / "VERSION").read_text().strip()
+        version = recorded_version()
         row = next((line for line in text.splitlines() if line.startswith("| Enamel")), "")
         self.assertIn(version, row)
         self.assertIn("MIT", row)
@@ -111,33 +110,28 @@ class VendoredFilesTest(unittest.TestCase):
                 self.assertIn(claim, notice)
                 self.assertIn(claim, text)
 
-    def test_the_copy_is_the_pinned_version(self):
-        # The pin (ENAMEL_PIN) is the one place the adopted release is
-        # recorded; the copy's own VERSION and CLAUDE.md must agree with it.
-        self.assertEqual(tool.pinned_tag(), tool.tag_for(recorded_version()))
-        self.assertRegex(recorded_version(), r"^\d+\.\d+\.\d+$")
-        self.assertEqual((VENDOR / "VERSION").read_text().strip(), recorded_version())
+    def test_claude_md_names_the_pinned_version(self):
         self.assertIn(f"vendored at {recorded_version()}", (ROOT / "CLAUDE.md").read_text())
 
     def test_the_spec_names_the_pinned_version(self):
         # The Enamel 0.12.0 upgrade: the spec's brand section and its own section for the
-        # bring-in name the adopted release, as CLAUDE.md does.
+        # update name the adopted release, as CLAUDE.md does.
         spec = (ROOT / "docs" / "spec.md").read_text()
         self.assertIn(f"(vendored at {recorded_version()} since the Enamel {recorded_version()} upgrade", spec)
         self.assertRegex(spec, rf"(?m)^## Design system: Enamel {re.escape(recorded_version())}\b")
-        self.assertIn(f"tools/update_enamel.py {recorded_version()}`", spec)
+        self.assertIn(f"tools/update_enamel.py v{recorded_version()}`", spec)
 
     def test_the_decisions_record_the_pinned_version(self):
-        # The Enamel 0.13.1 upgrade: every bring-in is a real decision, so docs/decisions.md
+        # The Enamel 0.13.1 upgrade: every update is a real decision, so docs/decisions.md
         # has an entry for the adopted release, as the spec has a section.
         decisions = (ROOT / "docs" / "decisions.md").read_text()
         self.assertRegex(
             decisions,
-            rf"(?m)^## \d{{4}}-\d{{2}}-\d{{2}} — Bring in Enamel {re.escape(recorded_version())}\b",
+            rf"(?m)^## \d{{4}}-\d{{2}}-\d{{2}} — (Bring in Enamel|Update Enamel to) {re.escape(recorded_version())}\b",
         )
 
     def test_upgrades_are_their_own_issue(self):
-        # /enamelware:next all drafts "Bring in Enamel <version>" for a newer
+        # /enamelware:next all drafts "Update Enamel to <version>" for a newer
         # release, and no builder may change the copy or the pin in another
         # issue: both are the workflow settings'.
         settings = json.loads((ROOT / ".claude" / "enamelware.json").read_text(encoding="utf-8"))
@@ -146,7 +140,7 @@ class VendoredFilesTest(unittest.TestCase):
         self.assertIs(enamel["draftBringIn"], True)
         self.assertEqual(ROOT / enamel["pinFile"], tool.PIN_FILE)
         self.assertEqual(settings["agents"]["builder"]["neverWrites"], ["vendor", enamel["pinFile"]])
-        self.assertIn('in its own "Bring in Enamel" issue', (ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
+        self.assertIn('in its own "Update Enamel to <version>" issue', (ROOT / "CLAUDE.md").read_text(encoding="utf-8"))
 
     def test_only_enamel_is_vendored_under_its_new_name(self):
         # The Enamel rename: vendor/enamel/ replaces the folder under the old name.
@@ -168,167 +162,6 @@ class VendoredFilesTest(unittest.TestCase):
                 self.assertNotIn("@import", css)
                 self.assertNotIn("url(", css)
                 self.assertNotRegex(css, r"https?:|//[a-z]")
-
-
-class StandIn:
-    """A temporary git folder standing in for Enamel."""
-
-    def make_stand_in(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.source = Path(tmp.name) / "enamel"
-        self.source.mkdir()
-        self.assertEqual(git(self.source, "init", "--quiet", "-b", "main").returncode, 0)
-
-    def write_files(self, files):
-        for name, data in files.items():
-            (self.source / name).parent.mkdir(parents=True, exist_ok=True)
-            (self.source / name).write_bytes(data)
-
-    def commit(self, message, tag=None):
-        git(self.source, "add", "-A")
-        result = git(self.source, "-c", "user.name=test", "-c", "user.email=test@example.invalid",
-                     "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", message)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        if tag:
-            self.assertEqual(git(self.source, "tag", "-f", tag).returncode, 0)
-
-    def state(self):
-        """Enamel's branch, status, tags and working files, to prove nothing changed."""
-        files = {p.relative_to(self.source): p.read_bytes()
-                 for p in self.source.rglob("*") if p.is_file() and ".git" not in p.parts}
-        return (git(self.source, "status", "--porcelain", "--branch").stdout,
-                git(self.source, "rev-parse", "HEAD").stdout,
-                git(self.source, "show-ref").stdout, files)
-
-
-class RecordedVersionTest(StandIn, unittest.TestCase):
-    """The comparison above, on a stand-in where the recorded version is tagged."""
-
-    def setUp(self):
-        self.make_stand_in()
-        self.tag = tool.tag_for(recorded_version())
-        self.write_vendored_copies()
-        self.commit("the recorded version", tag=self.tag)
-
-    def write_vendored_copies(self):
-        self.write_files({name: (VENDOR / name).read_bytes() for name in tool.FILES})
-
-    def write_newer_version(self):
-        self.write_files({"VERSION": b"9.9.9\n", tool.FILES[0]: b"a newer version\n",
-                          SCRIPT.removeprefix("vendor/enamel/"): b"a newer script\n"})
-
-    def test_a_newer_version_on_main_is_ignored(self):
-        self.write_newer_version()
-        self.commit("9.9.9 on main", tag="v9.9.9")
-        self.assertEqual(mismatched_files(self.source), [])
-
-    def test_work_in_progress_is_ignored(self):
-        git(self.source, "switch", "--quiet", "-c", "issue-1")
-        self.write_newer_version()  # unfinished, not committed
-        self.assertEqual(mismatched_files(self.source), [])
-        self.commit("work in progress on issue-1")
-        self.assertEqual(mismatched_files(self.source), [])
-
-    def test_a_difference_from_the_recorded_version_is_caught(self):
-        for name in tool.FILES:
-            with self.subTest(name=name):
-                self.write_vendored_copies()
-                (self.source / name).write_bytes(b"not what the app has\n")
-                self.commit(f"change {name}", tag=self.tag)  # the tag moves to it
-                self.assertEqual(mismatched_files(self.source), [name])
-
-    def test_enamel_is_left_as_it_was(self):
-        git(self.source, "switch", "--quiet", "-c", "issue-1")
-        (self.source / "VERSION").write_text("9.9.9\n")
-        before = self.state()
-        mismatched_files(self.source)
-        self.run_real_check(self.source)
-        self.assertEqual(self.state(), before)
-
-    def test_skipped_with_a_plain_reason(self):
-        version = recorded_version()
-        self.assertIsNone(tool.why_not_released(self.source, version))
-        self.assertIn("isn't on this device", tool.why_not_released(self.source / "nowhere", version))
-        plain = self.source.parent / "plain"
-        plain.mkdir()
-        self.assertIn("isn't a git folder", tool.why_not_released(plain, version))
-        git(self.source, "tag", "-d", self.tag)
-        self.assertIn(f"has no tag {self.tag}", tool.why_not_released(self.source, version))
-
-    def test_a_branch_named_like_the_tag_doesnt_count(self):
-        git(self.source, "tag", "-d", self.tag)
-        git(self.source, "branch", self.tag)
-        self.assertIn(f"has no tag {self.tag}", tool.why_not_released(self.source, recorded_version()))
-
-    # The real check itself (test_copies_match_the_source), pointed at the
-    # stand-in, so the tests above can't pass while the real check still reads
-    # Enamel's main or its folder as it is.
-    def run_real_check(self, source):
-        result = unittest.TestResult()
-        with mock.patch.dict(globals(), {"SOURCE": source}):
-            VendoredFilesTest("test_copies_match_the_source").run(result)
-        return result
-
-    def assert_passes(self, result):
-        self.assertEqual((result.failures, result.errors, result.skipped), ([], [], []))
-
-    def test_the_real_check_ignores_a_newer_version_and_work_in_progress(self):
-        self.write_newer_version()
-        self.commit("9.9.9 on main", tag="v9.9.9")
-        self.assert_passes(self.run_real_check(self.source))
-        git(self.source, "switch", "--quiet", "-c", "issue-1")
-        (self.source / "DESIGN.md").write_text("half done\n")
-        self.assert_passes(self.run_real_check(self.source))
-
-    def test_the_real_check_catches_a_difference_in_the_tag(self):
-        (self.source / SCRIPT.removeprefix("vendor/enamel/")).write_text("not what the app has\n")
-        self.commit("change the behaviour script", tag=self.tag)
-        self.write_vendored_copies()  # the folder itself matches; only the tag differs
-        self.commit("main matches the app again")
-        result = self.run_real_check(self.source)
-        self.assertEqual(len(result.failures), 1)
-        self.assertEqual(result.skipped, [])
-
-    def test_the_real_check_is_skipped_with_a_plain_reason(self):
-        plain = self.source.parent / "plain"
-        plain.mkdir()
-        for source, reason in ((self.source / "nowhere", "isn't on this device"),
-                               (plain, "isn't a git folder")):
-            with self.subTest(reason=reason):
-                result = self.run_real_check(source)
-                self.assertEqual(len(result.skipped), 1)
-                self.assertIn(reason, result.skipped[0][1])
-        git(self.source, "tag", "-d", self.tag)
-        result = self.run_real_check(self.source)
-        self.assertEqual(len(result.skipped), 1)
-        self.assertIn(f"has no tag {self.tag}", result.skipped[0][1])
-
-
-class SourceFolderTest(unittest.TestCase):
-    """The Enamel rename: the folder is Enamel's own name first, then the old one."""
-
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.new, self.old = Path(tmp.name) / "enamel", Path(tmp.name) / "old-name"
-
-    def test_the_candidates_are_enamel_then_the_old_name(self):
-        self.assertEqual([p.name for p in tool.SOURCE_CANDIDATES][0], "enamel")
-        self.assertEqual(len(tool.SOURCE_CANDIDATES), 2)
-        self.assertEqual({p.parent for p in tool.SOURCE_CANDIDATES}, {Path.home() / "Development"})
-
-    def test_enamel_comes_first_when_both_exist(self):
-        self.new.mkdir()
-        self.old.mkdir()
-        self.assertEqual(tool.default_source((self.new, self.old)), self.new)
-
-    def test_the_old_name_when_enamel_is_missing(self):
-        self.old.mkdir()
-        self.assertEqual(tool.default_source((self.new, self.old)), self.old)
-
-    def test_enamel_when_neither_exists(self):
-        self.assertEqual(tool.default_source((self.new, self.old)), self.new)
 
 
 class _Links(HTMLParser):
@@ -364,157 +197,186 @@ class PageLinksTest(unittest.TestCase):
                                         (SCRIPT, None), ("js/app.js", "module")])
 
 
-class UpdateScriptTest(StandIn, unittest.TestCase):
-    """The tool on a stand-in Enamel and a temporary vendor folder (the vendor copy test fix)."""
+COMMIT_1, COMMIT_2, MOVED = "1" * 40, "2" * 40, "3" * 40
+
+
+class StandInGitHub:
+    """Answers the update script's requests as GitHub does, with no network."""
+
+    def __init__(self):
+        self.tags = {}  # tag name: what it points to, {"type", "sha"}
+        self.tag_objects = {}  # an annotated tag's own address: what it points to
+        self.commits = {}  # commit: its files
+        self.broken = {}  # file name: the error its download ends in
+        self.requests = []
+
+    def release(self, tag, commit, files):
+        self.tags[tag] = {"type": "commit", "sha": commit}
+        self.commits[commit] = files
+
+    def urlopen(self, request, timeout=None):
+        self.requests.append(request)
+        path, _, query = request.full_url.removeprefix(tool.API + "/").partition("?")
+        if path.startswith("git/ref/tags/"):
+            found = self.tags.get(path.removeprefix("git/ref/tags/"))
+        elif path.startswith("git/tags/"):
+            found = self.tag_objects.get(path.removeprefix("git/tags/"))
+        else:
+            name = path.removeprefix("contents/")
+            if name in self.broken:
+                raise self.broken[name]
+            data = self.commits.get(query.removeprefix("ref="), {}).get(name)
+            if data is not None:
+                return io.BytesIO(data)
+            found = None
+        if found is None:
+            raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+        return io.BytesIO(json.dumps({"object": found}).encode())
+
+
+def release_files(version):
+    return {name: f"{name} {version}\n".encode() for name in tool.FILES}
+
+
+class UpdateScriptTest(unittest.TestCase):
+    """The script on a stand-in GitHub, a temporary copy and a temporary pin."""
 
     def setUp(self):
-        self.make_stand_in()
-        self.vendor = self.source.parent / "vendor"
-        self.pin = self.source.parent / "ENAMEL_PIN"
-        self.write_version("1.0.0")
-        self.commit("1.0.0", tag="v1.0.0")
-
-    def write_version(self, version, only=None):
-        self.write_files({name: (f"{version}\n" if name == "VERSION" else f"{name} {version}\n").encode()
-                          for name in tool.FILES if only is None or name in (only, "VERSION")})
-
-    def released(self, version):
-        return {name: tool.released_file(self.source, version, name) for name in tool.FILES}
-
-    def vendored(self):
-        return {name: (self.vendor / name).read_bytes() for name in tool.FILES}
-
-    def test_copies_everything_the_first_time(self):
-        self.assertEqual(tool.update(self.source, "1.0.0", self.vendor), list(tool.FILES))
-        self.assertEqual(self.vendored(), self.released("1.0.0"))
-
-    def test_copies_the_named_version_not_the_folder_as_it_is(self):
-        self.write_version("1.1.0")
-        self.commit("1.1.0", tag="v1.1.0")
-        self.write_version("2.0.0")  # work in progress, not committed
-        tool.update(self.source, "1.0.0", self.vendor)
-        self.assertEqual(self.vendored(), self.released("1.0.0"))
-        self.assertEqual(tool.read_version(self.vendor), "1.0.0")
-        tool.update(self.source, "1.1.0", self.vendor)
-        self.assertEqual(self.vendored(), self.released("1.1.0"))
-
-    def test_never_copies_main(self):
-        self.write_version("1.1.0")
-        self.commit("1.1.0 on main, not tagged")
-        with self.assertRaises(FileNotFoundError) as caught:
-            tool.update(self.source, "1.1.0", self.vendor)
-        self.assertIn("has no tag v1.1.0", str(caught.exception))
-        self.assertFalse(self.vendor.exists())
-
-    def test_enamel_is_left_as_it_was(self):
-        self.write_version("1.1.0")
-        self.commit("1.1.0", tag="v1.1.0")
-        git(self.source, "switch", "--quiet", "-c", "issue-1")
-        self.write_version("2.0.0")
-        before = self.state()
-        tool.update(self.source, "1.0.0", self.vendor)
-        self.assertEqual(self.state(), before)
-
-    def test_leaves_the_copies_untouched_when_nothing_changed(self):
-        tool.update(self.source, "1.0.0", self.vendor)
-        for name in tool.FILES:
-            os.utime(self.vendor / name, ns=(1, 1))
-        self.assertEqual(tool.update(self.source, "1.0.0", self.vendor), [])
-        for name in tool.FILES:
-            self.assertEqual((self.vendor / name).stat().st_mtime_ns, 1, name)
-
-    def test_copies_only_what_changed(self):
-        tool.update(self.source, "1.0.0", self.vendor)
-        self.write_files({"VERSION": b"1.1.0\n"})
-        self.commit("1.1.0", tag="v1.1.0")
-        self.assertEqual(tool.update(self.source, "1.1.0", self.vendor), ["VERSION"])
-        self.assertEqual(tool.read_version(self.vendor), "1.1.0")
-
-    def test_a_missing_file_in_the_release_copies_nothing(self):
-        git(self.source, "rm", "--quiet", "DESIGN.md")
-        self.write_files({"VERSION": b"1.1.0\n"})
-        self.commit("1.1.0 without DESIGN.md", tag="v1.1.0")
-        with self.assertRaises(FileNotFoundError):
-            tool.update(self.source, "1.1.0", self.vendor)
-        self.assertFalse(self.vendor.exists())
-
-    def test_a_tag_whose_version_file_disagrees_copies_nothing(self):
-        git(self.source, "tag", "v1.2.0")  # points at 1.0.0's files
-        with self.assertRaises(FileNotFoundError) as caught:
-            tool.update(self.source, "1.2.0", self.vendor)
-        self.assertIn("doesn't say version 1.2.0", str(caught.exception))
-        self.assertFalse(self.vendor.exists())
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.vendor = self.folder / "vendor" / "enamel"
+        self.pin = self.folder / "ENAMEL_PIN"
+        self.github = StandInGitHub()
+        self.github.release("v1.0.0", COMMIT_1, release_files("1.0.0"))
+        self.github.release("v1.1.0", COMMIT_2, release_files("1.1.0"))
+        for patch in (mock.patch.object(tool.urllib.request, "urlopen", self.github.urlopen),
+                      mock.patch.object(tool, "VENDOR_DIR", self.vendor),
+                      mock.patch.object(tool, "PIN_FILE", self.pin)):
+            patch.start()
+            self.addCleanup(patch.stop)
 
     def run_main(self, *args, code=0):
-        """Run the script on the temporary folders only (the vendor copy test fix)."""
-        # update()'s default target is fixed when the tool loads, so both it
-        # and VENDOR_DIR are pointed at the temporary vendor folder.
-        update = tool.update
-        out, err = io.StringIO(), io.StringIO()
-        with (
-            mock.patch.object(tool, "VENDOR_DIR", self.vendor),
-            mock.patch.object(tool, "PIN_FILE", self.pin),
-            mock.patch.object(tool, "update", lambda source, version: update(source, version, self.vendor)),
-            contextlib.redirect_stdout(out),
-            contextlib.redirect_stderr(err),
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            self.assertEqual(tool.main(["update_enamel.py", *args]), code, out.getvalue())
+        return out.getvalue()
+
+    def assert_refused(self, tag, reason):
+        """The run fails with this reason and changes no file at all."""
+        before = files_in(self.folder)
+        out = self.run_main(tag, code=1)
+        self.assertIn("Couldn't update Enamel", out)
+        self.assertIn(reason, out)
+        self.assertIn("Nothing was changed", out)
+        self.assertEqual(files_in(self.folder), before)
+
+    def test_the_first_run_takes_every_file_and_records_the_commit(self):
+        out = self.run_main("v1.0.0")
+        self.assertEqual(files_in(self.vendor), release_files("1.0.0"))
+        self.assertEqual(tool.read_pin(self.pin), ("v1.0.0", COMMIT_1))
+        self.assertIn(f"v1.0.0, commit {COMMIT_1}", out)
+
+    def test_an_update_replaces_the_folder_and_the_pin(self):
+        self.run_main("v1.0.0")
+        (self.vendor / "VERSION").write_text("1.0.0\n")
+        out = self.run_main("v1.1.0")
+        self.assertEqual(files_in(self.vendor), release_files("1.1.0"))
+        self.assertEqual(tool.read_pin(self.pin), ("v1.1.0", COMMIT_2))
+        self.assertEqual(tool.pinned_version(self.pin), "1.1.0")
+        self.assertIn("Removed: VERSION", out)
+        self.assertIn("Changed: DESIGN.md", out)
+        self.assertEqual([path.name for path in self.vendor.parent.iterdir()], ["enamel"])
+
+    def test_the_files_are_read_at_the_commit_and_nothing_signs_in(self):
+        self.run_main("v1.0.0")
+        downloads = [r.full_url for r in self.github.requests if "/contents/" in r.full_url]
+        self.assertEqual(downloads, [f"{tool.API}/contents/{name}?ref={COMMIT_1}" for name in tool.FILES])
+        for request in self.github.requests:
+            self.assertTrue(request.full_url.startswith("https://api.github.com/repos/enamelware/enamel/"))
+            self.assertFalse(request.has_header("Authorization"))
+
+    def test_an_annotated_tag_gives_the_commit_it_names(self):
+        self.github.tags["v1.0.0"] = {"type": "tag", "sha": "a" * 40}
+        self.github.tag_objects["a" * 40] = {"type": "commit", "sha": COMMIT_1}
+        self.run_main("v1.0.0")
+        self.assertEqual(tool.read_pin(self.pin), ("v1.0.0", COMMIT_1))
+
+    def test_anything_but_a_tag_is_refused(self):
+        self.run_main("v1.0.0")
+        for name in ("main", "issue-1", COMMIT_2, COMMIT_2[:7], "1.1.0", "../heads/main", "v1.1.0?x"):
+            with self.subTest(name=name):
+                self.assert_refused(name, "isn't a release tag")
+        # Also a branch called like a tag: only tags are looked up.
+        self.assert_refused("v9.9.9", "Enamel has no tag v9.9.9")
+        self.github.tags["v2.0.0"] = {"type": "tree", "sha": "b" * 40}
+        self.assert_refused("v2.0.0", "doesn't point to a commit")
+
+    def test_a_pinned_tag_that_moved_changes_nothing(self):
+        self.run_main("v1.0.0")
+        self.github.release("v1.0.0", MOVED, release_files("moved"))
+        self.assert_refused("v1.0.0", "has moved")
+
+    def test_the_pinned_tag_again_changes_nothing(self):
+        self.run_main("v1.0.0")
+        before = files_in(self.folder)
+        self.assertIn("The files are the same as before.", self.run_main("v1.0.0"))
+        self.assertEqual(files_in(self.folder), before)
+
+    def test_a_pin_without_a_commit_gets_one(self):
+        self.pin.write_text("# an older pin\nv1.0.0\n")
+        self.run_main("v1.0.0")
+        self.assertEqual(tool.read_pin(self.pin), ("v1.0.0", COMMIT_1))
+
+    def test_a_file_missing_from_the_tag_changes_nothing(self):
+        self.run_main("v1.0.0")
+        for name in ("LICENSE", "NOTICE.md", "DESIGN.md"):
+            with self.subTest(name=name):
+                files = release_files("1.1.0")
+                del files[name]
+                self.github.release("v1.1.0", COMMIT_2, files)
+                self.assert_refused("v1.1.0", f"{name} isn't in Enamel's v1.1.0")
+
+    def test_a_failed_download_changes_nothing(self):
+        self.run_main("v1.0.0")
+        last = tool.FILES[-1]  # every other file has arrived by then
+        url = f"{tool.API}/contents/{last}"
+        for error, reason in (
+            (urllib.error.URLError("no network"), "no network"),
+            (TimeoutError("timed out"), "timed out"),
+            (http.client.IncompleteRead(b"half"), "IncompleteRead"),
+            (urllib.error.HTTPError(url, 500, "Server Error", {}, None), "error 500"),
+            (urllib.error.HTTPError(url, 403, "rate limit", {}, None), "try again later"),
         ):
-            self.assertEqual(tool.main(["update_enamel.py", *args]), code)
-        return out.getvalue() + err.getvalue()
+            with self.subTest(reason=reason):
+                self.github.broken = {last: error}
+                self.assert_refused("v1.1.0", reason)
 
-    def test_prints_old_and_new_version(self):
-        before = {name: (VENDOR / name).read_bytes() for name in tool.FILES}
-        real_pin = tool.PIN_FILE.read_bytes()
-        first = self.run_main("1.0.0", str(self.source))
-        self.assertIn("Old version: none", first)
-        self.assertIn("New version: 1.0.0", first)
-        self.write_files({"VERSION": b"1.1.0\n"})
-        self.commit("1.1.0", tag="v1.1.0")
-        out = self.run_main("1.1.0", str(self.source))
-        self.assertIn("Old version: 1.0.0", out)
-        self.assertIn("New version: 1.1.0", out)
-        self.assertIn("Copied: VERSION", out)
-        same = self.run_main("1.1.0", str(self.source))
-        self.assertIn("Old version: 1.1.0", same)
-        self.assertIn("New version: 1.1.0", same)
-        self.assertIn("Nothing changed", same)
-        # The real vendor/enamel/ and the real pin are never touched by the tests.
-        self.assertEqual({name: (VENDOR / name).read_bytes() for name in tool.FILES}, before)
-        self.assertEqual(tool.PIN_FILE.read_bytes(), real_pin)
+    def test_a_failed_swap_puts_the_old_copy_back(self):
+        self.run_main("v1.0.0")
+        with mock.patch.object(tool.os, "replace", side_effect=OSError("disk full")):
+            self.assert_refused("v1.1.0", "disk full")
 
-    def test_an_update_moves_the_pin_with_the_copies(self):
-        self.pin.write_text("# a comment that stays\nv0.9.0\n")
-        out = self.run_main("1.0.0", str(self.source))
-        self.assertIn("Pinned in ENAMEL_PIN: v1.0.0", out)
-        self.assertEqual(self.pin.read_text(), "# a comment that stays\nv1.0.0\n")
-        self.assertEqual(tool.pinned_version(self.pin), "1.0.0")
-
-    def test_a_failed_update_leaves_the_pin_alone(self):
-        self.pin.write_text("v0.9.0\n")
-        self.run_main("3.0.0", str(self.source), code=1)
-        self.assertEqual(self.pin.read_text(), "v0.9.0\n")
-
-    def test_the_pin_holds_exactly_one_tag(self):
-        for text in ("# only a comment\n", "v1.0.0\nv1.1.0\n", "1.0.0\n"):
+    def test_a_broken_pin_is_refused(self):
+        for text in ("# only a comment\n", "v1.0.0\nv1.1.0\n", "1.0.0\n", f"v1.0.0\n{COMMIT_1}\n{COMMIT_2}\n"):
             with self.subTest(text=text):
                 self.pin.write_text(text)
-                with self.assertRaises(ValueError):
-                    tool.pinned_tag(self.pin)
+                self.assert_refused("v1.0.0", "must hold one release tag")
 
-    def test_the_version_must_be_named(self):
-        self.assertIn("Usage:", self.run_main(code=2))
-        self.assertFalse(self.vendor.exists())
+    def test_it_takes_one_tag_and_nothing_else(self):
+        for args in ((), ("v1.0.0", "a-folder")):
+            with self.subTest(args=args):
+                self.assertIn("Usage:", self.run_main(*args, code=2))
+        self.assertEqual(self.github.requests, [])
+        self.assertEqual(files_in(self.folder), {})
 
-    def test_problems_are_reported_plainly(self):
-        plain = self.source.parent / "plain"
-        plain.mkdir()
-        for args, reason in (((("1.0.0", str(self.source.parent / "nowhere"))), "isn't on this device"),
-                             (("1.0.0", str(plain)), "isn't a git folder"),
-                             (("3.0.0", str(self.source)), "has no tag v3.0.0")):
-            with self.subTest(reason=reason):
-                out = self.run_main(*args, code=1)
-                self.assertIn("Couldn't update Enamel", out)
-                self.assertIn(reason, out)
-        self.assertFalse(self.vendor.exists())
+    def test_nothing_in_the_app_calls_it(self):
+        app = [*(ROOT / "backend").rglob("*.py"), *(ROOT / "installer").rglob("*"),
+               *(ROOT / "ui" / "js").glob("*.js"), ROOT / "launch.sh"]
+        self.assertGreater(len(app), 10)
+        for path in app:
+            if path.is_file():
+                self.assertNotIn(b"update_enamel", path.read_bytes(), path.name)
 
 
 class ServerTest(unittest.TestCase):
