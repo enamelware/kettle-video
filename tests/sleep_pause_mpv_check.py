@@ -43,7 +43,7 @@ sys.path.insert(0, str(REPO))
 from backend import mpv, sleep_pause  # noqa: E402
 from backend.settings import load_settings  # noqa: E402
 from tests.mpv_quit_check import HEADLESS, Mpv  # noqa: E402
-from tests.playback_controls_mpv_check import errors  # noqa: E402
+from tests.playback_controls_mpv_check import errors as mpv_errors  # noqa: E402
 from tests.test_sleep_pause import SLEEP, WAKE  # noqa: E402
 
 CLIP_SECONDS = 120
@@ -57,6 +57,34 @@ def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what)
     if not ok:
         failures.append(what)
+
+
+# While the sleep pause keeps a woken film at its spot, it asks mpv one
+# thing per connection and closes it. mpv sends events to every connection
+# (the rewind message the wake sends is one), so one may arrive just after
+# the answer, unread, and mpv then logs the closed connection as a reset.
+# Nothing is lost: that connection had finished. Only this line, and only
+# from a woken film's watch until play goes on (its rewind line), the next
+# sleep or the end of the film, is let through; anywhere else it fails.
+WAKE_RESET = re.compile(r"^\s*ipc_\d+: Read error \(Connection reset by peer\)$")
+WATCH_STARTS = "pause on sleep: woken up; keeping the film at"
+WATCH_ENDS = re.compile(r"after sleep: [\d.]+ s -> |pause on sleep: going to sleep|cplayer: Exiting")
+
+
+def errors(log):
+    """mpv's error lines (tests/playback_controls_mpv_check.py), less the
+    reset of the sleep pause's own finished connections while it watches a
+    woken film."""
+    kept, watching = [], False
+    for line in log.splitlines():
+        if WATCH_STARTS in line:
+            watching = True
+        elif WATCH_ENDS.search(line):
+            watching = False
+        elif watching and WAKE_RESET.match(line):
+            continue
+        kept.append(line)
+    return mpv_errors("\n".join(kept))
 
 
 def make_clip(work):
