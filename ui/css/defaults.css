@@ -546,9 +546,157 @@ body[data-show-paths] .row-path {
   padding-right: var(--letter-strip-width);
 }
 
+/* The hero (the hero work): the focused tile's item above the shelf, words on
+   the left, its paused frame behind them on the right two thirds of the page.
+   .home-top is the picture's box: from the page's top, behind the Menu
+   button, down to the shelf, whose heading it passes behind. The fades are
+   plain gradients of the page colour over the picture, no blur or filter.
+   Nothing in it takes a tap: the Menu button can sit on the same line. */
+.home-top {
+  position: relative;
+  /* The Menu button's row: the button, the bar's space and its margin. */
+  --menu-row: calc(var(--en-size-button) + 2 * var(--en-space-tight) + var(--en-space-inset));
+  /* The shelf's heading: its letters and its margin, so never past the tiles. */
+  --shelf-heading: calc(var(--en-text-body) + var(--en-space-gap));
+  /* What the window leaves above the shelf when the shelf, the tabs and the
+     hint bar show too (a sum, so written out in rem). The hero fills it. */
+  --hero-room: calc(100vh - 31rem);
+  /* Narrow: what is left of it over the menu row and the words. */
+  --hero-spare: clamp(0rem, calc(var(--hero-room) - 16rem), 8rem);
+}
+
+.hero {
+  margin-top: var(--hero-spare);
+  padding-bottom: var(--en-space-inset);
+  pointer-events: none;
+}
+
+.hero[hidden] {
+  display: none;
+}
+
+/* Every item's words share one place, so the hero is as tall as its tallest
+   item and nothing under it moves when another one shows. */
+.hero-words {
+  display: grid;
+  align-items: end;
+}
+
+.hero-item {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  visibility: hidden;
+  color: var(--en-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.hero-item[data-current] {
+  visibility: visible;
+}
+
+.hero-title {
+  color: var(--en-text-soft);
+  font-size: var(--en-text-title);
+}
+
+.hero-resume {
+  display: flex;
+  align-items: center;
+  gap: var(--en-space-icon);
+  margin-top: calc(2 * var(--en-space-gap));
+}
+
+.hero-icon {
+  flex: none;
+  width: calc(4 * var(--en-space-gap));
+  aspect-ratio: 1;
+}
+
+/* Narrow: the words take the page's width, so the picture ends above them. */
+.hero-pictures {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: calc((100% + 2 * var(--en-space-gutter)) / 3 - var(--en-space-gutter));
+  right: calc(-1 * var(--en-space-gutter));
+  min-height: calc(var(--menu-row) + var(--hero-spare));
+  overflow: hidden;
+  --hero-top-fade: linear-gradient(transparent, transparent);
+  --hero-right-fade: linear-gradient(transparent, transparent);
+}
+
+.hero-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+
+.hero-picture[data-current][data-ready] {
+  visibility: visible;
+}
+
+.hero-pictures::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    var(--hero-top-fade),
+    var(--hero-right-fade),
+    linear-gradient(to top, var(--en-surface-page), color-mix(in srgb, var(--en-surface-page) 55%, transparent) 12%, color-mix(in srgb, var(--en-surface-page) 15%, transparent) 28%, transparent 40%),
+    linear-gradient(to right, var(--en-surface-page), color-mix(in srgb, var(--en-surface-page) 88%, transparent) 18%, color-mix(in srgb, var(--en-surface-page) 45%, transparent) 36%, color-mix(in srgb, var(--en-surface-page) 12%, transparent) 60%, transparent 80%);
+}
+
+/* While the Menu button has the focus, the top fades too: its cream face and
+   accent underside would be lost on a very bright picture. */
+.home-top:has(.action-bar [data-focused="true"]) .hero-pictures {
+  --hero-top-fade: linear-gradient(to bottom, color-mix(in srgb, var(--en-surface-page) 85%, transparent) var(--menu-row), transparent calc(2 * var(--menu-row)));
+}
+
+/* And the right edge does while the Movies list's letters are on it. */
+body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])) .hero-pictures {
+  --hero-right-fade: linear-gradient(to left, color-mix(in srgb, var(--en-surface-page) 93%, transparent) var(--letter-strip-width), transparent calc(3 * var(--letter-strip-width)));
+}
+
+/* Words beside the picture, once their column holds a title's usual words:
+   they keep to the dark end of the fade, halfway down the picture, which runs
+   from the page's top to the shelf. They can share the Menu button's line, so
+   a short window or a long title needs no more height than it has to. */
+@media (min-width: 45rem) {
+  .hero {
+    display: grid;
+    align-content: center;
+    min-height: clamp(0rem, var(--hero-room), 30rem);
+    margin-top: calc(-1 * var(--menu-row));
+    padding-block: var(--en-space-gap);
+  }
+
+  .hero[hidden] {
+    display: none;
+  }
+
+  /* A message above the hero keeps its own lines. */
+  .home-top:has(.banner:not([hidden])) .hero {
+    min-height: 0;
+    margin-top: 0;
+  }
+
+  .hero-words {
+    max-width: calc(0.45 * (100% + 2 * var(--en-space-gutter)) - var(--en-space-gutter));
+  }
+
+  .hero-pictures {
+    min-height: 0;
+    bottom: calc(-1 * var(--shelf-heading));
+  }
+}
+
 /* Continue watching (the Continue watching work): a row of 16:9 tiles above the tabs. The
-   first is large with its caption underneath, the others smaller with only
-   the name. The row scrolls sideways (a swipe by touch) and keeps the
+   first is large, the others smaller, each with its name underneath. The row scrolls sideways (a swipe by touch) and keeps the
    focused tile in view.
    Since the tile alignment work the tiles stand on one shared bottom edge, like Steam's
    Recent games row: the row is a two-line grid (frames, then captions) and
@@ -616,6 +764,8 @@ body[data-show-paths] .row-path {
    the name on it. */
 .continue-frame {
   position: relative;
+  /* Room for the focus ring and the growth when it is scrolled to. */
+  scroll-margin: var(--en-c-shelf-room);
   align-self: end;
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -676,22 +826,20 @@ body[data-show-paths] .row-path {
   overflow-wrap: anywhere;
 }
 
+/* The hero says the focused tile's name just above it (the hero work). Only
+   not drawn: its space stays, so nothing moves with the focus, and a screen
+   reader still reads it. */
 .continue-tile:focus .continue-caption {
-  color: var(--en-text-strong);
+  opacity: 0;
 }
 
-/* Small tiles: the name on two lines at most. Without a frame the name is
-   already on the surface, so it isn't repeated underneath. */
+/* Small tiles: the name on two lines at most. */
 .continue-tile[data-size="small"] .continue-caption {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
-}
-
-.continue-tile[data-size="small"]:not([data-picture]) .continue-caption {
-  display: none;
 }
 
 /* Room for the Movies list's letter strip down the right edge. */

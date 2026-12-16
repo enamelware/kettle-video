@@ -50,7 +50,7 @@ SHOWS = [f"Made Up Show {n:02d}/Made Up Show {n:02d} - 01.mkv" for n in range(1,
 
 def item(n):
     return {"id": f"m{n}", "kind": "movie", "title": f"Invented Film {n:02d}", "label": "",
-            "name": f"Invented Film {n:02d}", "caption": "", "position": 1800.0, "duration": 3600.0,
+            "name": f"Invented Film {n:02d}", "length": "1 hr", "resume": "Resume at 30:00 · 30 min left", "position": 1800.0, "duration": 3600.0,
             "missing": False, "picture": None}
 
 
