@@ -1,5 +1,5 @@
 /*
- * Enamel components, version 0.15.0.
+ * Enamel components, version 0.20.0.
  * Copyright (c) 2026 Mario Carabotta
  * SPDX-License-Identifier: MIT
  * Plain CSS. Link tokens/enamel.css first, then this file.
@@ -26,6 +26,8 @@
  * any element) is at the end of this file; data-en-motion="full" on <html>
  * keeps full motion whatever the device asks for. data-en-lighter="true" on
  * <html> or any element is the lighter fallback, for devices that stutter.
+ * data-en-look="baseline" on <html> or any element is the baseline look; its
+ * values are in tokens/enamel.css.
  * The picker dialog and the toast also have a small behaviour script,
  * components/enamel-components.js. These styles do not need it: a picker or
  * toast written by hand in HTML looks right without it, stopping one minimum
@@ -74,8 +76,20 @@
   --en-c-tile-glow: 8px;               /* how far a focused tile's soft glow fades out past its ring */
   --en-c-focus-stroke: 1px;            /* focused text on cream is drawn this much heavier, like semibold, without getting wider */
   --en-c-speckle-accent: 0.1;          /* how strong the page speckle's accent flecks are */
-  --en-c-rise: var(--en-lift);         /* how far a focused face rises; the lighter fallback sets it to nothing */
+  --en-c-rise: var(--en-focus-rise);   /* how far a focused face rises; the lighter fallback sets it to nothing */
+  --en-c-underside-spread: min(0px, var(--en-focus-underside) - 1px); /* none; with no underside, pulled in so that no accent shows at the corners */
   --en-c-satin-shadow: var(--en-satin-shadow); /* these three soft shadows are dropped by the lighter fallback */
+  --en-c-lift-shadow: var(--en-lift-shadow);
+  --en-c-press-shadow: var(--en-press-shadow);
+}
+
+/* The baseline look. Its values are tokens (tokens/enamel.css); these five
+   variables are worked out again here, so that they follow the look on any
+   element as well as on <html>. */
+[data-en-look="baseline"] {
+  --en-c-rise: var(--en-focus-rise);
+  --en-c-underside-spread: min(0px, var(--en-focus-underside) - 1px);
+  --en-c-satin-shadow: var(--en-satin-shadow);
   --en-c-lift-shadow: var(--en-lift-shadow);
   --en-c-press-shadow: var(--en-press-shadow);
 }
@@ -179,7 +193,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   align-items: center;
   gap: var(--en-space-icon);
   font-size: var(--en-text-small);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
   text-transform: uppercase;
   letter-spacing: var(--en-caps-tracking);
   color: var(--en-text-strong);
@@ -196,10 +210,10 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   background: var(--en-focus-fill);
   color: var(--en-focus-fill-ink);
   font-size: var(--en-c-glyph-text);
-  font-weight: 800;
+  font-weight: var(--en-weight-heavy);
   letter-spacing: 0;
   text-transform: none;
-  line-height: 1;
+  line-height: var(--en-line-height-tight);
 }
 .en-glyph--shoulder {
   width: var(--en-c-glyph-shoulder-width);
@@ -227,7 +241,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   background: none;
   color: var(--en-text);
   font-size: var(--en-text-small);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
   text-transform: uppercase;
   letter-spacing: var(--en-caps-tracking);
   overflow-wrap: anywhere;
@@ -320,7 +334,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   min-width: 0;
   color: var(--en-text-strong);
   font-size: var(--en-text-small);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
   animation: en-fade-in var(--en-motion-fast) var(--en-ease-enter);
 }
 .en-row__message:empty { display: none; }
@@ -370,7 +384,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   box-shadow: var(--en-satin-edge), var(--en-c-satin-shadow);
   color: var(--en-text-muted);
   font-size: var(--en-text-caps);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
   text-transform: uppercase;
   letter-spacing: var(--en-caps-tracking);
 }
@@ -397,7 +411,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 .en-tile:is(:focus-visible, [data-focused="true"]) .en-tile__frame { box-shadow: none; }
 .en-tile:is(:focus-visible, [data-focused="true"])::after {
   outline-color: var(--en-focus-ring);
-  box-shadow: 0 0 var(--en-c-tile-glow) calc(var(--en-focus-ring-offset) + var(--en-focus-ring-width)) var(--en-accent-glow);
+  box-shadow: 0 0 var(--en-c-tile-glow) calc(var(--en-focus-ring-offset) + var(--en-focus-ring-width)) color-mix(in srgb, var(--en-accent-glow) var(--en-focus-glow), transparent);
   transition: none;
   animation: en-ring-in var(--en-motion-ring) var(--en-ease-standard),
              en-focus-pulse var(--en-pulse-duration) var(--en-ease-pulse)
@@ -458,12 +472,12 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   background-image: none;
   color: var(--en-focus-fill-ink);
   -webkit-text-stroke-width: var(--en-c-focus-stroke); /* in the text's own colour: semibold in look, never wider */
-  box-shadow: 0 var(--en-focus-underside) 0 var(--en-focus-ring), var(--en-c-lift-shadow);
+  box-shadow: 0 var(--en-focus-underside) 0 var(--en-c-underside-spread) var(--en-focus-ring), var(--en-c-lift-shadow);
   transform: translateY(calc(-1 * var(--en-c-rise)));
   transition-duration: var(--en-motion-medium);
 }
 .en-button:not(:disabled):is(:active, [data-pressed="true"]) {
-  background-color: var(--en-cream-pressed);
+  background-color: var(--en-focus-fill-pressed);
   background-image: none;
   color: var(--en-focus-fill-ink);
   box-shadow: var(--en-c-press-shadow);
@@ -492,7 +506,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   height: var(--en-c-toggle-thumb);
   margin-left: 0;
   border-radius: var(--en-radius-pill);
-  background: var(--en-cream);
+  background: var(--en-toggle-knob);
   transition: margin-left var(--en-motion-medium) var(--en-ease-standard),
               background-color var(--en-motion-medium) var(--en-ease-standard);
 }
@@ -535,12 +549,12 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 }
 .en-progress__head > :first-child {
   font-size: var(--en-text-small);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
   color: var(--en-text-strong);
 }
 .en-progress__head > :last-child:not(:first-child) {
   font-size: var(--en-text-caps);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
   text-transform: uppercase;
   letter-spacing: var(--en-caps-tracking);
   color: var(--en-accent);
@@ -691,7 +705,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   padding: var(--en-space-gap) var(--en-c-picker-inset);
   color: var(--en-text-strong);
   font-size: var(--en-text-heading);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
 }
 .en-picker__rows { display: flex; flex-direction: column; gap: var(--en-lift); }
 .en-picker__row {
@@ -727,14 +741,14 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   background: var(--en-focus-fill);
   color: var(--en-focus-fill-ink);
   -webkit-text-stroke-width: var(--en-c-focus-stroke); /* in the text's own colour: semibold in look, never wider */
-  box-shadow: 0 var(--en-focus-underside) 0 var(--en-focus-ring), var(--en-c-lift-shadow);
+  box-shadow: 0 var(--en-focus-underside) 0 var(--en-c-underside-spread) var(--en-focus-ring), var(--en-c-lift-shadow);
   transform: translateY(calc(-1 * var(--en-c-rise)));
   transition-duration: var(--en-motion-medium);
 }
 .en-picker__row:is(:focus-visible, [data-focused="true"]) .en-picker__desc,
 .en-picker__row:is(:focus-visible, [data-focused="true"]) .en-row__message { color: var(--en-focus-fill-ink); }
 .en-picker__row:is(:active, [data-pressed="true"]) {
-  background: var(--en-cream-pressed);
+  background: var(--en-focus-fill-pressed);
   color: var(--en-focus-fill-ink);
   box-shadow: var(--en-c-press-shadow);
   transform: translateY(0);
@@ -761,7 +775,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   background-color: var(--en-danger);
   color: var(--en-text-strong);
   -webkit-text-stroke-width: 0;
-  box-shadow: 0 var(--en-focus-underside) 0 var(--en-focus-ring), var(--en-c-lift-shadow);
+  box-shadow: 0 var(--en-focus-underside) 0 var(--en-c-underside-spread) var(--en-focus-ring), var(--en-c-lift-shadow);
   transform: translateY(calc(-1 * var(--en-c-rise)));
   transition-duration: var(--en-motion-medium);
 }
@@ -780,7 +794,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 .en-picker__row--destructive:is(:focus-visible, [data-focused="true"]) .en-row__message,
 .en-picker__row--destructive:is(:active, [data-pressed="true"]) .en-row__message {
   color: var(--en-text-strong);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
 }
 /* A message inside a focused or pressed destructive row: its error disc
    would vanish on the red face, so the disc turns white and its mark red.
@@ -854,7 +868,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   margin-bottom: var(--en-space-tight);
   color: var(--en-text-muted);
   font-size: var(--en-text-small);
-  font-weight: 400;
+  font-weight: var(--en-weight-regular);
 }
 
 /* m) Group band: the header of a group of list rows, with an icon, a name in
@@ -878,7 +892,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   box-shadow: var(--en-satin-edge), var(--en-c-satin-shadow);
   color: var(--en-text-strong);
   font-size: var(--en-text-caps);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
   overflow-wrap: anywhere;
 }
 .en-band--outline {
@@ -897,7 +911,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   margin-left: auto;
   color: var(--en-text-soft);
   font-size: var(--en-text-small);
-  font-weight: 400;
+  font-weight: var(--en-weight-regular);
 }
 
 /* n) Badge: a small tag on a row ("Movies") or after a tab's label ("Beta").
@@ -915,7 +929,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   background: var(--en-surface-control);
   color: var(--en-text-soft);
   font-size: var(--en-text-caps);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
   text-transform: uppercase;
   letter-spacing: var(--en-caps-tracking);
   overflow-wrap: anywhere;
@@ -969,8 +983,8 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   box-shadow: var(--en-satin-edge);
   color: var(--en-text-strong);
   font-size: var(--en-c-glyph-text);
-  font-weight: 800;
-  line-height: 1;
+  font-weight: var(--en-weight-heavy);
+  line-height: var(--en-line-height-tight);
 }
 
 /* p) Stat panel: one or two counts, each a large number with its word, and the
@@ -1009,7 +1023,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 .en-statpanel__number {
   color: var(--en-text-strong);
   font-size: var(--en-text-title);
-  font-weight: 700;
+  font-weight: var(--en-weight-bold);
 }
 .en-statpanel__path {
   color: var(--en-text-soft);
@@ -1050,6 +1064,38 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   mask-image: var(--en-speckle-page-accent);
   opacity: var(--en-c-speckle-accent);
   pointer-events: none;
+}
+
+/* s) Message: a block that stands on its own, outside any row, above a list or
+   filling an otherwise empty screen. Strong text on the raised surface, with
+   the corners of a row; a long message wraps. It never takes focus, never
+   blocks anything and uses no accent. The error message has the error mark of
+   a message in a row first (a red disc with a dark mark), so it is never told
+   by colour alone; its text is never red. The neutral message, for something
+   in progress, has no mark. Keep it on the page, empty, so screen readers hear
+   it politely when text is put in; while empty it takes no space. The mark's
+   box is one line tall, so its drawing sits in the middle of the first line. */
+.en-message {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--en-space-icon);
+  margin: 0;
+  padding: var(--en-space-gap) var(--en-space-inset);
+  border-radius: var(--en-radius-face);
+  background-color: var(--en-surface-raised);
+  background-image: var(--en-satin-light);
+  box-shadow: var(--en-satin-edge), var(--en-c-satin-shadow);
+  color: var(--en-text-strong);
+  font-size: var(--en-text-body);
+  line-height: var(--en-line-height);
+  overflow-wrap: anywhere;
+}
+.en-message:empty { display: none; }
+.en-message--error .en-icon {
+  height: calc(var(--en-line-height) * var(--en-text-body));
+  color: var(--en-danger);
+  stroke: var(--en-focus-fill-ink);
 }
 
 /*

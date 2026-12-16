@@ -2,7 +2,9 @@
 
 Enamel is a design system for controller-first apps that feel at home in Steam's Gaming Mode: Steam's own baseline with one accent colour on top, like a thin coat of enamel over steel. It is the shared set of tokens and rules those apps use for their look. Coral is the default accent.
 
-Tokens live in `tokens/enamel.css`. Components live in `components/enamel-components.css`, with one small behaviour script, `components/enamel-components.js`, for the picker dialog and the toast. The style guide has six pages: `docs/overview.html` (overview), `docs/index.html` (token reference), `docs/components.html` (components), `docs/motion.html` (motion), `docs/resize.html` (every component in frames that resize, and at fixed widths) and `docs/artwork.html` (the app artwork kit, see "App artwork" below).
+Tokens live in `tokens/enamel.css`. Components live in `components/enamel-components.css`, with one small behaviour script, `components/enamel-components.js`, for the picker dialog and the toast. The style guide has eight pages: `docs/overview.html` (overview), `docs/how-to-read.html` (how to read the guide, with the glossary below), `docs/getting-started.html` (getting started), `docs/index.html` (token reference), `docs/components.html` (components), `docs/motion.html` (motion), `docs/resize.html` (every component in frames that resize, and at fixed widths) and `docs/artwork.html` (the app artwork kit, see "App artwork" below).
+
+For designing screens in Penpot, the "Enamel - Design System" file holds the same tokens and every component Penpot can draw, laid out like the style guide; [docs/penpot.md](docs/penpot.md) describes it, with every difference from the code.
 
 Licence: MIT (see `LICENSE` and `NOTICE.md`); the Enamel and Kettle names and the Kettle wordmark are not covered.
 
@@ -62,6 +64,8 @@ A size in rem grows with the user's text size and a size in px does not (see "Sc
 | `--en-sunken` | `inset 0 1px 4px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.08)` | Enamel |
 | `--en-focus-underside` | `4px` | Enamel |
 | `--en-lift` | `4px` | Enamel |
+| `--en-focus-rise` | `var(--en-lift)` (= `4px`) | Enamel |
+| `--en-focus-glow` | `100%` | Enamel |
 | `--en-speckle-fill` | `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='32'%3E%3Cg fill='none' stroke='%23F2EBDA' stroke-linecap='round'%3E%3Cpath stroke-width='1' stroke-opacity='0.9' d='M46.4 21.2h0M85.6 6.3h0M125.3 15.8h0M122.8 14.7h0M67.7 8.1h0M177.1 10.4h0M172.8 25.2h0M221.7 30.2h0M60.0 7.6h0M188.1 18.4h0M51.7 21.7h0M223.6 26.7h0M55.3 9.6h0M1.7 31.2h0M1.7 -0.8h0M56.4 23.3h0M137.7 19.0h0M134.8 26.4h0M153.6 9.7h0M29.4 15.3h0M236.3 4.6h0M175.1 20.2h0M41.0 6.6h0M175.7 14.0h0M104.2 15.4h0M25.9 22.5h0M150.6 17.1h0M86.9 26.0h0M210.9 17.4h0M22.7 4.7h0M39.0 2.5h0M166.0 17.4h0M52.2 29.1h0M161.2 25.3h0M209.4 21.8h0M134.9 31.5h0M134.9 -0.5h0M34.0 22.1h0M226.4 15.3h0M209.2 5.8h0M106.6 8.7h0M101.6 22.5h0M36.7 10.8h0M216.6 9.6h0M32.3 31.8h0M32.3 -0.2h0M138.5 0.6h0M138.5 32.6h0'/%3E%3Cpath stroke-width='1.5' stroke-opacity='0.9' d='M146.3 4.7h0M41.7 23.6h0M167.0 13.6h0M131.7 17.9h0M117.5 3.2h0M196.8 24.7h0M108.0 12.9h0M156.3 15.1h0M106.3 28.0h0M231.7 4.8h0M44.1 25.1h0M245.2 23.4h0M76.0 1.9h0M211.8 29.8h0M194.2 23.6h0M249.0 16.8h0M238.1 8.4h0M19.6 26.9h0M178.9 25.5h0M33.4 9.6h0M150.3 2.1h0M84.1 19.3h0M239.8 23.0h0M101.5 13.1h0M131.3 23.7h0M254.9 0.4h0M254.9 32.4h0M-1.1 0.4h0M-1.1 32.4h0'/%3E%3Cpath stroke-width='2' stroke-opacity='0.9' d='M236.9 25.7h0M11.7 8.2h0M70.0 6.9h0M41.6 4.4h0M173.0 14.0h0M27.4 27.0h0M213.8 8.3h0M212.4 24.8h0'/%3E%3C/g%3E%3C/svg%3E")` | Enamel |
 | `--en-speckle-page` | `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cg fill='none' stroke='%23F2EBDA' stroke-linecap='round'%3E%3Cpath stroke-width='1' stroke-opacity='0.06' d='M92.3 431.6h0M395.8 78.1h0M324.0 157.9h0M23.5 76.7h0M416.6 86.2h0M71.1 116.8h0M260.2 303.4h0M417.2 486.3h0M76.7 213.2h0M500.8 38.4h0M19.5 396.0h0M568.5 504.9h0M323.4 360.5h0M274.3 192.9h0M51.3 231.3h0M140.9 222.6h0M513.5 448.5h0M151.8 621.5h0M20.6 443.2h0M429.5 584.6h0M254.1 135.3h0M240.0 197.9h0M203.4 308.6h0M574.2 575.3h0M351.0 187.0h0M462.2 624.2h0M172.3 64.1h0M307.7 622.7h0M452.1 223.6h0M199.2 469.7h0M126.5 554.1h0M21.4 416.4h0M477.3 403.7h0M571.1 49.3h0M568.1 41.4h0M559.2 538.9h0M43.7 600.7h0M302.3 266.0h0M345.3 48.0h0M583.0 519.2h0M533.6 29.3h0M178.6 338.8h0M255.9 215.6h0M372.7 260.9h0M148.7 66.5h0M150.1 427.2h0M188.2 603.9h0M226.0 562.7h0M385.3 224.1h0M475.7 219.1h0M177.5 540.8h0M25.1 605.3h0M311.3 331.8h0M416.4 326.6h0M17.0 104.6h0M552.7 347.0h0M494.8 606.6h0M226.1 338.2h0M368.0 478.8h0M9.0 519.5h0M317.6 290.8h0M65.5 411.1h0M35.8 245.5h0M111.0 265.2h0M268.6 0.5h0M268.6 640.5h0M217.4 388.5h0M548.6 322.2h0M459.7 255.7h0M370.8 62.1h0M55.1 604.8h0'/%3E%3Cpath stroke-width='1.5' stroke-opacity='0.08' d='M334.7 114.8h0M374.3 177.4h0M608.7 578.3h0M469.7 218.7h0M542.7 218.2h0M30.9 407.8h0M399.5 564.4h0M288.7 268.4h0M444.7 355.9h0M154.1 166.8h0M346.8 183.8h0M57.3 310.5h0M306.6 110.7h0M512.6 391.1h0M358.7 581.3h0M551.6 428.8h0M65.2 247.5h0M245.5 380.1h0M231.8 584.0h0M280.7 273.5h0M181.3 324.4h0M497.0 490.4h0M270.3 604.0h0M200.6 585.9h0M202.8 423.4h0M117.9 89.8h0M414.7 248.2h0M578.2 353.6h0M575.5 189.1h0M453.9 204.0h0M348.8 6.8h0M138.1 364.3h0M366.1 631.0h0M563.7 538.1h0M323.2 604.3h0M258.3 297.6h0M38.4 100.7h0M23.9 172.1h0M526.5 109.6h0M453.6 65.5h0M21.9 583.5h0M48.8 338.0h0M332.7 163.9h0M363.7 288.6h0'/%3E%3Cpath stroke-width='2.5' stroke-opacity='0.1' d='M214.8 78.3h0M2.1 287.9h0M642.1 287.9h0M574.8 599.3h0M533.0 536.3h0M419.9 587.4h0M93.8 201.3h0M487.9 220.6h0M41.0 515.3h0M145.8 463.8h0M195.8 565.8h0M383.6 529.9h0M340.0 266.5h0M549.6 611.3h0M402.7 267.0h0'/%3E%3C/g%3E%3C/svg%3E")` | Enamel |
 | `--en-speckle-page-accent` | `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='704' height='704'%3E%3Cg fill='none' stroke='%23000000' stroke-linecap='round'%3E%3Cpath stroke-width='1.5' stroke-opacity='1' d='M255.2 35.3h0M231.3 428.3h0M648.9 316.2h0M93.3 298.8h0M499.7 361.5h0M564.8 173.4h0M28.7 461.8h0M703.7 694.0h0M-0.3 694.0h0M11.9 681.8h0M225.7 336.4h0M440.0 22.8h0M2.9 451.0h0M436.3 127.4h0M48.2 479.7h0'/%3E%3Cpath stroke-width='2.5' stroke-opacity='1' d='M608.2 324.7h0M411.1 489.4h0M352.8 16.9h0M302.9 169.1h0M109.9 333.1h0M342.5 236.1h0'/%3E%3C/g%3E%3C/svg%3E")` | Enamel |
@@ -83,6 +87,8 @@ A size in rem grows with the user's text size and a size in px does not (see "Sc
 | `--en-focus-ring-offset` | `4px` | Enamel |
 | `--en-focus-fill` | `var(--en-cream)` (= `#F2EBDA`) | Enamel |
 | `--en-focus-fill-ink` | `var(--en-grey-7)` (= `#0E141B`) | Enamel |
+| `--en-focus-fill-pressed` | `var(--en-cream-pressed)` (= `#E6DDC8`) | Enamel |
+| `--en-toggle-knob` | `var(--en-cream)` (= `#F2EBDA`) | Enamel |
 | `--en-success` | `var(--en-green)` (= `#59BF40`) | Enamel |
 | `--en-warning` | `var(--en-yellow)` (= `#FFC82C`) | Enamel |
 | `--en-danger` | `var(--en-red)` (= `#D94126`) | Enamel |
@@ -93,6 +99,10 @@ A size in rem grows with the user's text size and a size in px does not (see "Sc
 | `--en-text-small` | `clamp(1.16667rem, 0.77778rem + 0.38889vw, 1.4rem)` | Steam baseline |
 | `--en-text-caps` | `clamp(1.0625rem, 0.70833rem + 0.35417vw, 1.275rem)` | Steam baseline |
 | `--en-caps-tracking` | `0.06em` | Enamel |
+| `--en-weight-regular` | `400` | Enamel |
+| `--en-weight-bold` | `700` | Enamel |
+| `--en-weight-heavy` | `800` | Enamel |
+| `--en-line-height-tight` | `1` | Enamel |
 | `--en-space-gutter` | `clamp(2.25rem, 1.5rem + 0.75vw, 2.7rem)` | Steam baseline |
 | `--en-space-gutter-grid` | `clamp(3rem, 2rem + 1vw, 3.6rem)` | Steam baseline |
 | `--en-space-inset` | `clamp(1.25rem, 0.83333rem + 0.41667vw, 1.5rem)` | Steam baseline |
@@ -123,6 +133,30 @@ A size in rem grows with the user's text size and a size in px does not (see "Sc
 | `--en-pulse-duration` | `1.2s` | Steam baseline |
 | `--en-pulse-count` | `4` | Enamel |
 | `--en-pulse-min` | `0.4` | Steam baseline |
+
+### The baseline look
+
+What `data-en-look="baseline"` changes (see "Looks" below). Every other token has the value above in both looks.
+
+| Token | Value in the baseline look |
+| --- | --- |
+| `--en-radius-face` | `var(--en-radius)` (= `2px`) |
+| `--en-radius-panel` | `var(--en-radius)` (= `2px`) |
+| `--en-satin-light` | `none` |
+| `--en-satin-edge` | `0 0 transparent` |
+| `--en-satin-shadow` | `0 0 transparent` |
+| `--en-lift-shadow` | `0 0 transparent` |
+| `--en-press-shadow` | `0 0 transparent` |
+| `--en-sunken` | `0 0 transparent` |
+| `--en-focus-underside` | `0px` |
+| `--en-focus-rise` | `0px` |
+| `--en-focus-glow` | `0%` |
+| `--en-speckle-fill` | `none` |
+| `--en-speckle-page` | `none` |
+| `--en-speckle-page-accent` | `linear-gradient(transparent, transparent)` |
+| `--en-focus-fill` | `#FFFFFF` |
+| `--en-focus-fill-pressed` | `var(--en-grey-1)` (= `#DCDEDF`) |
+| `--en-toggle-knob` | `#FFFFFF` |
 <!-- enamel-tokens:end -->
 
 ## Part 2: Rules
@@ -290,6 +324,12 @@ Link `tokens/enamel.css`, then `components/enamel-components.css`. For the picke
 - Use it for one plain line of neutral information under other content ("12 files in Films look like episodes."). It never blocks anything and never goes inside a row; to say why a row can't be chosen, use a message in a row. Notes that follow each other stack `--en-c-note-gap` apart; keep them in a box of their own with no gap, since a parent's gap would add to it. A long note wraps.
 - Motion: none.
 
+### Message
+- Classes: `.en-message` (with `role="status"` and `aria-live="polite"`), and `.en-message--error` on the same element for an error, holding a `.en-icon` (the error mark of a message in a row, `aria-hidden="true"`) first and then the text. A neutral message has no mark.
+- State: empty while there is nothing to say; the text, and the error's mark, inside it while it shows. It never takes focus.
+- Use it for a message that stands on its own, outside any row: above a list, or filling an otherwise empty screen. The error message says something went wrong ("Couldn't search Internal storage for folders."); the neutral one is optional, for something in progress ("Rescanning…"). It is strong text on the raised surface, with the corners of a row, and uses no accent. The error is never shown by colour alone: it has the error mark, a red disc with a dark mark in the middle of the first line, and its text is never red. Keep the element on the page, empty, and put the text in it when it should show, so screen readers read it politely when it appears; while it is empty it takes no space. It stays until the problem is gone, never blocks anything and a long message wraps. To say why one row can't be chosen, use a message in a row; for a short message about something that just happened, a toast.
+- Motion: none.
+
 ### Page speckle
 - Classes: `.en-speckle`, on an empty area of the page ground.
 - State: none.
@@ -337,6 +377,7 @@ Anything that holds text uses a minimum height, never a fixed one, so wrapped te
 **The grid unit.** Every size is a multiple of 4 in its own unit: 0.25rem if it grows with text, 4px if it does not. Both are 4px at the default text size. Round up when unsure. `tools/check_guide.py` enforces this. The exceptions, each for a clear reason:
 - hairlines of 1 or 2px (rims, lips and edges), including Steam's `--en-radius`;
 - pills (999px);
+- the 2px corners of the baseline look, which are the baseline's own corner size and are never rounded;
 - speckle dots and their spacing;
 - ratios (line height, letter spacing, focus growth) and durations;
 - text sizes, which keep Steam's sizes;
@@ -356,6 +397,23 @@ Components move on their own; apps add no motion CSS. Only things that can be pr
 - **Full motion** is forced with `data-en-motion="full"` on `<html>`, whatever the device asks for. Use it only when the app has its own motion setting and the user chose full motion there.
 - Without the attribute, Enamel follows the device.
 
+## Looks
+
+Enamel has two looks. The **Enamel look** is the default: its own material, with satin, rims, soft shadows, speckle, a cream focus fill on an accent underside, rounded corners and a lift. The **baseline look** is the plain, flat and quiet style Enamel was built on, for an app, or a person using it, that wants one.
+
+- **Switch it on:** `data-en-look="baseline"` on `<html>`. It also works on any element, for everything inside it; nothing inside it can switch back. Without the attribute, or with `data-en-look="enamel"`, the Enamel look applies.
+- **What changes:**
+  - Surfaces are flat: no satin, rim, lip or soft shadow, and a progress track is plain.
+  - No speckle, on the page or in a progress fill.
+  - Focus on buttons and picker rows is a plain white fill with dark text and no accent underside; pressed, it turns light grey. The hint bar's glyphs, which use the focus fill, and the knob of a toggle that is off turn white too. A focused destructive row keeps its red face, without the underside.
+  - Nothing rises or drops.
+  - A focused tile keeps its ring and its growth, and loses its glow.
+  - Corners are 2px. Pills and round marks stay round, and the L1 and R1 glyphs keep their 4px corners.
+- **What stays the same:** the accent, every other colour, every size, motion and reduced motion, and the lighter fallback. The lighter fallback only drops what the baseline look has already dropped, so the two together look the same as the baseline look alone.
+- **Every difference is a token.** The table "The baseline look" in Part 1 lists them, and `tokens/enamel.css` gives them in one rule after the `:root` block. The rise and drop of a pressed face is held by `--en-focus-rise`: at 0 there is nothing left to move. Nothing is left that a token can't hold; five component variables (`--en-c-rise`, `--en-c-underside-spread` and the three soft shadows) are only worked out from these tokens, and are set again wherever the look is switched on.
+- **The rules in Part 2 describe the Enamel look.** Where they mention cream, the underside or satin, the baseline look has what is listed here instead; all the others hold in both.
+- **In an app's own layout,** use the tokens and the look follows by itself. Never hard-code a value for one look.
+
 ## App artwork
 
 Every Enamelware app's Steam library artwork comes from the app artwork kit, so the apps match each other and Enamel. `python3 tools/build_artwork.py path/to/artwork.json` reads one app's inputs file and writes five PNGs into the folder it names. The App artwork page shows them for an invented example app.
@@ -372,4 +430,97 @@ The accent is a slot. Components use only the active accent: `--en-accent`, `--e
 
 - **Select one:** set `data-en-accent="<name>"` on `<html>` for the whole page, or on any element for everything inside it. Without the attribute, the default accent applies. The glow and the focus ring are calculated from the active accent wherever the attribute is set.
 - **Add one:** add the two values to Group B of `tokens/enamel.css`, add a `[data-en-accent="<name>"]` rule that points `--en-accent` and `--en-accent-ink` at them, then run `python3 tools/check_guide.py`. The accent check must pass: the accent needs 4.5:1 on `--en-surface-page` and `--en-surface-raised` and 3:1 on `--en-surface-control`; its ink needs 4.5:1 on the accent; and it must be at least 25 (CIE76 Delta E) away from `--en-green`, `--en-yellow` and `--en-red`.
+- **Set one from outside,** without editing Enamel: a project gives the accent and its ink in its own styles, loaded after `tokens/enamel.css`. The glow, the focus ring and the fills follow, in both looks.
+
+  ```css
+  :root { --en-accent: #7FB7E6; --en-accent-ink: #10243A; }
+  ```
+
+  For a part of the page only, the same two values go in a `[data-en-accent="<name>"]` rule, with a name Enamel doesn't use, and that part gets the attribute: `[data-en-accent="plum"] { --en-accent: #D9A0E8; --en-accent-ink: #2A1033; }`. Without the attribute, an element that sets the two values keeps the page's glow and focus ring.
+- **Check any accent:** `python3 tools/check_accent.py 7FB7E6 10243A` (the accent, then its ink) runs the same accent check and says in plain words what passed, what failed and by how much. An accent set from outside must pass it too.
 - Components never name a specific accent.
+
+## Glossary
+
+Every term, value format and label the style guide uses, in plain words.
+
+<!-- enamel-glossary:start (generated by tools/build_design_md.py from docs/glossary.json, do not edit by hand) -->
+_Generated, do not edit by hand. Change `docs/glossary.json`, then run `python3 tools/build_design_md.py`._
+
+The same glossary is the style guide's "How to read this guide" page. 60 terms in 5 groups, each in alphabetical order; the values in the examples are read from the tokens.
+
+### Value formats
+
+- **4px grid rule**: Every size is a multiple of 4: 4px for a size that stays the same, and 0.25rem for one that grows with the user's text size. Both are 4px at the normal text size. A few sizes are exceptions, each for a clear reason: thin lines and small corners of 1 or 2px, pill shapes, the speckle, text sizes, values matched to Steam, which are never rounded, and the growing part of a growing size. _Example:_ `--en-space-tight` is `0.25rem` and `--en-size-target` is `44px`: both are multiples of 4. _In the guide:_ [Token reference, Rules](docs/index.html#rules), [Overview, Rules](docs/overview.html#rules).
+- **Breaking (a change log label)**: A version marked breaking renames or removes something apps use. Its entry in the change log says what each app must change before it updates. See version number. _Example:_ The newest version marked breaking is 0.7.0. _In the guide:_ [Getting started, Pinning a version](docs/getting-started.html#pinning-a-version).
+- **clamp(...) and vw**: A size that grows a little on wide pages. clamp(...) holds three parts: the smallest size, how it grows, and the largest size. vw is a hundredth of the page's width, which is what makes it grow. Enamel's growing sizes start to grow on a page 100rem wide and are a fifth bigger at 160rem. See scaling to the page. _Example:_ `--en-space-gutter` is `clamp(2.25rem, 1.5rem + 0.75vw, 2.7rem)`. _In the guide:_ [Token reference, Type](docs/index.html#type), [Token reference, Spacing and sizes](docs/index.html#spacing).
+- **color-mix(...)**: A colour worked out from two others, mixed in a given share. Enamel uses it so that a colour follows the accent by itself. The word transparent, here and in other values, means no colour at all: fully see-through. _Example:_ `--en-accent-glow` is `color-mix(in srgb, var(--en-accent) 42%, transparent)`: part accent, part see-through. _In the guide:_ [Token reference, Colour](docs/index.html#colour).
+- **Contrast ratio**: How much lighter one colour is than another, from 1:1 (the same) to 21:1 (white on black). Text needs at least 4.5:1 against what is behind it. Icons, fills and focus rings need at least 3:1. _Example:_ `--en-text` on `--en-surface-page` is 13.71:1. _In the guide:_ [Token reference, Colour](docs/index.html#colour), [Token reference, Accents](docs/index.html#accents).
+- **cubic-bezier(...)**: A curve that says how a movement speeds up and slows down. Its four numbers draw the curve. A curve can also have a name: ease-in-out starts slowly and ends slowly. _Example:_ `--en-ease-standard` is `cubic-bezier(0.16, 0.86, 0.43, 0.99)`, and `--en-ease-pulse` is `ease-in-out`. _In the guide:_ [Token reference, Motion](docs/index.html#motion), [Motion, Motion tokens](docs/motion.html#tokens).
+- **Docs (a change log label)**: A version marked docs changes only the explanations: the style guide and the documents. Nothing apps use looks or works differently, and apps need to change nothing. See version number. _Example:_ The newest version marked docs is 0.18.0. _In the guide:_ [Getting started, Pinning a version](docs/getting-started.html#pinning-a-version).
+- **em**: A size measured against the text it belongs to: 1em is the size of that text. Enamel uses it for the space between letters, so the space grows with the letters. _Example:_ `--en-caps-tracking` is `0.06em`. _In the guide:_ [Token reference, Type](docs/index.html#type).
+- **Feature (a change log label)**: A version marked feature adds something new for apps to use, and changes nothing they already use. See version number. _Example:_ The newest version marked feature is 0.20.0. _In the guide:_ [Getting started, Pinning a version](docs/getting-started.html#pinning-a-version).
+- **linear-gradient(...) and deg**: A colour that changes gradually from one to another across a surface. Its first part is the direction, in degrees (deg): 180deg runs from top to bottom. _Example:_ `--en-satin-light` is `linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 60%)`: a faint light at the top that fades out. _In the guide:_ [Token reference, Satin, lift and speckle](docs/index.html#satin).
+- **ms and s**: Milliseconds and seconds, for how long a movement takes. 1000ms is one second. _Example:_ `--en-motion-fast` is `100ms`, and `--en-pulse-duration` is `1.2s`. _In the guide:_ [Token reference, Motion](docs/index.html#motion), [Motion, Motion tokens](docs/motion.html#tokens).
+- **% (percent)**: A share of something, out of 100. Enamel uses it for how strong a mix is and for the interface size. _Example:_ `--en-root-size` is `100%`: everything at its normal size. _In the guide:_ [Token reference, Spacing and sizes](docs/index.html#spacing), [Token reference, Colour](docs/index.html#colour).
+- **px**: Pixels: a size that stays the same when the user's text size changes. Enamel uses it for lines, corners, shadows and the focus ring. _Example:_ `--en-focus-ring-width` is `4px`. _In the guide:_ [Token reference](docs/index.html), [Token reference, Focus](docs/index.html#focus).
+- **rem**: A size that grows with the user's text size. 1rem is that text size: 16px, unless the user changes it. Enamel uses it for text, rows and the space between blocks of text. _Example:_ `--en-size-row` is `4rem`, which is 64px at the normal text size. _In the guide:_ [Token reference](docs/index.html), [Token reference, Spacing and sizes](docs/index.html#spacing).
+- **rgba(...)**: A colour written as four numbers: red, green and blue, each from 0 (none) to 255 (full), then how solid it is, from 0 (see-through) to 1 (solid). _Example:_ `--en-press-shadow` is `0 1px 4px rgba(0, 0, 0, 0.3)`, a soft shadow in see-through black. _In the guide:_ [Token reference, Satin, lift and speckle](docs/index.html#satin).
+- **#RRGGBB**: A colour written as three pairs of digits or letters, for red, green and blue, each from 00 (none) to FF (full). A fourth pair, as in #RRGGBBAA, says how solid the colour is, from 00 (see-through) to FF (solid). _Example:_ `--en-cream` is `#F2EBDA`. `--en-shadow-1` is `0px 2px 2px 0px #0000003D`, a see-through black. _In the guide:_ [Token reference, Colour](docs/index.html#colour), [Token reference, Shadows](docs/index.html#shadows).
+- **Version number**: Three numbers that name one release of Enamel. The first changes for a big step, the middle one when something is added or changed, and the last one for a small fix. Each version has an entry in the change log, the file CHANGELOG.md, that says what changed and what apps must do. The entry's label says what kind of change it is: visual, breaking, feature or docs. _Example:_ This guide is version 0.20.0; the version is also at the top of the menu. _In the guide:_ [Token reference](docs/index.html), [Getting started, Pinning a version](docs/getting-started.html#pinning-a-version).
+- **Visual (a change log label)**: A version marked visual changes how something looks or moves. Apps show the change once they update. See version number. _Example:_ The newest version marked visual is 0.19.0. _In the guide:_ [Getting started, Pinning a version](docs/getting-started.html#pinning-a-version).
+
+### Token words
+
+- **Accent**: The one colour Enamel adds to the greys. It marks the focus, what is selected or on, and how far something has got. It is coral by default, and an app can choose another. _Example:_ `--en-accent` is `#EE8A72`. _In the guide:_ [Token reference, Colour](docs/index.html#colour), [Token reference, Accents](docs/index.html#accents).
+- **Cream**: Enamel's warm off-white. A focused button or picker row is filled with it. It is a neutral colour, never a second accent. _Example:_ `--en-cream` is `#F2EBDA`. _In the guide:_ [Token reference, Colour](docs/index.html#colour), [Token reference, Focus](docs/index.html#focus).
+- **Enamel (a source label)**: A value that is Enamel's own choice, not matched to anything else. _Example:_ `--en-cream` is labelled Enamel. _In the guide:_ [Token reference](docs/index.html).
+- **--en- (the prefix)**: Every Enamel token name starts with --en-, so it can't be mixed up with an app's own names. _Example:_ `--en-surface-page`, `--en-accent` and `--en-motion-fast` are three of Enamel's 97 tokens. _In the guide:_ [Token reference](docs/index.html).
+- **Ink**: The colour of text and marks drawn on the accent, chosen so they stay easy to read on it. _Example:_ `--en-accent-ink` is `#0E141B`, at 7.50:1 on the accent. _In the guide:_ [Token reference, Colour](docs/index.html#colour), [Token reference, Accents](docs/index.html#accents).
+- **Semantic token**: A token named for its job, such as the page's background, not for its colour. Apps use these, so a colour can change without renaming anything. _Example:_ `--en-surface-page` is `var(--en-grey-7)`, which is `#0E141B`. _In the guide:_ [Token reference, Surfaces and text](docs/index.html#surfaces), [Token reference, Rules](docs/index.html#rules).
+- **Status colours**: Green, yellow and red, kept for success, warning and error only, so they always mean the same thing. _Example:_ `--en-success` is `#59BF40`, `--en-warning` is `#FFC82C` and `--en-danger` is `#D94126`. _In the guide:_ [Token reference, Colour](docs/index.html#colour).
+- **Steam baseline (a source label)**: A value designed to match Steam's Gaming Mode, so Enamel apps sit naturally beside it. Enamel is not affiliated with Valve. _Example:_ `--en-motion-medium` is `200ms`, labelled Steam baseline. _In the guide:_ [Token reference](docs/index.html), [Motion, Motion tokens](docs/motion.html#tokens).
+- **Token**: A named value, such as a colour or a size, that apps use instead of writing the value itself. Change the token, and everything that uses it follows. A token's value can point to another token, written var(--en-name). _Example:_ `--en-space-gap` is `0.75rem`. _In the guide:_ [Token reference](docs/index.html), [Overview](docs/overview.html).
+
+### States and switches
+
+- **aria-current**: An attribute that marks where the user is now: the current page in a menu, or the current choice in a picker. _Example:_ `aria-current="page"` marks the current page's item in the style guide's menu. _In the guide:_ [Components, Side menu](docs/components.html#menu), [Components, Picker dialog](docs/components.html#picker).
+- **aria-pressed**: An attribute that says whether an on or off switch is on: "true" for on, "false" for off. _Example:_ `aria-pressed="true"` on a `.en-toggle` that is on. _In the guide:_ [Components, Toggle](docs/components.html#toggle).
+- **aria-selected**: An attribute that marks the selected tab in a set of tabs. _Example:_ `aria-selected="true"` is on the chosen tab of each switch at the bottom of the menu. _In the guide:_ [Components, Tabs](docs/components.html#tabs).
+- **Attribute**: A name and a value written inside an HTML tag, the code a web page is made of. Enamel reads attributes to know an element's state, such as whether it is on or has the focus. _Example:_ In `<button class="en-toggle" aria-pressed="true">`, the attribute `aria-pressed` has the value "true". _In the guide:_ [Components](docs/components.html).
+- **data-en-accent**: An attribute that chooses the accent by name, for the whole page or for one part of it. Without it, the default accent applies. _Example:_ Enamel's named accents are Coral (the default) and Sage. _In the guide:_ [Token reference, Accents](docs/index.html#accents), [Getting started, Accent, motion and look](docs/getting-started.html#accent-motion-and-look).
+- **data-en-look**: An attribute that chooses the look: "baseline" for the flat, plain look, or "enamel" for Enamel's own look, which is the default. _Example:_ `data-en-look="baseline"` changes 17 tokens. _In the guide:_ [Token reference, Baseline look](docs/index.html#looks), [Overview, Baseline look](docs/overview.html#looks).
+- **data-en-motion**: An attribute that sets reduced motion ("reduced") or full motion ("full"), whatever the device asks for. Without it, Enamel follows the device's setting. _Example:_ `data-en-motion="reduced"` is on the Motion page's last section. _In the guide:_ [Motion, Reduced motion](docs/motion.html#reduced), [Getting started, Accent, motion and look](docs/getting-started.html#accent-motion-and-look).
+- **data-focused**: An attribute an app sets to "true" on the element that has the focus, when the app moves the focus itself, for example with a controller. It looks exactly like focus-visible. _Example:_ Every focused example on the Components page has `data-focused="true"`. _In the guide:_ [Components](docs/components.html), [Getting started, Marking focus](docs/getting-started.html#marking-focus).
+- **disabled**: An attribute on a button that can't be used right now. The button is drawn faint and can't be pressed. _Example:_ `<button class="en-button" disabled>Remove</button>`, the Disabled example on the Components page. _In the guide:_ [Components, Button](docs/components.html#button).
+- **Focus**: The one element that the next press acts on. Enamel draws it so it is always easy to see, and only one element shows it at a time. _Example:_ A focused tile's ring is `--en-focus-ring-width` wide: `4px`. _In the guide:_ [Overview, Focus](docs/overview.html#focus), [Token reference, Focus](docs/index.html#focus).
+- **focus-visible**: The browser's own sign that an element has the focus from a keyboard or a controller, not from a tap or a click. Enamel draws it and data-focused the same way. _Example:_ `.en-tab:focus-visible` draws a tab's ring, for keyboard use only. _In the guide:_ [Components, Tabs](docs/components.html#tabs), [Getting started, Marking focus](docs/getting-started.html#marking-focus).
+- **Lighter fallback**: A lighter way to draw Enamel, for devices that stutter: no soft shadows and no lift and press movement. Everything else stays. `data-en-lighter="true"` turns it on. _Example:_ The Lighter fallback switch at the bottom of the menu. _In the guide:_ [Components, Lighter fallback](docs/components.html#lighter).
+- **Reduced motion**: A setting for people who prefer less movement. Nothing grows, slides or breathes, and changes are instant; colours still fade. The focus is just as easy to see. _Example:_ In reduced motion, colours still fade over `--en-motion-fast`, `100ms`. _In the guide:_ [Motion, Reduced motion](docs/motion.html#reduced), [Overview, Rules](docs/overview.html#rules).
+
+### Layout and scaling
+
+- **Gap**: The space between items next to each other, such as the rows in a list. _Example:_ `--en-space-gap` is `0.75rem`. _In the guide:_ [Token reference, Spacing and sizes](docs/index.html#spacing), [Overview, Space and shape](docs/overview.html#space).
+- **Gutter**: The space between the edge of the page and its content. _Example:_ `--en-space-gutter` is `clamp(2.25rem, 1.5rem + 0.75vw, 2.7rem)`. _In the guide:_ [Token reference, Spacing and sizes](docs/index.html#spacing), [Overview, Space and shape](docs/overview.html#space).
+- **Inset**: The space inside a box, between its edge and what it holds. _Example:_ `--en-space-inset` is `clamp(1.25rem, 0.83333rem + 0.41667vw, 1.5rem)`. _In the guide:_ [Token reference, Spacing and sizes](docs/index.html#spacing), [Overview, Space and shape](docs/overview.html#space).
+- **Pill**: A shape with fully round ends, as on the selected tab. Its corners are so large that any height gets round ends. _Example:_ `--en-radius-pill` is `999px`. _In the guide:_ [Token reference, Radius](docs/index.html#radius), [Overview, Space and shape](docs/overview.html#space).
+- **Scaling to the page**: Text and spacing grow a little on wide pages, by up to a fifth, so they keep their place on a big screen. Nothing reads the size of the screen or names a device: sizes follow the page's own width, with clamp(...) and vw. _Example:_ `--en-text-body` is `clamp(1.5rem, 1rem + 0.5vw, 1.8rem)`. _In the guide:_ [Token reference, Type](docs/index.html#type), [Token reference, Spacing and sizes](docs/index.html#spacing).
+- **User's text size**: The text size a person chooses in their browser or on their device. Sizes in rem grow with it, and sizes in px don't. Of each size, Enamel asks: should it grow when the text gets bigger? Text and rows do. Lines, corners and shadows don't. _Example:_ `--en-size-row` is `4rem` and grows; `--en-focus-ring-width` is `4px` and doesn't. _In the guide:_ [Token reference](docs/index.html), [Overview, Rules](docs/overview.html#rules).
+
+### Enamel's own words
+
+- **Destructive row**: A row for an action that closes, removes or deletes. It looks like the rows around it until it has the focus. Then it turns red and rises onto the underside. _Example:_ `.en-row--destructive` in a list, and `.en-picker__row--destructive` in a picker. _In the guide:_ [Components, Destructive row](docs/components.html#destructive).
+- **Glyph**: A small drawing of a controller button, such as A or B, in the hint bar. _Example:_ `.en-glyph` draws the A before "Resume" in the hint bar on the Components page. _In the guide:_ [Components, Hint bar](docs/components.html#hintbar).
+- **Hint bar**: The bar along the bottom of a screen that says what each controller button does. _Example:_ `.en-hintbar`, at least `--en-size-bar` tall: `3.75rem`. _In the guide:_ [Components, Hint bar](docs/components.html#hintbar).
+- **Lift and press**: A focused button rises a little, as if lifted. Pressed, it drops back down onto its underside. Only things that can be pressed move like this. _Example:_ A focused button rises `--en-lift`: `4px`. _In the guide:_ [Motion, Lift and press](docs/motion.html#press), [Token reference, Satin, lift and speckle](docs/index.html#satin).
+- **Lip**: A dark line, one pixel thick, just below a raised surface, part of its satin. _Example:_ The last part of `--en-satin-edge`. _In the guide:_ [Token reference, Satin, lift and speckle](docs/index.html#satin), [Token reference, Rules](docs/index.html#rules).
+- **Picker**: A panel of choices that opens over the screen: a list of actions, a list to choose one from, or a question with Cancel. _Example:_ `.en-picker`, in a `.en-dialog`. _In the guide:_ [Components, Picker dialog](docs/components.html#picker).
+- **Rim**: A faint light line, one pixel thick, around the edge of a raised surface, part of its satin. _Example:_ The first part of `--en-satin-edge`. _In the guide:_ [Token reference, Satin, lift and speckle](docs/index.html#satin), [Token reference, Rules](docs/index.html#rules).
+- **Row**: One item in a list, such as a film or a setting, as wide as the list. _Example:_ `.en-row`, at least `--en-size-row` tall: `4rem`. _In the guide:_ [Components, List row](docs/components.html#row).
+- **Satin**: Enamel's soft sheen on raised surfaces: a very faint light along the top, a rim, a lip and a short soft shadow. Satin, never gloss: nothing shines. _Example:_ `--en-satin-light` is the light along the top. _In the guide:_ [Token reference, Satin, lift and speckle](docs/index.html#satin).
+- **Shelf**: A row of tiles that scrolls sideways. _Example:_ `.en-shelf`. _In the guide:_ [Components, Tile](docs/components.html#tile).
+- **Speckle**: Very faint cream flecks, with the odd one in the accent, on empty parts of the page and in a progress fill. Nothing that can be selected is speckled. _Example:_ `.en-speckle` on an empty part of the page, drawn with `--en-speckle-page`. _In the guide:_ [Token reference, Satin, lift and speckle](docs/index.html#satin), [Components, Page speckle](docs/components.html#speckle).
+- **Tile**: A picture with a title under it, for one video on a shelf. _Example:_ `.en-tile`, and `.en-tile--large` for the one item a screen is about. _In the guide:_ [Components, Tile](docs/components.html#tile).
+- **Toast**: A short message that slides in at the bottom right, stays a few seconds and goes by itself. It never takes the focus. _Example:_ `.en-toast`, as in "Library updated: 3 new films" on the Components page. _In the guide:_ [Components, Toast](docs/components.html#toast).
+- **Underside**: The accent-coloured edge a focused button sits on, like the side of a raised key. It is coral with the default accent. _Example:_ `--en-focus-underside` is `4px`. _In the guide:_ [Token reference, Focus](docs/index.html#focus), [Components, Button](docs/components.html#button).
+<!-- enamel-glossary:end -->

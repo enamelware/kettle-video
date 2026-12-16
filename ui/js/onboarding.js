@@ -124,6 +124,7 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
   const stepEl = el.querySelector('[data-role="step"]');
   const titleEl = el.querySelector('[data-role="title"]');
   const introEl = el.querySelector('[data-role="intro"]');
+  const problemEl = el.querySelector('[data-role="problem"]');
   const lookingEl = el.querySelector('[data-role="looking"]');
   const groupsEl = el.querySelector('[data-role="groups"]');
   let open = false;
@@ -145,11 +146,17 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
   // one kind's folder is being changed from Settings, else null (onboarding).
   let change = null;
 
-  // The message inside a row: Enamel's error style with its mark. Empty
-  // while there is nothing to say, so it takes no space.
+  // An error in one of Enamel's messages, with its mark. Empty while there is
+  // nothing to say, so it takes no space.
+  function setError(message, text) {
+    if (text) message.replaceChildren(icon(ERROR_ICON), document.createTextNode(text));
+    else message.replaceChildren();
+  }
+
+  // The message inside a row.
   function showMessage(row, text) {
     const message = row.querySelector(".en-row__message");
-    message.replaceChildren(icon(ERROR_ICON), document.createTextNode(text));
+    setError(message, text);
     // The row grew: the message itself is brought into view (in a short
     // window a tall row can't be wholly on screen).
     message.scrollIntoView({ block: "nearest" });
@@ -201,23 +208,18 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
   }
 
   // The dialog can't open, or gave no folder: in the row, or, as a button has
-  // no room for it, in the line above the buttons.
+  // no room for it, in the message above the buttons.
   function showBrowseProblem(row, text) {
     if (row.querySelector(".en-row__message")) {
       showMessage(row, text);
       return;
     }
-    lookingEl.textContent = text;
-    lookingEl.dataset.state = "error";
-    lookingEl.hidden = false;
-    lookingEl.scrollIntoView({ block: "nearest" });
+    setError(problemEl, text);
+    problemEl.scrollIntoView({ block: "nearest" });
   }
 
   function clearBrowseProblem() {
-    if (failed || lookingEl.dataset.state !== "error") return;
-    lookingEl.textContent = "";
-    delete lookingEl.dataset.state;
-    lookingEl.hidden = true;
+    if (!failed) setError(problemEl, "");
   }
 
   function band(place) {
@@ -401,10 +403,9 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     introEl.textContent = screen === NO_VIDEOS ? `${answer.looked} ${screen.intro}` : screen.intro;
     introEl.hidden = !screen.intro;
     if (step === 3) {
-      lookingEl.textContent = screen === SCAN_TROUBLE ? result.message : "";
-      if (screen === SCAN_TROUBLE) lookingEl.dataset.state = "error";
-      else delete lookingEl.dataset.state;
-      lookingEl.hidden = screen !== SCAN_TROUBLE;
+      setError(problemEl, screen === SCAN_TROUBLE ? result.message : "");
+      lookingEl.textContent = "";
+      lookingEl.hidden = true;
       if (screen === READING) showReading();
       else showResult(screen);
       return;
@@ -412,10 +413,9 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     const places = placesWithFolders();
     // Above a list: what the search couldn't see (the first onboarding review fixes). "No videos found
     // yet" and an empty screen 2 say it in their own sentences.
-    const line = failed ? SEARCH_FAILED : (answer && places.length > 0 && answer.gaps) || "";
+    const line = (answer && places.length > 0 && answer.gaps) || "";
+    setError(problemEl, failed ? SEARCH_FAILED : "");
     lookingEl.textContent = line;
-    if (failed) lookingEl.dataset.state = "error";
-    else delete lookingEl.dataset.state;
     lookingEl.hidden = !line;
     if (screen === NO_VIDEOS) {
       showNoVideos();
@@ -543,8 +543,8 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     keyboard.setBusy(true);
     const timer = setTimeout(() => {
       if (mine !== searches) return;
+      setError(problemEl, "");
       lookingEl.textContent = LOOKING;
-      delete lookingEl.dataset.state;
       lookingEl.hidden = false;
       groupsEl.hidden = true;
     }, LOOKING_AFTER_MS);

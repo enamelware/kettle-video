@@ -48,6 +48,9 @@
   <main id="onboarding" class="onboarding" hidden>
     <h1 class="onboarding-title"><span class="en-steplabel" data-role="step"></span> <span data-role="title"></span></h1>
     <p class="onboarding-intro" data-role="intro"></p>
+    <!-- Enamel's error message (Enamel 0.20.0, the Enamel 0.20.0 upgrade): always on
+         the page, empty until something goes wrong, so screen readers announce it. -->
+    <p class="en-message en-message--error" data-role="problem" role="status" aria-live="polite"></p>
     <p class="status" data-role="looking" role="status" hidden></p>
     <div class="onboarding-groups" data-role="groups"></div>
   </main>
