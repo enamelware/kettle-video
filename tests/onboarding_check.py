@@ -66,6 +66,13 @@ after a failed save they work on the onboarding screen, and the save can be trie
 With Home held back past 10 seconds, the loading screen says "Still working…", B quits
 again, A stays off, and Home opens when it answers, with the loading screen gone.
 
+From the Enamel 0.20.0 upgrade, at every width, on first launch and on the folder
+screen Settings opens for each kind: a failed search shows Enamel's error message
+with its mark, and never Kettle Video's own error style; after a search that works,
+or opened again, the message is empty and takes no space. Once: a slow search after
+a failed one says only "Looking for your videos". That line, and the one for a
+card that isn't ready, stay quiet muted text.
+
 Run from the repo root:  python3 tests/onboarding_check.py [screenshot-dir]
 """
 
@@ -99,6 +106,7 @@ from tests.window_sizes import FIREFOX_FLAG, SIZES, WINDOW, set_window  # noqa: 
 
 FAKE_MPV = "#!/usr/bin/env python3\n"
 WHITE = "rgb(255, 255, 255)"
+SEARCH_FAILED = "Couldn't look for your folders. Press Y to look again."
 # Ten collections at home, so the list is longer than a short window.
 HOME_FILES = [f"Videos/Collection {n:02d}/{t}/{t}.mkv" for n in range(1, 11) for t in ("A", "B")]
 CARD_FILES = ["loose-video.mkv", "Films/Alpha/a.mkv", "Films/Beta/b.mkv"]
@@ -116,14 +124,35 @@ const inView = (r) => r.top >= -0.5 && r.bottom <= hintTop + 0.5 && r.left >= -0
 const rowInView = (r) => inView(r) || (r.height > hintTop && r.top >= -0.5 && r.top < hintTop
   && r.left >= -0.5 && r.right <= innerWidth + 0.5);
 const looking = el.querySelector('[data-role="looking"]');
-const boxes = [...el.querySelectorAll('h1, .onboarding-intro, .en-band, .folder-row, .en-badge, .en-row__message')];
+const problem = el.querySelector('[data-role="problem"]');
+const boxes = [...el.querySelectorAll('h1, .onboarding-intro, .en-message, .en-band, .folder-row, .en-badge, .en-row__message')];
 return {
+  // Enamel's error message (the Enamel 0.20.0 upgrade): its words and its mark,
+  // null while it says nothing, when it must take no space.
+  problem: problem.textContent && visible(problem) ? problem.textContent : null,
+  problemParts: [...problem.childNodes].map((n) => n.nodeType === 3 ? 'text' : n.getAttribute('class')),
+  problemIsEnamels: problem.matches('.en-message.en-message--error[role="status"][aria-live="polite"]'),
+  problemHeight: problem.getBoundingClientRect().height,
+  problemInView: visible(problem) && inView(problem.getBoundingClientRect()),
+  problemColours: [problem, problem.querySelector('.en-icon')].map((e) => e ? getComputedStyle(e).color : null),
+  // Kettle Video's own error style, no longer used on these screens.
+  ownErrors: el.querySelectorAll('[data-state="error"]').length,
   open: visible(el),
   step: el.dataset.step || null,
   stepLabel: el.querySelector('.en-steplabel').textContent,
   title: el.querySelector('h1').innerText,
   looking: visible(looking) ? looking.textContent : null,
-  lookingError: looking.dataset.state === 'error',
+  // The quiet line keeps its look (the Enamel 0.20.0 upgrade): muted text on
+  // the page itself, with no face, bar or mark of an error.
+  lookingQuiet: (() => {
+    const probe = el.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--en-text-muted)';
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    const look = getComputedStyle(looking);
+    return look.color === muted && look.backgroundColor === 'rgba(0, 0, 0, 0)' && look.backgroundImage === 'none'
+      && look.boxShadow === 'none' && looking.childElementCount === 0;
+  })(),
   lookingInView: visible(looking) && inView(looking.getBoundingClientRect()),
   lookingBox: (({top, bottom}) => [Math.round(top), Math.round(bottom), Math.round(hintTop)])(looking.getBoundingClientRect()),
   titleInView: inView(el.querySelector('h1').getBoundingClientRect()),
@@ -203,6 +232,8 @@ return {
   intro: el.querySelector('.onboarding-intro').textContent,
   steps: visible(el.querySelector('.en-steps')) ? [...el.querySelectorAll('.en-steps > li')].map((li) => li.textContent) : [],
   looking: visible(el.querySelector('[data-role="looking"]')) ? el.querySelector('[data-role="looking"]').textContent : null,
+  problem: visible(el.querySelector('[data-role="problem"]')) ? el.querySelector('[data-role="problem"]').textContent : null,
+  problemIcon: !!el.querySelector('.en-message--error[data-role="problem"] > .en-icon:first-child'),
   rows: el.querySelectorAll('.folder-row').length,
   button: visible(b) ? b.textContent : null,
   browse: visible(browse) ? browse.textContent : null,
@@ -445,6 +476,20 @@ class Run:
         slow.clear()
         s = wait(m, lambda s: s["listShown"], 10)
         check("then the list comes back, focus kept", s["listShown"] and s["kind"] == "skip", s)
+        # A slow search after one that failed: the words replace the error.
+        self.broken.set()
+        m.press("a")
+        wait(m, lambda s: s["problem"])
+        self.broken.clear()
+        slow.set()
+        m.press("a")
+        s = wait(m, lambda s: s["looking"])
+        check("after a failed search, a slow one says only Looking for your videos",
+              s["looking"] == "Looking for your videos" and s["problem"] is None, s)
+        check("and in quiet muted text, not as an error", s["lookingQuiet"], s)
+        slow.clear()
+        s = wait(m, lambda s: s["listShown"] and s["rows"] > 1, 10)
+        self.search_worked(s, "after the slow search")
 
     def saved(self, settings_file):
         """Everything this screen must leave alone: the settings file and the
@@ -727,12 +772,13 @@ class Run:
               and s["browseMarked"], s)
         dialog.answer("", 3)
         m.press(ENTER)
-        s = wait(m, lambda s: s["looking"], 5, NO_VIDEOS_JS)
-        check(f"{where}: a dialog that fails says so", s["looking"] == folder_dialog.OPEN_FAILED and s["browseFocused"], s)
+        s = wait(m, lambda s: s["problem"], 5, NO_VIDEOS_JS)
+        check(f"{where}: a dialog that fails says so, in Enamel's error message", s["problem"] == folder_dialog.OPEN_FAILED
+              and s["problemIcon"] and s["browseFocused"], s)
         self.shot("no-videos-browse-failed", size)
         m.press(UP)
-        s = wait(m, lambda s: not s["looking"], 5, NO_VIDEOS_JS)
-        check(f"{where}: the line goes when the focus moves", s["looking"] is None and s["focused"], s)
+        s = wait(m, lambda s: not s["problem"], 5, NO_VIDEOS_JS)
+        check(f"{where}: the message goes when the focus moves", s["problem"] is None and s["focused"], s)
         for _ in range(30):
             if m.js(NO_VIDEOS_JS)["browseFocused"]:
                 break
@@ -774,6 +820,72 @@ class Run:
 
     # --- From the series review (the first onboarding review fixes) ---
 
+    def search_failed(self, s, where):
+        """The failed search in Enamel's error message (the Enamel 0.20.0
+        upgrade), and nowhere in Kettle Video's own error style."""
+        self.check(f"{where}: a failed search shows Enamel's error message, its mark before the words",
+                   s["problem"] == SEARCH_FAILED and s["problemIsEnamels"] and s["problemParts"] == ["en-icon", "text"]
+                   and s["looking"] is None and s["ownErrors"] == 0, s)
+        words, mark = s["problemColours"]
+        self.check(f"{where}: white words, the mark in another colour", words == WHITE and mark not in (None, WHITE),
+                   s["problemColours"])
+        if not where.endswith("w320"):  # the smallest box has no room for it and the row
+            self.check(f"{where}: the message wholly on screen", s["problemInView"], s)
+
+    def search_worked(self, s, where):
+        self.check(f"{where}: after a search that works the error is gone, its message kept empty with no space taken",
+                   s["problem"] is None and s["problemIsEnamels"] and s["problemParts"] == []
+                   and s["problemHeight"] == 0 and s["ownErrors"] == 0, s)
+
+    def search_fails_from_settings(self, size):
+        """The folder screen Settings opens, for each kind: a search that
+        fails, then one that works, then a failure left behind with B."""
+        check, m = self.check, self.m
+        port, settings_file = self.server(movies_path=str(self.places["sd"] / "Films"),
+                                          tv_path=str(self.places["internal"] / "Videos" / "Collection 01"))
+        before = settings_file.read_bytes()
+        set_window(m, *WINDOW)
+        self.visit(port)
+        wait(m, lambda s: s["firstScan"], 20)
+        m.press(ENTER)
+        wait(m, lambda s: s["library"] and not s["open"], 10)
+        m.press(MENU)
+        wait(m, lambda s: s["menu"] == "Rescan library", 5, MENU_JS)
+        m.press(DOWN)
+        wait(m, lambda s: s["menu"] == "Settings", 5, MENU_JS)
+        m.press(ENTER)
+        wait(m, lambda s: s["settings"], 10, MENU_JS)
+        set_window(m, *SIZES[size])
+        for kind, words in (("movies", "Stop using a movies folder"), ("tv", "Stop using a TV shows folder")):
+            where = f"from Settings, {kind} at {size}"
+            if kind == "tv":
+                m.press(DOWN)
+                time.sleep(0.2)
+            self.broken.set()
+            m.press(ENTER)
+            s = wait(m, lambda s: s["open"] and s["problem"] and s["at"] == 0, 20)
+            self.search_failed(s, where)
+            check(f"{where}: only the row to stop using the folder", s["names"] == [words], s["names"])
+            self.layout(s, where)
+            self.shot(f"settings-{kind}-search-failed", size)
+            self.broken.clear()
+            m.press("a")
+            s = wait(m, lambda s: s["rows"] > 1 and s["at"] >= 0)
+            self.search_worked(s, where)
+            self.broken.set()
+            m.press("a")
+            s = wait(m, lambda s: s["problem"])
+            self.broken.clear()
+            self.search_failed(s, f"again {where}")
+            m.press("q")
+            wait(m, lambda s: s["settings"], 10, MENU_JS)
+            m.press(ENTER)
+            s = wait(m, lambda s: s["open"] and s["rows"] > 1 and s["at"] >= 0, 20)
+            self.search_worked(s, f"opened again {where}")
+            m.press("q")
+            wait(m, lambda s: s["settings"], 10, MENU_JS)
+        check(f"from Settings at {size}: the settings file never written", settings_file.read_bytes() == before)
+
     def y_from_no_list(self, size):
         """Y from a screen with no folder list lands on the first folder."""
         check, m = self.check, self.m
@@ -784,14 +896,17 @@ class Run:
         set_window(m, *WINDOW)
         self.visit(port)
         set_window(m, *SIZES[size])
-        s = wait(m, lambda s: s["open"] and s["kind"] == "skip" and s["looking"], 20)
-        check(f"{where}: a failed search offers only the row to skip", s["rows"] == 1 and s["kind"] == "skip"
-              and s["looking"], s)
+        s = wait(m, lambda s: s["open"] and s["kind"] == "skip" and s["problem"], 20)
+        check(f"{where}: a failed search offers only the row to skip", s["rows"] == 1 and s["kind"] == "skip", s)
+        self.search_failed(s, where)
+        self.layout(s, f"a failed search, {where}")
+        self.shot("search-failed", size)
         self.broken.clear()
         m.press("a")
         s = wait(m, lambda s: s["rows"] > 1)
         check(f"{where}: after a failed search, the focus lands on the first folder, the page at its top",
               s["at"] == 0 and s["kind"] == "folder" and s["atTop"] and s["focusedInView"], s)
+        self.search_worked(s, where)
         self.layout(s, where)
         # Y on the Browse button of "No videos found yet".
         home = self.tmp / f"nothing-y-{size}"
@@ -973,7 +1088,8 @@ class Run:
         s = self.open(port, size)
         line = "Kettle found the SD card isn't ready yet, so its folders aren't listed. Press Y to look again."
         check(f"{where}: screen 1 says so above the list", s["step"] == "1" and s["looking"] == line and s["at"] == 0
-              and not s["lookingError"], s)
+              and s["problem"] is None, s)
+        check(f"{where}: in quiet muted text, not as an error", s["lookingQuiet"], s)
         # At this size, as at a launch in a window this size.
         m.press("a")
         time.sleep(0.3)
@@ -1336,6 +1452,7 @@ def run(env, profile, shots_dir, check):
                 r.flow(size)
                 r.no_videos(size)
                 r.y_from_no_list(size)
+                r.search_fails_from_settings(size)
                 r.gap_line(size)
                 r.refused_rows(size)
                 r.own_files_then_look_again(size)

@@ -1529,3 +1529,11 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **The app never calls the script**, so nothing about the app's privacy changes.
 - **The tests never go online:** they use a stand-in for GitHub, and compare the copy with the pinned commit only where an Enamel clone is next to the repo.
 - **Tests:** `tests/test_enamel.py`.
+
+## 2026-12-16 — Update Enamel to 0.20.0, and its message on the folder choice screens (the Enamel 0.20.0 upgrade)
+
+**Decision:** the app takes Enamel 0.20.0 as it is, through the update tool. Every error on onboarding's screens that isn't about one row uses Enamel's error message: a failed search for folders, "Browse somewhere else" failing on "No videos found yet", and a failed first scan. It is an element of its own, always on the page and empty until it is needed; the line for "Looking for your videos" and what the search couldn't see stays as it was. The other screens keep Kettle Video's own error style, and the baseline look stays off.
+
+**Reason:** the three errors shared one line, so moving only the failed search would have left two error styles taking turns in the same place. Two elements, rather than one that changes class, keep the message ready for screen readers and the quiet line's look untouched.
+
+- **Tests:** `tests/test_enamel_message.py`, `tests/onboarding_check.py`, `tests/first_scan_check.py`.

@@ -65,6 +65,7 @@ const buttons = [...el.querySelectorAll('.result-action')];
 const panels = [...el.querySelectorAll('.en-statpanel')];
 const pair = el.querySelector('.en-statpair');
 const looking = el.querySelector('[data-role="looking"]');
+const problem = el.querySelector('.en-message--error[data-role="problem"]');
 const rows = [...el.querySelectorAll('.folder-row')];
 const hintTop = document.getElementById('hint-bar').getBoundingClientRect().top;
 const minWidth = pair ? parseFloat(getComputedStyle(pair).getPropertyValue('--en-c-statpanel-min')) * parseFloat(getComputedStyle(document.documentElement).fontSize) : 0;
@@ -79,7 +80,8 @@ return {
   title: el.querySelector('[data-role="title"]').textContent,
   intro: visible(el.querySelector('.onboarding-intro')) ? el.querySelector('.onboarding-intro').textContent : null,
   looking: visible(looking) ? looking.textContent : null,
-  lookingError: looking.dataset.state === 'error',
+  problem: visible(problem) ? problem.textContent : null,
+  problemIcon: !!problem.querySelector(':scope > .en-icon:first-child'),
   words: visible(el.querySelector('[data-role="scan-words"]')) ? el.querySelector('[data-role="scan-words"]').textContent : null,
   slow: visible(el.querySelector('[data-role="scan-slow"]')) ? el.querySelector('[data-role="scan-slow"]').textContent : null,
   progress: visible(progress) ? { role: progress.getAttribute('role'), label: progress.getAttribute('aria-label') } : null,
@@ -323,17 +325,17 @@ class Run:
             self.open(port)
             s = wait(m, done)
         check("a failed scan: the existing message, with Change folders focused and no panels",
-              s["result"] == "failed" and s["looking"] == SCAN_FAILED and s["lookingError"] and s["panels"] == []
+              s["result"] == "failed" and s["problem"] == SCAN_FAILED and s["problemIcon"] and s["looking"] is None and s["panels"] == []
               and s["buttons"] == ["Change folders"] and s["focused"] == "Change folders", s)
         self.shot("failed", "w1280")
         m.press("q")
         s = wait(m, lambda s: s["step"] == "1", 15)
-        check("a failed scan: B is a way out", s["step"] == "1", s)
+        check("a failed scan: B is a way out, the message gone", s["step"] == "1" and s["problem"] is None, s)
         gone = self.tmp / "gone-folder"
         port = self.server(movies_path=str(gone))
         self.open(port)
         s = wait(m, done)
-        check("the card out: the same message, with a way out", s["result"] == "failed" and s["looking"] == SCAN_FAILED
+        check("the card out: the same message, with a way out", s["result"] == "failed" and s["problem"] == SCAN_FAILED
               and s["focused"] == "Change folders", s)
         port = self.server(movies_path=str(gone), tv_path=str(films))
         self.open(port)

@@ -24,7 +24,7 @@ The UI's styling comes from Enamel, the design system for the Kettle apps (the d
 
 | Package | Version | License | In `vendor/` | Source |
 |---|---|---|---|---|
-| Enamel | 0.15.0 | MIT, Copyright (c) 2026 Mario Carabotta | `enamel/` (`tokens/enamel.css`, `components/enamel-components.css`, `components/enamel-components.js`, `DESIGN.md`, `LICENSE`, `NOTICE.md`, `MIGRATION.md`) | github.com/enamelware/enamel, at the tag and commit in `ENAMEL_PIN` |
+| Enamel | 0.20.0 | MIT, Copyright (c) 2026 Mario Carabotta | `enamel/` (`tokens/enamel.css`, `components/enamel-components.css`, `components/enamel-components.js`, `DESIGN.md`, `LICENSE`, `NOTICE.md`, `MIGRATION.md`) | github.com/enamelware/enamel, at the tag and commit in `ENAMEL_PIN` |
 
 ## Fonts
 

@@ -59,7 +59,8 @@ h3.group-heading {
   padding: var(--en-space-gap) 0;
 }
 
-/* Errors (the second design system step): Enamel has no message component, and no text
+/* Errors (the second design system step), from before Enamel had a message component:
+   the folder choice screens use Enamel's since the Enamel 0.20.0 upgrade. No text
    colour reaches 4.5:1 on its red. So an error is strong text on the raised
    surface with a red bar at its start: the colour is never the only sign.
    Since Enamel 0.11.0 (the Enamel 0.11.0 upgrade) the corners are a row's. The bar is a line, so
@@ -252,6 +253,12 @@ body[data-show-paths] .row-path {
 .onboarding-intro {
   color: var(--en-text-soft);
   margin: 0 0 var(--en-space-inset) 0;
+}
+
+/* Enamel's error message (the Enamel 0.20.0 upgrade): only the room above and
+   under it is the app's. While empty it takes no space. */
+.onboarding .en-message {
+  margin-block: var(--en-space-inset);
 }
 
 .onboarding-groups .folder-list + .folder-band,
