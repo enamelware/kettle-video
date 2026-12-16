@@ -46,7 +46,8 @@ with open(here / "calls.jsonl", "a") as f:
     f.write(json.dumps(args) + "\\n")
 for a in args:
     if a.startswith("--vo-image-outdir="):
-        pathlib.Path(a.split("=", 1)[1], "00000001.jpg").write_bytes(b"\\xff\\xd8 small picture")
+        pathlib.Path(a.split("=", 1)[1], "00000001.jpg").write_bytes(
+            b"\\xff\\xd8 large picture" if "scale=1280" in " ".join(args) else b"\\xff\\xd8 small picture")
         sys.exit(0)
 print("[cplayer] Playing")
 # What the real mpv prints when the quit script saves the frame.
@@ -204,12 +205,16 @@ class ContinueEndpointTest(unittest.TestCase):
         self.play({"source": "movies", "id": film})
         items = self.carousel()
         self.assertEqual([i["name"] for i in items], ["Other Movie"])
-        self.assertEqual(items[0]["caption"], "Other Movie · Resume at 30:00 · 90 min left")
+        self.assertEqual((items[0]["length"], items[0]["resume"]), ("2 hr", "Resume at 30:00 · 90 min left"))
         self.assertEqual((items[0]["id"], items[0]["kind"], items[0]["missing"]), (film, "movie", False))
         # The picture: by its ID, made small in the background.
         self.wait_small_picture(items[0]["picture"])
         pictures = list((self.data / cw.PICTURES_DIR).iterdir())
-        self.assertEqual([p.name for p in pictures], [f"{film}.jpg"])
+        self.assertEqual(sorted(p.name for p in pictures), sorted([f"{film}.jpg", f"{film}-large.jpg"]))
+        # The hero's picture: its own file, or the tile's when there is none.
+        self.assertEqual(self.request("GET", items[0]["large_picture"], raw=True), (200, b"\xff\xd8 large picture"))
+        (self.data / cw.PICTURES_DIR / f"{film}-large.jpg").unlink()
+        self.assertEqual(self.request("GET", items[0]["large_picture"], raw=True), (200, b"\xff\xd8 small picture"))
         self.assert_tmp_tidied()
 
         # A on the tile resumes the same file, by the tile's ID.
@@ -248,7 +253,7 @@ class ContinueEndpointTest(unittest.TestCase):
         self.scan()
         items = self.carousel()
         self.assertTrue(items[0]["missing"])
-        self.assertEqual(items[0]["caption"], "Other Movie · Missing · stopped at 10:00")
+        self.assertEqual((items[0]["length"], items[0]["resume"]), ("2 hr", None))
         self.assertEqual(self.request("POST", "/api/library/remove-missing")[1]["ok"], True)
         self.assertEqual(self.carousel(), [])
         self.assertEqual(list((self.data / cw.PICTURES_DIR).iterdir()), [])
