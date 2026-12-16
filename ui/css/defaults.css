@@ -771,7 +771,7 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
      one rather than the widest there is. The smallest window needs the rest
      for the tile's name. */
   scroll-margin: calc((var(--en-focus-ring-offset) + var(--en-focus-ring-start)) * var(--en-focus-scale)
-                      + (var(--en-focus-scale) - 1) * var(--en-c-tile-width-large) / 2);
+                      + (var(--en-focus-scale) + -1) * var(--en-c-tile-width-large) / 2);
   align-self: end;
   aspect-ratio: 16 / 9;
   overflow: hidden;
