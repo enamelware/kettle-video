@@ -13,10 +13,11 @@ The responsive layout work), with one tile and with six, it
 measures: every frame and progress bar ends on the same line, the large
 tile rises above the small ones, the large tile's name starts at its
 left edge on the line under the row (its place is kept while it has the
-focus, the hero work), the small tiles' names sit on that same line, the focus ring of the large tile and of a small one is fully
-inside the row (not clipped top or bottom), and the row stays above the
-tabs with no sideways page scroll. Screenshots go to the folder given as
-the first argument.
+focus, the hero work), the small tiles' names sit on that same line, the
+focus ring of the large tile and of a small one is fully inside the row
+(not clipped top or bottom), and the row stays above the tabs with no
+sideways page scroll. Screenshots go to the folder given as the first
+argument.
 
 Run from the repo root:  python3 tests/continue_row_layout_check.py [screenshot-dir]
 """

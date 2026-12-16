@@ -7,13 +7,13 @@ about half a minute. No window opens (mpv runs with --vo=null).
 
 Plays a 30-second test clip made with ffmpeg in a temporary folder, through
 backend.mpv.play() exactly as the app does, and presses B (q) through mpv's
-control socket. Checks the record and the frame the script saves, the small
-picture, that the mpv log names no picture, and that playing to the end
+control socket. Checks the record and the frame the script saves, the two
+pictures, that the mpv log names no picture, and that playing to the end
 says "finished". Also closes mpv as the app does when it closes mid-film,
 and with a stop signal like Steam's "Exit game" (the server shutdown check): both keep the
 position, the frame and mpv's resume position. Prints the timings: B to mpv
 closed (with and without the script), the app saving the stop, and making
-the small picture.
+the two pictures.
 
 Run from the repo root:  python3 tests/continue_watching_mpv_check.py
 """
