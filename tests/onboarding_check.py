@@ -70,7 +70,8 @@ From the Enamel 0.20.0 upgrade, at every width, on first launch and on the folde
 screen Settings opens for each kind: a failed search shows Enamel's error message
 with its mark, and never Kettle Video's own error style; after a search that works,
 or opened again, the message is empty and takes no space. Once: a slow search after
-a failed one says only "Looking for your videos".
+a failed one says only "Looking for your videos". That line, and the one for a
+card that isn't ready, stay quiet muted text.
 
 Run from the repo root:  python3 tests/onboarding_check.py [screenshot-dir]
 """
@@ -141,6 +142,17 @@ return {
   stepLabel: el.querySelector('.en-steplabel').textContent,
   title: el.querySelector('h1').innerText,
   looking: visible(looking) ? looking.textContent : null,
+  // The quiet line keeps its look (the Enamel 0.20.0 upgrade): muted text on
+  // the page itself, with no face, bar or mark of an error.
+  lookingQuiet: (() => {
+    const probe = el.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--en-text-muted)';
+    const muted = getComputedStyle(probe).color;
+    probe.remove();
+    const look = getComputedStyle(looking);
+    return look.color === muted && look.backgroundColor === 'rgba(0, 0, 0, 0)' && look.backgroundImage === 'none'
+      && look.boxShadow === 'none' && looking.childElementCount === 0;
+  })(),
   lookingInView: visible(looking) && inView(looking.getBoundingClientRect()),
   lookingBox: (({top, bottom}) => [Math.round(top), Math.round(bottom), Math.round(hintTop)])(looking.getBoundingClientRect()),
   titleInView: inView(el.querySelector('h1').getBoundingClientRect()),
@@ -474,6 +486,7 @@ class Run:
         s = wait(m, lambda s: s["looking"])
         check("after a failed search, a slow one says only Looking for your videos",
               s["looking"] == "Looking for your videos" and s["problem"] is None, s)
+        check("and in quiet muted text, not as an error", s["lookingQuiet"], s)
         slow.clear()
         s = wait(m, lambda s: s["listShown"] and s["rows"] > 1, 10)
         self.search_worked(s, "after the slow search")
@@ -1076,6 +1089,7 @@ class Run:
         line = "Kettle found the SD card isn't ready yet, so its folders aren't listed. Press Y to look again."
         check(f"{where}: screen 1 says so above the list", s["step"] == "1" and s["looking"] == line and s["at"] == 0
               and s["problem"] is None, s)
+        check(f"{where}: in quiet muted text, not as an error", s["lookingQuiet"], s)
         # At this size, as at a launch in a window this size.
         m.press("a")
         time.sleep(0.3)
