@@ -1537,3 +1537,16 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** the three errors shared one line, so moving only the failed search would have left two error styles taking turns in the same place. Two elements, rather than one that changes class, keep the message ready for screen readers and the quiet line's look untouched.
 
 - **Tests:** `tests/test_enamel_message.py`, `tests/onboarding_check.py`, `tests/first_scan_check.py`.
+
+## 2026-12-16 — A hero above Continue watching, with a second, larger picture (the hero work)
+
+**Decision:** Home shows the focused tile's item large above the shelf: its paused frame on the right two thirds of the page, fading into the page colour, with its name, length and resume line on the left. Each stop saves two pictures, today's small one and one 1280 pixels wide. Every item's words and picture are on the page at once, stacked, and the focus only chooses which are drawn.
+
+**Reason:** picking up a film is the most common reason to open the app, and the frame is the quickest reminder of where it was left. Today's 480-pixel picture would look soft at that size. 1280 covers the hero on a page up to about 1920 pixels wide without enlarging: on five sample videos it took 22 to 116 KB, against up to 163 KB at 1600 and 213 KB at 1920. Stacking means a picture is tied to its own words, so a late one can't show behind another item's, and the hero's height never changes with the focus.
+
+- **The page asks for the large picture and the server gives the small one when there is none,** so items saved before this, or whose large picture couldn't be made, need nothing special.
+- **Two fades the drawing doesn't have:** the top of the picture while the Menu button has the focus, and the right edge while the Movies list's letters are on it. Without them, Enamel's cream focus and the muted letters are lost on a very bright picture. The button, the letters and their places are unchanged.
+- **A tile with no picture also has its name underneath,** although it is on its plain surface too: every tile but the focused one has its name in the same place.
+- **The focused tile's name isn't drawn, but is still there** for screen readers, and keeps its space.
+- **Short windows:** the app now scrolls to the focused tile's picture, and to the tabs, when they would start under the hint bar.
+- **Tests:** `tests/test_continue_watching.py`, `tests/test_continue_endpoint.py`, `tests/test_hero.py`, `tests/hero_check.py`, `tests/continue_watching_mpv_check.py`.

@@ -116,7 +116,6 @@ TIMING_JS = """
 window.__hero = [];
 window.addEventListener('keydown', () => {
   const start = performance.now();
-  queueMicrotask(() => setTimeout(() => {}, 0));
   requestAnimationFrame(() => {
     const changed = document.activeElement.dataset.id === (document.querySelector('.hero-item[data-current]') || {dataset: {}}).dataset.id;
     const wrong = [...document.querySelectorAll('.hero-picture')].filter(p => getComputedStyle(p).visibility === 'visible' && p.dataset.id !== document.activeElement.dataset.id).length;

@@ -32,9 +32,11 @@ LAYOUT_TOKENS = {
     "--font-size-letter-strip-short",
     "--continue-missing-filter",
 }
-# defaults.css declares no custom property of its own since the developer
-# box went (the never-online work).
-DEFAULTS_TOKENS = set()
+# The only custom properties defaults.css declares: the hero's own sums and
+# fades (the hero work), each worked out from Enamel's tokens or the window.
+DEFAULTS_TOKENS = {
+    "--menu-row", "--shelf-heading", "--hero-room", "--hero-spare", "--hero-top-fade", "--hero-right-fade",
+}
 
 # Every token the last design system step removed (listed with its replacement in docs/spec.md).
 REMOVED_TOKENS = {

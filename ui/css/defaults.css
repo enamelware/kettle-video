@@ -551,6 +551,7 @@ body[data-show-paths] .row-path {
    .home-top is the picture's box: from the page's top, behind the Menu
    button, down to the shelf, whose heading it passes behind. The fades are
    plain gradients of the page colour over the picture, no blur or filter.
+   Where two are the same or run the same way, they add up to a softer curve.
    Nothing in it takes a tap: the Menu button can sit on the same line. */
 .home-top {
   position: relative;
@@ -647,19 +648,20 @@ body[data-show-paths] .row-path {
   background:
     var(--hero-top-fade),
     var(--hero-right-fade),
-    linear-gradient(to top, var(--en-surface-page), color-mix(in srgb, var(--en-surface-page) 55%, transparent) 12%, color-mix(in srgb, var(--en-surface-page) 15%, transparent) 28%, transparent 40%),
-    linear-gradient(to right, var(--en-surface-page), color-mix(in srgb, var(--en-surface-page) 88%, transparent) 18%, color-mix(in srgb, var(--en-surface-page) 45%, transparent) 36%, color-mix(in srgb, var(--en-surface-page) 12%, transparent) 60%, transparent 80%);
+    linear-gradient(to top, var(--en-surface-page), transparent 30%),
+    linear-gradient(to right, var(--en-surface-page), transparent 45%),
+    linear-gradient(to right, var(--en-surface-page), transparent 70%);
 }
 
 /* While the Menu button has the focus, the top fades too: its cream face and
    accent underside would be lost on a very bright picture. */
 .home-top:has(.action-bar [data-focused="true"]) .hero-pictures {
-  --hero-top-fade: linear-gradient(to bottom, color-mix(in srgb, var(--en-surface-page) 85%, transparent) var(--menu-row), transparent calc(2 * var(--menu-row)));
+  --hero-top-fade: linear-gradient(to bottom, var(--en-surface-page), transparent calc(3 * var(--menu-row))), linear-gradient(to bottom, var(--en-surface-page), transparent calc(3 * var(--menu-row)));
 }
 
 /* And the right edge does while the Movies list's letters are on it. */
 body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])) .hero-pictures {
-  --hero-right-fade: linear-gradient(to left, color-mix(in srgb, var(--en-surface-page) 93%, transparent) var(--letter-strip-width), transparent calc(3 * var(--letter-strip-width)));
+  --hero-right-fade: linear-gradient(to left, var(--en-surface-page), transparent calc(4 * var(--letter-strip-width))), linear-gradient(to left, var(--en-surface-page), transparent calc(4 * var(--letter-strip-width)));
 }
 
 /* Words beside the picture, once their column holds a title's usual words:
@@ -696,8 +698,8 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
 }
 
 /* Continue watching (the Continue watching work): a row of 16:9 tiles above the tabs. The
-   first is large, the others smaller, each with its name underneath. The row scrolls sideways (a swipe by touch) and keeps the
-   focused tile in view.
+   first is large, the others smaller, each with its name underneath. The
+   row scrolls sideways (a swipe by touch) and keeps the focused tile in view.
    Since the tile alignment work the tiles stand on one shared bottom edge, like Steam's
    Recent games row: the row is a two-line grid (frames, then captions) and
    each tile spans both lines through a subgrid, so every frame and progress
