@@ -886,7 +886,7 @@ class Run:
         s = wait(m, lambda s: s["open"] and s["kind"] == "skip" and s["problem"], 20)
         check(f"{where}: a failed search offers only the row to skip", s["rows"] == 1 and s["kind"] == "skip", s)
         self.search_failed(s, where)
-        self.layout(s, f"{where}, the search failed")
+        self.layout(s, f"a failed search, {where}")
         self.shot("search-failed", size)
         self.broken.clear()
         m.press("a")

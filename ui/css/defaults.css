@@ -255,10 +255,10 @@ body[data-show-paths] .row-path {
   margin: 0 0 var(--en-space-inset) 0;
 }
 
-/* Enamel's error message (the Enamel 0.20.0 upgrade): only the room under it
-   is the app's. While empty it takes no space. */
+/* Enamel's error message (the Enamel 0.20.0 upgrade): only the room above and
+   under it is the app's. While empty it takes no space. */
 .onboarding .en-message {
-  margin-bottom: var(--en-space-inset);
+  margin-block: var(--en-space-inset);
 }
 
 .onboarding-groups .folder-list + .folder-band,
