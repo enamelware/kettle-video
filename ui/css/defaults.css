@@ -766,8 +766,12 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
    the name on it. */
 .continue-frame {
   position: relative;
-  /* Room for the focus ring and the growth when it is scrolled to. */
-  scroll-margin: var(--en-c-shelf-room);
+  /* Room for the focus ring at its thickest and the growth when it is
+     scrolled to: Enamel's shelf room, for a tile as wide as this shelf's large
+     one rather than the widest there is. The smallest window needs the rest
+     for the tile's name. */
+  scroll-margin: calc((var(--en-focus-ring-offset) + var(--en-focus-ring-start)) * var(--en-focus-scale)
+                      + (var(--en-focus-scale) - 1) * var(--en-c-tile-width-large) / 2);
   align-self: end;
   aspect-ratio: 16 / 9;
   overflow: hidden;
@@ -833,6 +837,13 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
    reader still reads it. */
 .continue-tile:focus .continue-caption {
   opacity: 0;
+}
+
+/* Unless the hero's title is out of view, as in a short window: then the
+   focused tile says its own name. */
+.continue-watching[data-name-under-tile] .continue-tile:focus .continue-caption {
+  opacity: 1;
+  color: var(--en-text-strong);
 }
 
 /* Small tiles: the name on two lines at most. */

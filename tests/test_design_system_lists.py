@@ -63,6 +63,7 @@ LIST_SELECTORS = {
     ".continue-missing",
     ".continue-caption",
     ".continue-tile:focus .continue-caption",
+    ".continue-watching[data-name-under-tile] .continue-tile:focus .continue-caption",
 }
 
 # Not --en- tokens, but allowed: layout sizes, and the letter strip's fitted

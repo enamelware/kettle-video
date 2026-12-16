@@ -1548,5 +1548,5 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **Two fades the drawing doesn't have:** the top of the picture while the Menu button has the focus, and the right edge while the Movies list's letters are on it. Without them, Enamel's cream focus and the muted letters are lost on a very bright picture. The button, the letters and their places are unchanged.
 - **A tile with no picture also has its name underneath,** although it is on its plain surface too: every tile but the focused one has its name in the same place.
 - **The focused tile's name isn't drawn, but is still there** for screen readers, and keeps its space.
-- **Short windows:** the app now scrolls to the focused tile's picture, and to the tabs, when they would start under the hint bar.
+- **Short windows:** the app now scrolls to the focused tile's picture, and to the tabs, when they would start under the hint bar. That can push the hero's title out of the window; the focused tile then has its name underneath again, so the film in focus is always named.
 - **Tests:** `tests/test_continue_watching.py`, `tests/test_continue_endpoint.py`, `tests/test_hero.py`, `tests/hero_check.py`, `tests/continue_watching_mpv_check.py`.

@@ -3,7 +3,7 @@
 
 import * as api from "./api.js";
 import { actionButton, addSpan } from "./dom.js";
-import { createKeyboardController, pickerOpen, showPresses, showTilePicture } from "./keyboard.js";
+import { createKeyboardController, pickerOpen, placeTileName, showPresses, showTilePicture } from "./keyboard.js";
 import { menuRows, plural, scanProgressText, scanResultText, SCAN_FAILED } from "./home_menu.js";
 import { createOnboarding } from "./onboarding.js";
 import { followPointer } from "./pointer.js";
@@ -571,7 +571,7 @@ function progressShare(item) {
 // One tile: the frame where you stopped (or a plain surface with the name),
 // a thin progress bar along its bottom edge, and "Missing" in its top-left
 // corner when the file isn't there. The first tile is large. Each has its name
-// underneath, not drawn while it has the focus: the hero says it (the hero
+// underneath, not drawn while it has the focus and the hero says it (the hero
 // work). Enamel's tile and thin progress classes sit next to the app's (the
 // third design system step).
 function continueTile(item, large) {
@@ -1392,6 +1392,9 @@ async function main() {
     if (continueTiles.includes(event.target)) showInHero(event.target.dataset.id);
     updateHints(); // A Resume and X Remove on a tile
   });
+  // The hero's title goes out of view, or comes back, without the focus moving.
+  window.addEventListener("scroll", placeTileName, { passive: true });
+  window.addEventListener("resize", placeTileName);
   // The remove question (the picker confirm work): Yes, remove removes. Cancel and B
   // only close it, which Enamel does itself.
   confirmEl.addEventListener("en-select", (event) => {

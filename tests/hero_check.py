@@ -14,8 +14,9 @@ tabs, the list and the Menu button; a picture that arrives late; removing
 items down to none, when Home has no hero and no gap; captions under every
 tile but the focused one; at every window width in tests/window_sizes.py and
 in short windows, nothing moving with the focus, nothing cut off, the
-focused tile and tab wholly on screen, and enough contrast over a white picture for
-the words, the focused Menu button and the letter strip. Prints the time
+focused tile and tab wholly on screen, the focused item's name readable in
+the hero or under its tile, and enough contrast over a white picture for the
+words in view, the focused Menu button and the letter strip. Prints the time
 from a key press to the hero's change.
 
 Run from the repo root:  python3 tests/hero_check.py [screenshot-dir]
@@ -68,6 +69,8 @@ COLOURS = {"white": (255, 255, 255), "red": (255, 0, 0), "blue": (0, 0, 255), "l
 HERO_JS = """
 const shown = (el) => !!el && !el.closest('[hidden]') && getComputedStyle(el).visibility === 'visible';
 const box = (el) => { const b = el.getBoundingClientRect(); return {left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height}; };
+const lines = (el) => { const r = document.createRange(); r.selectNodeContents(el);
+  return [...r.getClientRects()].map(b => ({left: b.left, right: b.right, top: b.top, bottom: b.bottom})); };
 const hero = document.getElementById('hero');
 const words = [...hero.querySelectorAll('.hero-item')].filter(shown);
 const pictures = [...hero.querySelectorAll('.hero-picture')].filter(shown);
@@ -91,6 +94,9 @@ return {
   tiles: tiles.map(t => t.dataset.id),
   captions: tiles.map(t => { const c = t.querySelector('.continue-caption'); const cs = getComputedStyle(c);
     return cs.opacity === '0' || cs.display === 'none' || cs.visibility !== 'visible' ? null : c.textContent; }),
+  // The focused item's name, line by line: in the hero, and under its tile.
+  titleLines: words[0] ? lines(words[0].querySelector('.hero-title')) : [],
+  captionLines: active.matches('.continue-tile') ? lines(active.querySelector('.continue-caption')) : [],
   captionRoom: tiles.map(t => t.querySelector('.continue-caption').offsetHeight),
   tile: tiles.indexOf(active), tab: active.dataset.tab || null, row: active.matches('.file-row'), kind: active.dataset.kind || null,
   wordsBox: words[0] ? box(words[0]) : null,
@@ -328,11 +334,20 @@ def check_layout(m, check, shots_dir):
                   not s["overflowX"] and all(not p["cut"] and p["left"] >= 0 and p["right"] <= s["width"] for p in s["parts"])
                   and s["wordsBox"]["bottom"] <= s["headingBox"]["top"] + 0.5
                   and not any(overlap(p, s["menuBox"]) for p in s["parts"]), s)
+            # In one place: the whole title in the hero, or else under the
+            # tile, where the smallest window has room for its first line.
+            in_hero = bool(s["titleLines"]) and all(readable(line, s) for line in s["titleLines"])
+            under = [readable(line, s) for line in s["captionLines"]]
+            check(f"{size}, {entry['id']}: its name can be read "
+                  + ("in the hero" if in_hero else f"under its tile, {sum(under)} of {len(under)} lines"),
+                  s["captions"][index] is None if in_hero else s["captions"][index] == entry["name"] and under[:1] == [True], s)
             screenshot(m, shots_dir / f"hero-{entry['id']}-{size}.png")
             if entry["colour"] != "white":
                 continue
             pixels = behind(m, ".hero-item, .continue-heading", s["width"])
             for part, box in zip(("title", "length", "resume line"), s["parts"]):
+                if not readable(box, s):
+                    continue  # out of view: nothing to measure
                 colour = pixels.brightest(box, s["bar"])
                 check(f"{size}, {entry['id']}: the {part} over a white picture, {contrast(soft, colour):.1f}:1",
                       contrast(soft, colour) >= 4.5, [box, colour])
@@ -372,6 +387,11 @@ def check_layout(m, check, shots_dir):
           all(abs(a - b) <= 14 for edge in edges for a, b in zip(edge, page)), [edges, page])
     bright = pixels.at(s["width"] * 0.88, box["height"] * 0.45)
     check("and is drawn as it is on its bright part", min(bright) > 240, bright)
+
+
+def readable(box, s):
+    """Wholly in the window, above the hint bar."""
+    return box["top"] >= -1 and box["bottom"] <= s["bar"] + 1 and box["left"] >= 0 and box["right"] <= s["width"]
 
 
 def overlap(a, b):
