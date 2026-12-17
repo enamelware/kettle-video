@@ -440,8 +440,11 @@ def check_notiles(m, shots_dir, check, app):
         time.sleep(0.4)
         s = m.js(STATE_JS)
         shoot(m, shots_dir, f"home-actions-home-{size}")
+        # In the smallest box the tabs, which have the focus, need the page
+        # scrolled to stay above the hint bar (the moving shelf work).
+        at_top = s["scrollY"] == 0 or abs(s["strip"]["bottom"] - s["hintTop"]) <= 1.1
         check(f"notiles: {size}: Menu at the top right of the page, inside the window, no bar behind it",
-              s["bar"]["top"] == 0 and s["buttonBox"]["top"] >= 0 and s["buttonRight"] <= s["viewportW"]
+              at_top and abs(s["bar"]["top"] + s["scrollY"]) < 1 and s["buttonBox"]["top"] + s["scrollY"] >= 0 and s["buttonRight"] <= s["viewportW"]
               and s["barBg"] in ("transparent", "rgba(0, 0, 0, 0)") and s["beside"] in ("BODY", "HTML"), s)
         check(f"notiles: {size}: no sideways scrolling", not s["overflowX"], s)
     set_window(m, *WINDOW)

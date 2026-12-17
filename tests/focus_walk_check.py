@@ -175,6 +175,10 @@ def walk(m, played, removed, check):
     s = wait(m, lambda s: s["playing"], 3)
     check("A on the second row: Playing... shows", s["playing"] and s["where"] == "row:1" and len(played) == 1,
           [s, played])
+    # The shelf is above the window now (the moving shelf work): moved back to
+    # it as a finger would.
+    m.js("window.scrollTo(0, 0); return true;")
+    time.sleep(0.2)
     s = tap(m, ".continue-tile")
     check("a tap on a tile while Playing...: the focus stays on the film playing",
           s["where"] == "row:1" and len(played) == 1, [s, played])
