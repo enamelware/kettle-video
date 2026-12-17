@@ -56,6 +56,12 @@ function tabsPlace() {
   return Math.floor(tabsTop());
 }
 
+// Whether the tabs are at the top of the window, or on their way there. In a
+// short window they can also have scrolled away above it.
+export function tabsAtTop() {
+  return (moving ? moving.to : window.scrollY) - tabsTop() >= -1;
+}
+
 function pageEnd() {
   return Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
 }

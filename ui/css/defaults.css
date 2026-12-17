@@ -444,8 +444,34 @@ body[data-show-paths] .row-path {
   font-variant-numeric: tabular-nums;
 }
 
+/* L1 and R1 at the two ends of the bar (the L1 and R1 work): Enamel's shoulder
+   glyph at its own size, out of the tabs' layout so it never moves them. They
+   show while the two buttons switch tabs: with the tabs at the top of the
+   window or, with no shelf, unless the Menu button has the focus. The app
+   leaves them out where they don't fit beside the tabs. */
+.tab-glyph {
+  position: absolute;
+  inset-block: 0;
+  margin-block: auto;
+  visibility: hidden;
+  cursor: default;
+}
+
+.tab-glyph[data-side="previous"] {
+  left: var(--en-space-gutter);
+}
+
+.tab-glyph[data-side="next"] {
+  right: var(--en-space-gutter);
+}
+
+.continue-watching:not([hidden]) ~ .tab-strip[data-glyphs-fit][data-at-top] .tab-glyph,
+.continue-watching[hidden] ~ .tab-strip[data-glyphs-fit]:not([data-menu-focused]) .tab-glyph {
+  visibility: visible;
+}
+
 /* Enamel rings a tab for keyboard use only, expecting L1 and R1 to
-   switch tabs. Here the D-pad moves the focus onto the tabs, so the ring
+   switch tabs. Here the D-pad moves the focus onto the tabs too, so the ring
    shows whenever a tab has the focus. Like Enamel's own focused tab
    (0.11.0, the Enamel 0.11.0 upgrade), the ring is its only edge: no satin rim inside it. */
 .tab:focus {
@@ -895,8 +921,9 @@ body[data-show-paths] .row-path {
     scroll-padding-top: 0;
   }
 
+  /* Not static: the L1 and R1 glyphs stand at its ends. */
   .tab-strip {
-    position: static;
+    position: relative;
   }
 
   /* Nothing passes under them, so they are never a bar. */

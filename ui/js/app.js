@@ -3,7 +3,7 @@
 
 import * as api from "./api.js";
 import { actionButton, addSpan } from "./dom.js";
-import { showPlace } from "./home_scroll.js";
+import { showPlace, tabsAtTop } from "./home_scroll.js";
 import { createKeyboardController, pickerOpen, showPresses } from "./keyboard.js";
 import { menuRows, plural, scanProgressText, scanResultText, SCAN_FAILED } from "./home_menu.js";
 import { createOnboarding } from "./onboarding.js";
@@ -34,6 +34,7 @@ const tabs = {
   tv: tabStripEl.querySelector('[data-tab="tv"]'),
 };
 const TAB_ORDER = ["movies", "tv"];
+const tabGlyphs = [...tabStripEl.querySelectorAll(".tab-glyph")];
 const letterStripEl = sections.movies.querySelector('[data-role="letters"]');
 const actionBarEl = document.getElementById("action-bar");
 const menuButtonEl = actionBarEl.querySelector('[data-kind="menu"]');
@@ -334,6 +335,45 @@ function switchTab(keyboard, tab) {
 function stepTab(keyboard, step) {
   const next = TAB_ORDER[TAB_ORDER.indexOf(activeTab) + step];
   if (next) switchTab(keyboard, next);
+}
+
+// --- L1 and R1 (the L1 and R1 work): the previous and the next tab ---
+
+// Only with the tabs at the top of the window, wherever the focus is. With no
+// shelf above them the tabs have one place, so there it is the focus that
+// decides: anywhere but the Menu button.
+function tabsTurn(keyboard) {
+  if (tabStripEl.hidden) return false;
+  return continueEl.hidden ? !keyboard.isOnBar() : tabsAtTop();
+}
+
+// They go round without end. From a list the new one starts on its first row;
+// from anywhere else, or with nothing in the new list, the focus is on the tabs.
+function turnTab(keyboard, step) {
+  if (!tabsTurn(keyboard)) return;
+  const tab = TAB_ORDER[(TAB_ORDER.indexOf(activeTab) + step + TAB_ORDER.length) % TAB_ORDER.length];
+  const first = keyboard.currentRow() ? tabRows[tab][0] : null;
+  showLibraryView(keyboard, first ? first.dataset.key : null, tab, !openShow);
+}
+
+// The glyphs stand at the ends of the tabs' bar and take no part in its layout,
+// so they never move a tab. Where the tabs leave them no room, as wide as the
+// gap between two tabs, they are left out.
+function fitTabGlyphs() {
+  const gap = parseFloat(getComputedStyle(tabStripEl).columnGap) || 0;
+  const [previous, next] = tabGlyphs.map((glyph) => glyph.getBoundingClientRect());
+  const fit = TAB_ORDER.every((name) => {
+    const box = tabs[name].getBoundingClientRect();
+    return box.left - gap >= previous.right && box.right + gap <= next.left;
+  });
+  tabStripEl.toggleAttribute("data-glyphs-fit", fit);
+}
+
+function watchTabGlyphs() {
+  const watcher = new ResizeObserver(fitTabGlyphs);
+  for (const el of [tabStripEl, ...Object.values(tabs), ...tabGlyphs]) watcher.observe(el);
+  // Signs, not buttons: a tap on one doesn't even take the focus away.
+  for (const glyph of tabGlyphs) glyph.addEventListener("mousedown", (event) => event.preventDefault());
 }
 
 // --- Parsed library view (the parsed library view, interim) ---
@@ -1313,6 +1353,7 @@ async function main() {
     getTab: selectedTab,
     onSwitchTab: (step) => stepTab(keyboard, step),
     onSideStep: (step) => jumpLetter(keyboard, step),
+    onTurnTab: (step) => turnTab(keyboard, step),
     getTiles: () => (continueEl.hidden ? [] : continueTiles),
     lastTile: () => continueTiles.indexOf(shelf.current()),
     onTile: (tile, smooth) => shelf.show(tile, smooth),
@@ -1406,6 +1447,7 @@ async function main() {
     if (letter && event.target.dataset.kind === "movie") markLetter(letter);
     if (continueTiles.includes(event.target)) showInHero(event.target.dataset.id);
     updateHints(); // A Resume and X Remove on a tile
+    tabStripEl.toggleAttribute("data-menu-focused", keyboard.isOnBar());
   });
   // Another window size moves every place on Home: the page goes to the new one.
   window.addEventListener("resize", () => {
@@ -1426,6 +1468,7 @@ async function main() {
     });
   }
   watchTabStripHeight(keyboard);
+  watchTabGlyphs();
   // A window made smaller doesn't leave the focused button out of view (the mpv missing screen).
   window.addEventListener("resize", () => {
     if (mpvLookAgain) keyboard.refocus();
