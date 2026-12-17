@@ -45,6 +45,10 @@ The controller's **X** button sends **Backspace**: add it to your controller lay
 
 With `"resume": false` there is no Continue watching row. Closing the player in another way (the window's close button, Steam closing the app) saves no picture.
 
+## Switching between Movies and TV Shows
+
+**L1** and **R1** (j / l) go to the previous and the next tab, from the tabs or from anywhere in a list, and round again after the last one. From a list, the other list starts at its top. They work while the tabs are at the top of the screen, where an L1 and an R1 sign show beside them if there is room; on Continue watching and on the Menu button they do nothing. Inside a show, both go to Movies. During a film they go back and forward 1 minute instead.
+
 ## Watching movies
 
 While a film is open, Kettle asks the system to keep the device awake: the screen shouldn't dim or turn off by itself. It uses the system's own "stay awake" lock (`systemd-inhibit`), labelled **Kettle / Playing a video**, which asks only for "don't go idle". It never stops a sleep you ask for: the power button always puts the device to sleep. Kettle pauses the film just before, so on waking it is paused at the same point; press A to play on. The lock is tied to the player: it ends when you quit, when the player crashes, or when the app is closed. mpv's own "stop the screensaver" option stays on as well.

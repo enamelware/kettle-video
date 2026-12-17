@@ -14,14 +14,19 @@ const REMOVE_KEYS = new Set(["Backspace"]);
 const MENU_KEYS = new Set(["m", "M"]);
 // The controller's Y sends a: Look again in onboarding (the folder choice screens).
 const LOOK_KEYS = new Set(["a", "A"]);
+// The controller's L1 and R1 send j and l: the previous and the next tab (the
+// L1 and R1 work).
+const PREVIOUS_TAB_KEYS = new Set(["j", "J"]);
+const NEXT_TAB_KEYS = new Set(["l", "L"]);
 
-// A held key sends itself again and again (event.repeat). For A, B and X
-// that counts as one press (the held button fix): otherwise holding A on a show opens
+// A held key sends itself again and again (event.repeat). For A, B, X, L1 and
+// R1 that counts as one press (the held button fix): otherwise holding A on a show opens
 // it and plays the first episode, and holding B goes back and then quits.
 // The arrows keep repeating, so holding the D-pad still scrolls.
 function isHeldRepeat(event) {
   return event.repeat && (PLAY_KEYS.has(event.key) || QUIT_KEYS.has(event.key) || REMOVE_KEYS.has(event.key)
-    || MENU_KEYS.has(event.key) || LOOK_KEYS.has(event.key));
+    || MENU_KEYS.has(event.key) || LOOK_KEYS.has(event.key)
+    || PREVIOUS_TAB_KEYS.has(event.key) || NEXT_TAB_KEYS.has(event.key));
 }
 
 // Enamel 0.11.0 (the Enamel 0.11.0 upgrade): a focused button or picker row drops while A is
@@ -77,9 +82,10 @@ function handlePickerKey(event) {
 // Home actions (the Home actions work): getBarButtons returns the action bar's buttons
 // while it shows (else []); A on one is onBarSelect(button), and Start (m)
 // is onMenu(). Onboarding (the folder choice screens): Y (a) is onLookAgain().
+// The L1 and R1 work: onTurnTab(-1 | 1) is L1 or R1, wherever the focus is.
 export function createKeyboardController({
   onPlay, onQuit, onDetails, onRescan, getTab, onSwitchTab, onSideStep, getTiles, lastTile, onTile, onRemove,
-  getBarButtons, onBarSelect, onMenu, onLookAgain,
+  getBarButtons, onBarSelect, onMenu, onLookAgain, onTurnTab,
 }) {
   let rows = [];
   let currentIndex = -1;
@@ -482,6 +488,11 @@ export function createKeyboardController({
     if (MENU_KEYS.has(event.key)) {
       event.preventDefault();
       if (!busy && onMenu) onMenu();
+      return;
+    }
+    if ((PREVIOUS_TAB_KEYS.has(event.key) || NEXT_TAB_KEYS.has(event.key)) && onTurnTab) {
+      event.preventDefault();
+      if (!busy) onTurnTab(PREVIOUS_TAB_KEYS.has(event.key) ? -1 : 1);
       return;
     }
     if (LOOK_KEYS.has(event.key) && onLookAgain) {

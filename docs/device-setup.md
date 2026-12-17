@@ -91,8 +91,8 @@ Steps: Library, Kettle Video, controller icon. Choose the current layout, open *
 | B (right face button) | Q | Open the menu with Quit chosen (B again backs out); Back inside a show | Stop and return to the list |
 | X (left face button) | Backspace | Remove a Continue watching tile | Next subtitle track, then Off |
 | Y (top face button) | A | Nothing | Next audio track |
-| L1 | J | Nothing | Back 1 minute |
-| R1 | L | Nothing | Forward 1 minute |
+| L1 | J | Previous tab, from the tabs or the list; nothing on Continue watching or the Menu button | Back 1 minute |
+| R1 | L | Next tab, from the tabs or the list; nothing on Continue watching or the Menu button | Forward 1 minute |
 | Start | M | Open the menu (Rescan library, Quit) | Nothing |
 
 Leave L2, R2, the right stick and Select as they are: they send no key, so they do nothing in the list or in mpv. The left stick's up and down are not needed. Enter also plays and Esc works like B in the list. The table needs the ten keys above (Y, L1 and R1 are new with the playback controls work, Start with the Home actions work: add them to an existing layout). For the left stick, set it to act as a directional pad (Steam calls this mode "Directional Pad") and bind only its left and right.

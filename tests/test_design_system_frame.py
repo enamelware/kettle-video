@@ -9,7 +9,7 @@ Checks: in the app's own styles for these screens, every colour, type size,
 spacing and radius is a --en- token (layout widths and heights may be the
 app's own; the wordmark and its PLAYER label are the listed exceptions);
 the tabs and hint bar carry Enamel's classes next to the app's hooks;
-there are no L1/R1 shoulder glyphs; no Enamel accent is chosen.
+the L1 and R1 glyphs are Enamel's, with its look; no Enamel accent is chosen.
 
 Run from the repo root:  python3 -m unittest tests.test_design_system_frame -v
 """
@@ -143,9 +143,24 @@ class KettleClassesTest(unittest.TestCase):
         self.assertEqual(self.with_class("hint"), [{"hint", "en-hint"}] * 4)
         self.assertEqual(self.with_class("button-glyph"), [{"button-glyph", "en-glyph"}] * 4)
 
-    def test_no_shoulder_glyphs_and_default_accent(self):
+    def test_l1_and_r1_are_enamels_shoulder_glyphs(self):
+        # The L1 and R1 work: signs that take no focus and that screen
+        # readers skip.
+        glyphs = [attrs for _, classes, attrs in self.elements if "tab-glyph" in classes]
+        self.assertEqual([g["data-side"] for g in glyphs], ["previous", "next"])
+        for glyph in glyphs:
+            self.assertEqual(set(glyph["class"].split()), {"tab-glyph", "en-glyph", "en-glyph--shoulder"})
+            self.assertEqual(glyph["aria-hidden"], "true")
+            self.assertNotIn("tabindex", glyph)
+
+    def test_l1_and_r1_glyphs_keep_enamels_look(self):
+        look = re.compile(r"^(width|height|color|background(-.*)?|font(-.*)?|border(-.*)?|padding(-.*)?|transform|scale|zoom)$")
+        props = [prop for names, declarations in rules() if any("tab-glyph" in name for name in names) for prop, _ in declarations]
+        self.assertTrue(props)
+        self.assertEqual([prop for prop in props if look.match(prop)], [])
+
+    def test_default_accent(self):
         page = (UI / "index.html").read_text()
-        self.assertNotIn("en-glyph--shoulder", page)
         self.assertNotIn("data-en-accent", page)
         for path in (UI / "js").glob("*.js"):
             self.assertNotIn("en-accent", path.read_text(), path.name)

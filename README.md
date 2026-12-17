@@ -59,6 +59,7 @@ On Home:
 
 - **D-pad up and down:** move through Continue watching, the tabs and the list.
 - **D-pad left and right:** switch between Movies and TV Shows, jump by letter in the Movies list, and move between Continue watching tiles.
+- **L1 and R1:** switch between Movies and TV Shows from anywhere in a list, or from the tabs.
 - **A:** play the film, or open a show's episodes.
 - **X:** take a tile off Continue watching.
 - **Start:** open the menu (Rescan library, Settings, Quit).
