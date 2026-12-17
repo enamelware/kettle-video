@@ -144,8 +144,8 @@ class KettleClassesTest(unittest.TestCase):
         self.assertEqual(self.with_class("button-glyph"), [{"button-glyph", "en-glyph"}] * 4)
 
     def test_l1_and_r1_are_enamels_shoulder_glyphs(self):
-        # The L1 and R1 work, issue 79: signs that take no focus and that
-        # screen readers skip.
+        # The L1 and R1 work: signs that take no focus and that screen
+        # readers skip.
         glyphs = [attrs for _, classes, attrs in self.elements if "tab-glyph" in classes]
         self.assertEqual([g["data-side"] for g in glyphs], ["previous", "next"])
         for glyph in glyphs:

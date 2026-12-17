@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Mario Carabotta
 
-"""L1 and R1 switch between Movies and TV Shows (the L1 and R1 work, issue
-79), in a real, headless Firefox. Not part of the unit tests: it needs Firefox
-and ffmpeg.
+"""L1 and R1 switch between Movies and TV Shows (the L1 and R1 work), in a
+real, headless Firefox. Not part of the unit tests: it needs Firefox and
+ffmpeg.
 
 Home's lists, tabs and shelf, with invented films, shows and Continue watching
 items; playing is faked. The buttons send J and L. Checks:

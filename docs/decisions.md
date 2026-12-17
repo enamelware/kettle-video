@@ -1567,3 +1567,11 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **A focused tile always goes to its place,** also after the row was dragged by hand: the touch work left the row where it was.
 - **After a rescan with the focus on Menu,** Down goes back to the tile it came from, not to the tabs, which would now take the page down.
 - **Tests:** `tests/home_scroll_check.py`, and the checks of the parts that moved.
+
+## 2026-12-17 — L1 and R1 switch tabs (the L1 and R1 work)
+
+**Decision:** L1 and R1 go to the previous and the next tab, round without end, while the tabs are at the top of the window; on Continue watching and the Menu button they do nothing. Enamel's shoulder glyphs show at the two ends of the tabs' bar while they work. This replaces the earlier choice that L1 and R1 don't switch tabs. What they do is in `docs/spec.md`, "L1 and R1 switch tabs".
+
+**Reason:** they do this in Gaming Mode, and one press from far down a list is quicker than going back up to the tabs. No new keys are needed: the controller layout already sends J and L for playback.
+
+- **Tests:** `tests/tab_buttons_check.py`, `tests/test_design_system_frame.py`.

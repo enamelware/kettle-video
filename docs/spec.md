@@ -421,7 +421,7 @@ While a film plays, a few buttons do the obvious things and nothing else does an
 | L2, R2, right stick, Select | none | Nothing |
 | Volume | (the device's own) | The device's own volume; Kettle maps none |
 
-The keys are what Steam Input must send (`docs/device-setup.md`). In the Kettle list the same buttons keep their list meaning (X is still Remove on a Continue watching tile); they only change meaning inside mpv. j, l and a do nothing in the list.
+The keys are what Steam Input must send (`docs/device-setup.md`). In the Kettle list the same buttons keep their list meaning (X is still Remove on a Continue watching tile); they only change meaning inside mpv. a does nothing in the list; since the L1 and R1 work j and l switch tabs there (see "L1 and R1 switch tabs").
 
 **Keyboard** (Desktop Mode testing): Space, Left, Right and Esc do the same as A, D-pad Left, D-pad Right and B. Every other key does nothing while a film plays, including mpv's usual ones: f (fullscreen), s (screenshot), m (mute), 9 / 0 and the mouse wheel (volume), Enter and < > (next / previous file), i (statistics), o (progress), ` (console), the right mouse button (menu) and the keyboard's media keys.
 
