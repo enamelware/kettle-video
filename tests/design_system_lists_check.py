@@ -279,8 +279,13 @@ def walk(m, check, shots_dir, size):
     else:
         check(f"remove question {size}: the picker is wholly on screen, nothing cut off, the layer meets the hint bar",
               s["pickerFits"] is True and s["hintOnTop"] is True, s)
+        # Opened from the tabs, with the shelf above the window (the moving
+        # shelf work): the page is moved to show the pictures behind it.
+        back = m.js("const y = window.scrollY; window.scrollTo(0, 0); return y;")
+        behind = state(m)
         check(f"remove question {size}: nothing behind draws above the darkened layer, pictures included",
-              s["layerOver"] is True, s)
+              behind["layerOver"] is True, behind)
+        m.js(f"window.scrollTo(0, {back}); return true;")
     shot(m, shots_dir, f"lists-remove-question-{size}")
     s = press(m, "q", lambda s: s["activeKind"] == "tab")
     check(f"remove question {size}: B goes back to the tab the menu was opened from", s["activeKind"] == "tab", s)

@@ -9,7 +9,8 @@ width in tests/window_sizes.py, at the browser's normal font size, it checks
 that the app draws Enamel's sizes, Steam's baseline: a list row at
 least 64 px tall with body text 24 px (growing by at most a fifth on very
 wide pages), the Menu button at least a button's 60 px, its row a button
-plus the tight space above and below (68 px on one line; since the Home polish there is
+plus the page's side margin above it (the moving shelf work) and the tight
+space, 4 px, below (since the Home polish there is
 no bar behind it and no --shell-bar-height), a tab at least the 44 px touch target
 with small text, the hint bar at least 60 px, and the Continue watching row's
 gap Enamel's shelf gap (20 px). Then it sets Enamel's one root size,
@@ -65,7 +66,7 @@ return {
   // through zoom, which the computed font size doesn't include.
   rowTextDrawn: px(rows[0], 'fontSize') * (rows[0].currentCSSZoom || 1),
   menu: h(menu),
-  bar: h(bar),
+  bar: h(bar), margin: px(document.body, 'paddingLeft'),
   tabMin: Math.min(...tabs.map(h)),
   tabText: px(tabs[0], 'fontSize'),
   hint: h(document.getElementById('hint-bar')),
@@ -90,8 +91,8 @@ def check_sizes(m, shots_dir, check):
         check(f"{size}: list rows at least 64 px ({s['rowMin']:.1f}), body text {s['rowText']:.1f} px",
               s["rows"] > 0 and s["rowMin"] >= 64 - 0.5 and body_ok, s)
         check(f"{size}: the Menu button at least a button's 60 px ({s['menu']:.1f})", s["menu"] >= 60 - 0.5, s)
-        check(f"{size}: the Menu button's row is a button plus its padding, 68 px ({s['bar']:.1f})",
-              abs(s["bar"] - 68) < 1, s)
+        check(f"{size}: the Menu button's row is a button, 4 px and the page's side margin ({s['bar']:.1f})",
+              s["margin"] >= 36 - 0.5 and abs(s["bar"] - 64 - s["margin"]) < 1, s)
         check(f"{size}: tabs at least the 44 px touch target ({s['tabMin']:.1f}), small text {s['tabText']:.2f} px",
               s["tabMin"] >= 44 - 0.5 and small_ok, s)
         check(f"{size}: the hint bar at least 60 px ({s['hint']:.1f})", s["hint"] >= 60 - 0.5, s)
