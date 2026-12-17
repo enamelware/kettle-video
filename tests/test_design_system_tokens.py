@@ -35,7 +35,7 @@ LAYOUT_TOKENS = {
 # The only custom properties defaults.css declares: the hero's own sums and
 # fades (the hero work), each worked out from Enamel's tokens or the window.
 DEFAULTS_TOKENS = {
-    "--menu-row", "--shelf-heading", "--hero-room", "--hero-spare", "--hero-top-fade", "--hero-right-fade",
+    "--menu-row", "--shelf-heading", "--hero-room", "--hero-spare", "--hero-top-fade",
 }
 
 # Every token the last design system step removed (listed with its replacement in docs/spec.md).
@@ -102,7 +102,7 @@ def leftover(value, allowed_vars):
     rest = re.sub(r"var\(--en-[\w-]+\)", " ", value)
     for name in allowed_vars:
         rest = rest.replace(f"var({name})", " ")
-    rest = re.sub(r"[()*+/,]", " ", rest)
+    rest = re.sub(r"[()*+/,]|(?<=\s)-(?=\s)", " ", rest)
     return [word for word in rest.split()
             if word not in KEYWORDS and not re.fullmatch(r"-?\d*\.?\d+", word)]
 

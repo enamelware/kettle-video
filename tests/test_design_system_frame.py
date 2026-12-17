@@ -74,7 +74,7 @@ def leftover(value, allowed_vars):
     rest = re.sub(r"var\(--en-[\w-]+\)", " ", value)
     for name in allowed_vars:
         rest = rest.replace(f"var({name})", " ")
-    rest = re.sub(r"[()*+/,]", " ", rest)
+    rest = re.sub(r"[()*+/,]|(?<=\s)-(?=\s)", " ", rest)
     return [word for word in rest.split() if word not in KEYWORDS]
 
 

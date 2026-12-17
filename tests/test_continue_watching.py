@@ -56,9 +56,9 @@ def library(movies=(), shows=()):
     }}
 
 
-# Eight films, one in two parts, and a show with seasons, specials and an
+# Nine films, one in two parts, and a show with seasons, specials and an
 # absolutely numbered one.
-FILMS = [movie(f"Film {n}", f"Film {n}", [("", f"Film {n}/Film {n}.mkv")], year=2000 + n) for n in range(1, 9)]
+FILMS = [movie(f"Film {n}", f"Film {n}", [("", f"Film {n}/Film {n}.mkv")], year=2000 + n) for n in range(1, 10)]
 SPLIT = movie("Split", "Split Film", [("Part 1", "Split/Split.cd1.mkv"), ("Part 2", "Split/Split.cd2.mkv")])
 SHOW = show("Show", "Example Show", [
     (1, [([1], "Show/S01/e1.mkv"), ([2], "Show/S01/e2.mkv")]),
@@ -139,21 +139,21 @@ class RulesTest(Base):
         self.assertTrue(cw.is_finished(10, 100, True))
         self.assertFalse(cw.is_finished(500, None, False))  # length unknown: never by share
 
-    def test_cap_of_six_newest_first(self):
-        for film in FILMS[:6]:
+    def test_cap_of_eight_newest_first(self):
+        for film in FILMS[:8]:
             self.stop(film["parts"][0]["path"], 600)
-        self.assertEqual(self.names(), [f"Film {n}" for n in range(6, 0, -1)])
+        self.assertEqual(self.names(), [f"Film {n}" for n in range(8, 0, -1)])
 
-    def test_seventh_drops_the_oldest_and_keeps_its_position(self):
-        for film in FILMS[:7]:
+    def test_ninth_drops_the_oldest_and_keeps_its_position(self):
+        for film in FILMS[:9]:
             self.stop(film["parts"][0]["path"], 600 + int(film["year"]))
-        self.assertEqual(self.names(), [f"Film {n}" for n in range(7, 1, -1)])
+        self.assertEqual(self.names(), [f"Film {n}" for n in range(9, 1, -1)])
         oldest = self.store.entries[FILMS[0]["id"]]
         self.assertEqual(oldest["hidden"], cw.DROPPED)
         self.assertEqual(oldest["position"], 600 + 2001)  # still known
         self.assertFalse(self.picture(FILMS[0]["parts"][0]["path"]).exists())
         # It doesn't come back when another leaves...
-        self.store.remove(FILMS[6]["id"])
+        self.store.remove(FILMS[8]["id"])
         self.assertNotIn("Film 1", self.names())
         # ...only the next time it is stopped.
         self.stop(FILMS[0]["parts"][0]["path"], 900)
@@ -384,9 +384,9 @@ class PicturesTest(Base):
         self.assertEqual(self.files(), [])
 
     def test_deleted_when_it_drops_off(self):
-        for film in FILMS[:7]:
+        for film in FILMS[:9]:
             self.stop(film["parts"][0]["path"], 600)
-        self.assertEqual(self.files(), sorted(sum((self.pair(film["id"]) for film in FILMS[1:7]), [])))
+        self.assertEqual(self.files(), sorted(sum((self.pair(film["id"]) for film in FILMS[1:9]), [])))
 
     def test_deleted_when_removed_from_the_library(self):
         for film in FILMS[:2]:

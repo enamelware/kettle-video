@@ -3,11 +3,13 @@
 
 import * as api from "./api.js";
 import { actionButton, addSpan } from "./dom.js";
-import { createKeyboardController, pickerOpen, placeTileName, showPresses, showTilePicture } from "./keyboard.js";
+import { showPlace } from "./home_scroll.js";
+import { createKeyboardController, pickerOpen, showPresses } from "./keyboard.js";
 import { menuRows, plural, scanProgressText, scanResultText, SCAN_FAILED } from "./home_menu.js";
 import { createOnboarding } from "./onboarding.js";
 import { followPointer } from "./pointer.js";
 import { createSettings } from "./settings.js";
+import { createShelf } from "./shelf.js";
 import { keepScreenOn } from "./screen_awake.js";
 import { STILL_WORKING_MS } from "./still_working.js";
 import { measureSizes } from "./size_readout.js";
@@ -44,6 +46,7 @@ const removeHintEl = document.querySelector('#hint-bar [data-role="remove"]');
 const lookAgainHintEl = document.querySelector('#hint-bar [data-role="look-again"]');
 const continueEl = document.getElementById("continue-watching");
 const tilesEl = continueEl.querySelector('[data-role="tiles"]');
+const shelf = createShelf(tilesEl);
 const heroEl = document.getElementById("hero");
 const heroPicturesEl = heroEl.querySelector('[data-role="hero-pictures"]');
 const heroWordsEl = heroEl.querySelector('[data-role="hero-words"]');
@@ -51,6 +54,7 @@ const heroWordsEl = heroEl.querySelector('[data-role="hero-words"]');
 // "parsed": the saved library view (the parsed library view, the saved library work).
 // "plain": the plain file list, used when the parsed view can't load.
 let mode = "parsed";
+let homeKeyboard = null; // the keyboard controller, made in main
 let parsed = null; // the last parsed library answer
 let tabRows = { movies: [], tv: [] }; // each tab's list, in key order
 let activeTab = "movies"; // remembered for the session (the Home shell work)
@@ -74,9 +78,7 @@ const fixtureCount = new URLSearchParams(window.location.search).get("fixture");
 // brought back into view (the responsive layout work).
 function keepFocusInView() {
   const focused = document.activeElement;
-  if (!focused || focused === document.body) return;
-  focused.scrollIntoView({ block: "nearest", inline: "nearest" });
-  showTilePicture(focused);
+  if (focused && focused !== document.body && !pickerOpen()) homeKeyboard.refocus();
 }
 
 function showError(message) {
@@ -262,10 +264,11 @@ function openMenu(focusQuit, opener) {
 // Enamel puts the focus back on the picker's opener when it closes. A
 // scan that ended while it was open redraws the lists, so that row or tile
 // may be gone, and the focus is left on the closing dialog or nowhere: it
-// then goes where the keyboard says it is.
+// then goes where the keyboard says it is. Back on Home the page goes back with
+// it, as the browser scrolls to the opener its own way (the moving shelf work).
 function keepFocusAfterPicker(keyboard) {
   const focused = document.activeElement;
-  if (!focused || focused === document.body || focused.closest(".en-dialog")) keyboard.refocus();
+  if (!focused || focused === document.body || focused.closest(".en-dialog") || homeShown()) keyboard.refocus();
 }
 
 // A row chosen in the menu. Cancel and B only close it (Enamel).
@@ -321,10 +324,11 @@ function markTab(tab) {
 }
 
 // Left or Right on the tabs, or a tap on one: shows that tab's list (leaving
-// a show's episodes) and keeps the focus on the tabs.
+// a show's episodes) and keeps the focus on the tabs, at the top of the window.
+// Leaving a show puts the hero and the shelf back above them: at once.
 function switchTab(keyboard, tab) {
-  if (tab === activeTab && !openShow) return;
-  showLibraryView(keyboard, null, tab);
+  if (tab === activeTab && !openShow) keyboard.focusTabs(true);
+  else showLibraryView(keyboard, null, tab, !openShow);
 }
 
 function stepTab(keyboard, step) {
@@ -475,7 +479,7 @@ function logTiming(name, began, done, detail) {
 
 function focusLetter(keyboard, start) {
   const began = performance.now();
-  keyboard.focusAt(start.index);
+  keyboard.focusAt(start.index, true);
   logTiming("Movies list: jump", began, performance.now(), `to ${start.letter}`);
 }
 
@@ -501,6 +505,7 @@ const REMOVE_TILE_FAILED = "Couldn't remove it from Continue watching.";
 function updateContinueVisibility() {
   continueEl.hidden = tabStripEl.hidden || !episodesEl.hidden || mode !== "parsed" || continueTiles.length === 0;
   heroEl.hidden = continueEl.hidden;
+  showPlace();
 }
 
 // --- The hero (the hero work): the focused tile's item, above the shelf ---
@@ -570,17 +575,16 @@ function progressShare(item) {
 
 // One tile: the frame where you stopped (or a plain surface with the name),
 // a thin progress bar along its bottom edge, and "Missing" in its top-left
-// corner when the file isn't there. The first tile is large. Each has its name
-// underneath, not drawn while it has the focus and the hero says it (the hero
-// work). Enamel's tile and thin progress classes sit next to the app's (the
-// third design system step).
-function continueTile(item, large) {
+// corner when the file isn't there. Each has its name underneath, not drawn on
+// the large tile while the hero says it (the hero work). The shelf (shelf.js)
+// makes the one focused last large. Enamel's tile and thin progress classes sit
+// next to the app's (the third design system step).
+function continueTile(item) {
   const tile = document.createElement("div");
-  tile.className = large ? "continue-tile en-tile en-tile--large" : "continue-tile en-tile";
+  tile.className = "continue-tile en-tile";
   tile.tabIndex = -1;
   tile.dataset.id = item.id;
   tile.dataset.kind = item.kind;
-  tile.dataset.size = large ? "large" : "small";
   if (item.missing) tile.dataset.status = "missing";
   const frame = document.createElement("div");
   frame.className = "continue-frame en-tile__frame";
@@ -614,10 +618,13 @@ function continueTile(item, large) {
 function renderContinue(items) {
   const began = performance.now();
   continueItems = items;
-  continueTiles = items.map((item, index) => continueTile(item, index === 0));
+  continueTiles = items.map(continueTile);
   tilesEl.replaceChildren(...continueTiles);
   renderHero(items);
   updateContinueVisibility();
+  // The hero's item is the large tile, so the two always agree.
+  const large = continueTiles.find((tile) => tile.dataset.id === heroId);
+  if (large) shelf.show(large);
   logTiming("Continue watching: draw", began, performance.now(), `${items.length} tiles`);
 }
 
@@ -847,9 +854,9 @@ async function reloadLibrary(keyboard, focusKey) {
     // It was on a tile: back to the carousel (the tabs stay if it's empty).
     keyboard.focusTile(tileIndex);
   }
-  // While a picker is open the focus is Enamel's; it goes back where the
-  // picker was opened from when it closes.
-  if (onBar && !pickerOpen()) keyboard.focusBar();
+  // While a picker is open the focus is Enamel's, and goes back where the
+  // picker was opened from when it closes: only the page goes back here.
+  if (onBar) keyboard.focusBar();
 }
 
 function focusByKey(keyboard, rows, key) {
@@ -866,7 +873,7 @@ function tabHolding(key) {
 
 // Shows a tab's list (by default the one holding focusKey, else the selected
 // one) and focuses the row with focusKey, or else the tab itself.
-function showLibraryView(keyboard, focusKey, tab = tabHolding(focusKey)) {
+function showLibraryView(keyboard, focusKey, tab = tabHolding(focusKey), smooth = false) {
   openShow = null;
   episodesEl.hidden = true;
   libraryEl.hidden = false;
@@ -877,7 +884,7 @@ function showLibraryView(keyboard, focusKey, tab = tabHolding(focusKey)) {
   const rows = tabRows[tab];
   keyboard.setRows(rows);
   if (focusKey && rows.some((row) => row.dataset.key === focusKey)) focusByKey(keyboard, rows, focusKey);
-  else keyboard.focusTabs();
+  else keyboard.focusTabs(smooth);
 }
 
 function showEpisodes(keyboard, show, focusKey) {
@@ -1307,6 +1314,8 @@ async function main() {
     onSwitchTab: (step) => stepTab(keyboard, step),
     onSideStep: (step) => jumpLetter(keyboard, step),
     getTiles: () => (continueEl.hidden ? [] : continueTiles),
+    lastTile: () => continueTiles.indexOf(shelf.current()),
+    onTile: (tile, smooth) => shelf.show(tile, smooth),
     onRemove: (tile) => removeTile(keyboard, tile),
     getBarButtons: () => (actionBarEl.hidden ? [] : [menuButtonEl]),
     onBarSelect: () => openMenu(false),
@@ -1314,6 +1323,7 @@ async function main() {
       if (homeShown()) openMenu(false);
     },
   });
+  homeKeyboard = keyboard;
   // Onboarding (the folder choice screens): once both folders are saved, the scan and its
   // result follow (the first scan screen), and Open my library opens Home as at any launch.
   onboarding = createOnboarding({
@@ -1355,10 +1365,15 @@ async function main() {
   actionBarEl.addEventListener("focusin", markBarFocus);
   actionBarEl.addEventListener("focusout", markBarFocus);
   // Continue watching (the Continue watching work): a tap on a tile resumes it; a swipe
-  // scrolls the row. No remove by touch.
+  // scrolls the row. No remove by touch. The focus waits for the click: taking
+  // it on the press would move the tile away before the finger is up (the
+  // moving shelf work).
+  tilesEl.addEventListener("mousedown", (event) => event.preventDefault());
   tilesEl.addEventListener("click", (event) => {
     const tile = event.target.closest(".continue-tile");
-    if (tile && mode === "parsed" && !keyboard.isBusy()) handleSelect(keyboard, tile);
+    if (!tile || mode !== "parsed" || keyboard.isBusy()) return;
+    keyboard.focusTile(continueTiles.indexOf(tile), true);
+    handleSelect(keyboard, tile);
   });
   // Movies list (the Movies list work): a tap on a film plays it, a tap on the letter
   // strip jumps there, and the strip marks the focused film's letter.
@@ -1392,9 +1407,13 @@ async function main() {
     if (continueTiles.includes(event.target)) showInHero(event.target.dataset.id);
     updateHints(); // A Resume and X Remove on a tile
   });
-  // The hero's title goes out of view, or comes back, without the focus moving.
-  window.addEventListener("scroll", placeTileName, { passive: true });
-  window.addEventListener("resize", placeTileName);
+  // Another window size moves every place on Home: the page goes to the new one.
+  window.addEventListener("resize", () => {
+    if (homeShown()) keepFocusInView();
+    showPlace();
+  });
+  // So does anything that changes the page's height, such as a list drawn again.
+  new ResizeObserver(showPlace).observe(document.body);
   // The remove question (the picker confirm work): Yes, remove removes. Cancel and B
   // only close it, which Enamel does itself.
   confirmEl.addEventListener("en-select", (event) => {

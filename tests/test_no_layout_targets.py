@@ -89,7 +89,7 @@ MEDIA_QUERY = re.compile(r"@media\s*([^{]*)\{")
 SCREEN_FEATURE = re.compile(r"device-|aspect-ratio|orientation|resolution|\d\s*px\b", re.IGNORECASE)
 # What a script would read to choose a layout from the window or screen.
 SCREEN_READ = re.compile(r"\bscreen\.(?:width|height|availWidth|availHeight|orientation)\b"
-                         r"|\bmatchMedia\b|\binnerWidth\b|\bouterWidth\b|\bouterHeight\b|\bdevicePixelRatio\b")
+                         r"|\bmatchMedia\b(?!\(.\(prefers-reduced-motion: reduce\).\))|\binnerWidth\b|\bouterWidth\b|\bouterHeight\b|\bdevicePixelRatio\b")
 # The developer size readout (the sizing spike) reads them to write them in the
 # launch log, never to choose a layout.
 SIZE_READOUT = ROOT / "ui" / "js" / "size_readout.js"
@@ -144,6 +144,8 @@ class NoScreenSizedLayout(unittest.TestCase):
         self.assertFalse(SCREEN_FEATURE.search("(prefers-reduced-motion: reduce)"))
         self.assertTrue(SCREEN_READ.search("if (window.innerWidth < 800) compact();"))
         self.assertTrue(SCREEN_READ.search("matchMedia('(max-width: 40rem)')"))
+        self.assertFalse(SCREEN_READ.search("matchMedia('(prefers-reduced-motion: reduce)')"))
+        self.assertTrue(SCREEN_READ.search("matchMedia('(prefers-reduced-motion: reduce) and (max-width: 40rem)')"))
         self.assertFalse(SCREEN_READ.search("window.scrollBy(0, window.innerHeight / 2);"))
 
 

@@ -189,13 +189,14 @@ def short_window(s):
 def check_bars(s, size, check, back="Quit", home=True, select="Select"):
     if home:
         # Since the Home polish no bar: the Menu button sits on the page with no fill
-        # behind it and scrolls with it (never docked). Its row keeps the
-        # action bar's height on one line: a button plus the tight space
-        # above and below, 68 px at the browser's normal font size.
-        check(f"{size}: no bar at the top: Menu's row has no fill, {s['top']['height']:.0f} px high (68 px), "
+        # behind it and scrolls with it (never docked). Its row is one button
+        # high, with the page's side margin above it (the moving shelf work)
+        # and the tight space, 4 px, below.
+        high = s["bodyPadRight"] + 64
+        check(f"{size}: no bar at the top: Menu's row has no fill, {s['top']['height']:.0f} px high ({high:.0f} px), "
               "and scrolls with the page",
               s["topShown"] and s["topBg"] in ("transparent", "rgba(0, 0, 0, 0)") and s["topPosition"] == "static"
-              and abs(s["top"]["height"] - 68) < 1.5 and abs(s["top"]["top"] + s["scrollY"]) < 1, s)
+              and abs(s["top"]["height"] - high) < 1.5 and abs(s["top"]["top"] + s["scrollY"]) < 1, s)
         check(f"{size}: one button, Menu, on the right at the page's gutter",
               s["topButtons"] == ["Menu"] and abs(s["viewportW"] - s["buttonRight"] - s["bodyPadRight"]) <= 4, s)
     else:

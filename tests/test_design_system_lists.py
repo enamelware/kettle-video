@@ -30,7 +30,8 @@ INDEX = (UI / "index.html").read_text(encoding="utf-8")
 LIST_SELECTORS = {
     "h2",
     "h3.group-heading",
-    ".source",
+    "#library",
+    ".tab-strip[data-over-list]",
     ".file-row.en-row",
     ".file-row.en-row:focus",
     ".file-row.en-row:focus .row-label",
@@ -52,7 +53,6 @@ LIST_SELECTORS = {
     ".letter-strip",
     '.letter-strip-letter[aria-current="true"]',
     ".continue-watching",
-    ".continue-heading",
     ".continue-row",
     ".continue-tile",
     ".continue-tile::after",
@@ -62,8 +62,8 @@ LIST_SELECTORS = {
     ".continue-progress",
     ".continue-missing",
     ".continue-caption",
-    ".continue-tile:focus .continue-caption",
-    ".continue-watching[data-name-under-tile] .continue-tile:focus .continue-caption",
+    '.continue-tile[data-size="large"] .continue-caption',
+    '.continue-watching[data-name-under-tile] .continue-tile[data-size="large"] .continue-caption',
 }
 
 # Not --en- tokens, but allowed: layout sizes, and the letter strip's fitted
@@ -169,13 +169,15 @@ class KettleClassesTest(unittest.TestCase):
     def test_tiles_carry_enamel_classes(self):
         self.assertIn('class="continue-row en-shelf"', INDEX)
         for snippet in (
-            '"continue-tile en-tile en-tile--large" : "continue-tile en-tile"',
+            '"continue-tile en-tile"',
             '"continue-frame en-tile__frame"',
             '"continue-progress en-progress en-progress--thin"',
             '"continue-progress-fill en-progress__fill"',
             '"continue-caption en-tile__title"',
         ):
             self.assertIn(snippet, APP_JS)
+        # The shelf makes the tile focused last the large one (the moving shelf work).
+        self.assertIn('classList.toggle("en-tile--large", large)', (UI / "js" / "shelf.js").read_text(encoding="utf-8"))
         # Enamel's bar reads --value; the documented --progress hook stays.
         self.assertIn('bar.style.setProperty("--value", `${share * 100}%`)', APP_JS)
         self.assertIn('.style.setProperty("--progress", String(share))', APP_JS)

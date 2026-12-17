@@ -205,9 +205,11 @@ def check_layout(m, check, shots_dir, label, focus_small):
         check(f"{tag}: heading above the row, row above the tabs, no sideways page scroll",
               s["heading"]["bottom"] <= frames[0]["top"]
               and max(c["bottom"] for c in caps if c is not None) < s["tabsTop"] and not s["overflowX"], s)
-        # In Enamel's smallest box the page scrolls to reach the tabs;
-        # from there up the row and the tabs fit on one screen.
-        if size != min(SIZES, key=lambda k: SIZES[k]):
+        # Where the hero's words stand over the picture, the row and the tabs
+        # fit on one screen under them. Narrower, the words come first and
+        # two-line names can leave the tabs under the hint bar; Down brings
+        # them up (the moving shelf work).
+        if SIZES[size][0] >= 1024:
             check(f"{tag}: the tabs are on screen under the row", s["tabsBox"]["bottom"] <= s["viewportH"], s)
         # The large tile has the focus first: its ring sits wholly inside the row.
         check(f"{tag}: the large tile's focus ring is not clipped ({s['ringReach']:.1f} px)",

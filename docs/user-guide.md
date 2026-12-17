@@ -37,7 +37,7 @@ An installed copy made before each copy had its own keeps its positions: the fir
 
 ## Continue watching
 
-Whatever you're partway through sits at the top of the list under **Continue watching**: one tile per film or show, showing the frame where you stopped, newest first, at most 6. Above them, the tile you're on is shown large, with its title, its length and where it resumes. Press A on a tile to resume. Press X to take a tile away; the film still resumes from the list, and it comes back the next time you play it and stop. A film shows up once you've stopped it at least a minute in, and leaves once you've watched 95% of it or played it to the end.
+Whatever you're partway through sits at the top of the list under **Continue watching**: one tile per film or show, showing the frame where you stopped, newest first, at most 8. Left and Right move along them, and the tile you're on is the large one. Above them, it is shown larger still, with its title, its length and where it resumes. Press A on a tile to resume. Press Down for the tabs and the lists, which then take the whole screen, and Up to come back. Press X to take a tile away; the film still resumes from the list, and it comes back the next time you play it and stop. A film shows up once you've stopped it at least a minute in, and leaves once you've watched 95% of it or played it to the end.
 
 The controller's **X** button sends **Backspace**: add it to your controller layout (see [`device-setup.md`](device-setup.md)). During a film, X steps through the subtitles instead (see "Playback controls").
 

@@ -13,7 +13,7 @@ films of home_shell_check.py; playing is faked. Steps:
            docked action bar from the Home actions work until the Home polish), a row moved to
            (down, then back up) is never under the second line of tabs, and
            the letter strip starts below the tabs
-  message  a short window (640 by 400) with the page at its top and the
+  message  a short window (640 by 440) with the page at its top and the
            focus on the lowest row wholly above the hint bar: an error, then
            "Playing…" appears above the lists and pushes them down; the
            focused row must still be wholly on screen, clear of the tabs and
@@ -175,9 +175,9 @@ def check_wrap(m, port, check):
 
 
 def focus_lowest(m, port, check, label):
-    """Opens the page at 640 by 400 and moves the focus onto the lowest row
+    """Opens the page at 640 by 440 and moves the focus onto the lowest row
     wholly on screen, with the page still at its top."""
-    s = open_page(m, port, 640, 400)
+    s = open_page(m, port, 640, 440)
     target = s["lowestInView"]
     for _ in range(target + 1):  # the first Down goes from the tab to row 0
         m.press(DOWN)
