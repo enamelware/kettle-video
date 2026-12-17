@@ -28,8 +28,11 @@ class BottomAlignedRow(unittest.TestCase):
         # Still scrolls sideways. Enamel's shelf pads it with room for the
         # focus ring all round (the responsive layout work); the app only lines the tiles up.
         self.assertEqual(row.get("overflow-x"), "auto")
+        # Since the moving shelf work the row runs to the window's edges, its
+        # tiles still lined up with the page.
         self.assertNotIn("padding", row)
-        self.assertEqual(row.get("margin"), "calc(-1 * var(--en-c-shelf-room))")
+        self.assertEqual(row.get("padding-inline"), "var(--en-space-gutter)")
+        self.assertEqual(row.get("margin"), "calc(-1 * var(--en-c-shelf-room)) calc(-1 * var(--en-space-gutter))")
 
     def test_each_tile_shares_the_rows_two_lines(self):
         tile = declarations(".continue-tile")

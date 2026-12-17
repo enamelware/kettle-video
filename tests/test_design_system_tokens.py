@@ -35,7 +35,7 @@ LAYOUT_TOKENS = {
 # The only custom properties defaults.css declares: the hero's own sums and
 # fades (the hero work), each worked out from Enamel's tokens or the window.
 DEFAULTS_TOKENS = {
-    "--menu-row", "--shelf-heading", "--hero-room", "--hero-spare", "--hero-top-fade", "--hero-right-fade",
+    "--menu-row", "--shelf-heading", "--hero-room", "--hero-spare", "--hero-top-fade",
 }
 
 # Every token the last design system step removed (listed with its replacement in docs/spec.md).

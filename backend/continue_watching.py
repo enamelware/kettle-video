@@ -33,7 +33,7 @@ SCHEMA_VERSION = 1
 FILE_NAME = "continue.json"
 PICTURES_DIR = "thumbnails"
 LARGE = "-large"  # ends the name of an item's large picture
-MAX_ITEMS = 6
+MAX_ITEMS = 8
 MIN_WATCHED_SECONDS = 60
 # Resume has no "finished" rule of its own (mpv only knows the very end),
 # so finished means 95% watched, or played to the end (docs/decisions.md).

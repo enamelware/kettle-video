@@ -95,11 +95,15 @@
 
   <!-- Continue watching (the Continue watching work): what you're partway through, above the
        tabs. Hidden when nothing qualifies, so it takes no space. Tiles are
-       added by the app: the first one large, each with its name underneath. -->
+       added by the app: the one focused last large, each with its name
+       underneath. -->
   <section id="continue-watching" class="continue-watching" hidden>
     <h2 class="continue-heading">Continue watching</h2>
     <div class="continue-row en-shelf" data-role="tiles"></div>
   </section>
+  <!-- Takes no space: where the tabs stand on the page, which the page scrolls
+       to (the moving shelf work). Pinned, the tabs themselves can't say. -->
+  <div id="tabs-place"></div>
   <nav id="tab-strip" class="tab-strip en-tabs" role="tablist" hidden>
     <div class="tab en-tab" role="tab" tabindex="-1" data-tab="movies" aria-selected="true">Movies <span class="tab-count en-tab__count" data-role="count"></span></div>
     <div class="tab en-tab" role="tab" tabindex="-1" data-tab="tv" aria-selected="false" aria-label="TV shows, beta">TV Shows&nbsp;(beta) <span class="tab-count en-tab__count" data-role="count"></span></div>

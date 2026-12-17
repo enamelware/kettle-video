@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mario Carabotta
 
+import { goToRow, goToTabs, goToTile, goToTop, marginOf, roomBottom, roomTop, rowPlace } from "./home_scroll.js";
+
 const PLAY_KEYS = new Set(["Enter", " ", "Spacebar"]);
 const QUIT_KEYS = new Set(["q", "Q", "Escape"]);
 // Interim parsed library view (the parsed library view): d shows paths, r rescans.
@@ -20,49 +22,6 @@ const LOOK_KEYS = new Set(["a", "A"]);
 function isHeldRepeat(event) {
   return event.repeat && (PLAY_KEYS.has(event.key) || QUIT_KEYS.has(event.key) || REMOVE_KEYS.has(event.key)
     || MENU_KEYS.has(event.key) || LOOK_KEYS.has(event.key));
-}
-
-// The room a row keeps above itself when it is scrolled to.
-function marginAbove(row) {
-  return parseFloat(getComputedStyle(row).scrollMarginTop) || 0;
-}
-
-// The room above the hint bar. Bottom padding: the page keeps that much clear.
-function roomBottom() {
-  const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
-  return window.innerHeight - padding;
-}
-
-// The focused tile's name is said in one place (the hero work): in the hero,
-// or under the tile while the hero's title isn't wholly in view (a short
-// window, or a page scrolled by hand). True when the tile says it.
-export function placeTileName() {
-  const title = document.querySelector("#hero .hero-item[data-current] .hero-title");
-  if (!title) return false;
-  const box = title.getBoundingClientRect();
-  const underTile = box.top < -1 || box.bottom > roomBottom() + 1;
-  document.getElementById("continue-watching").toggleAttribute("data-name-under-tile", underTile);
-  return underTile;
-}
-
-// The focused tile's picture, with its ring, is always wholly above the hint
-// bar (the hero work). In a short window a tile with its name can be taller
-// than the room, and scrollIntoView also keeps clear of the pinned tabs,
-// which are never above the shelf: so the page is moved by what is missing.
-// When the tile says its own name, as much of that as fits comes up too.
-export function showTilePicture(tile) {
-  const frame = tile.querySelector(".continue-frame");
-  if (!frame) return;
-  const margin = parseFloat(getComputedStyle(frame).scrollMarginBottom) || 0;
-  const box = frame.getBoundingClientRect();
-  const under = box.bottom + margin - roomBottom();
-  if (under > 0) window.scrollBy(0, under);
-  else if (box.top - margin < 0) window.scrollBy(0, Math.max(box.top - margin, under));
-  if (!placeTileName()) return;
-  // The same margin under the name: the tile is still growing into its focus.
-  const nameUnder = tile.getBoundingClientRect().bottom + margin - roomBottom();
-  const spare = frame.getBoundingClientRect().top - margin;
-  if (nameUnder > 0 && spare > 0) window.scrollBy(0, Math.min(nameUnder, spare));
 }
 
 // Enamel 0.11.0 (the Enamel 0.11.0 upgrade): a focused button or picker row drops while A is
@@ -111,11 +70,15 @@ function handlePickerKey(event) {
 // onSideStep(-1 | 1) is Left or Right inside a list (letter jumps, the Movies list work).
 // Continue watching (the Continue watching work): getTiles returns the carousel's tiles while
 // it shows (else []); A on a tile is onPlay(tile), X is onRemove(tile).
+// The moving shelf work: onTile(tile, smooth) puts a tile in its place on the
+// shelf, before it takes the focus; lastTile returns the place of the one
+// focused last. The focus calls below take smooth: true for a key's movement,
+// false (a jump) when a screen is put back.
 // Home actions (the Home actions work): getBarButtons returns the action bar's buttons
 // while it shows (else []); A on one is onBarSelect(button), and Start (m)
 // is onMenu(). Onboarding (the folder choice screens): Y (a) is onLookAgain().
 export function createKeyboardController({
-  onPlay, onQuit, onDetails, onRescan, getTab, onSwitchTab, onSideStep, getTiles, onRemove,
+  onPlay, onQuit, onDetails, onRescan, getTab, onSwitchTab, onSideStep, getTiles, lastTile, onTile, onRemove,
   getBarButtons, onBarSelect, onMenu, onLookAgain,
 }) {
   let rows = [];
@@ -127,7 +90,7 @@ export function createKeyboardController({
   let focusOn = "row";
   // While it is on the bar, where it came from, so Down goes back there.
   let cameFrom = "row";
-  let tileIndex = 0; // the tile focused last, for Up from the tabs
+  let tileIndex = 0; // the tile with the focus, while one has it
   let barIndex = 0;
   let upDownScroll = false; // see setRows
   let wordsAboveFirst = false; // see setRows
@@ -161,33 +124,32 @@ export function createKeyboardController({
   // Focuses a button on the action bar (stopping at the ends). Since the Home polish
   // the bar isn't docked: its buttons sit at the top of the page, so the
   // page goes to the top. False when the bar isn't shown.
-  function focusBar(index = barIndex) {
+  function focusBar(index = barIndex, smooth = false) {
     const list = barButtons();
     if (list.length === 0) return false;
     enterBar(Math.max(0, Math.min(index, list.length - 1)));
     list[barIndex].focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    goToTop(smooth);
     return true;
   }
 
   // Down from the bar: back to the tile, tab or row it came from.
   function leaveBar() {
     focusOn = cameFrom;
-    refocus();
+    refocus(true);
   }
 
-  // Focuses a tile (stopping at the ends) with the top of the page in view,
-  // and scrolls the row sideways to show it. False when there are none.
-  function focusTile(index) {
+  // Focuses a tile (stopping at the ends), in its place on the shelf, with the
+  // top of the page in view. False when there are none.
+  function focusTile(index, smooth = false) {
     const list = tiles();
     if (list.length === 0) return false;
     focusOn = "tile";
     tileIndex = Math.max(0, Math.min(index, list.length - 1));
     const tile = list[tileIndex];
+    if (onTile) onTile(tile, smooth);
     tile.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-    tile.scrollIntoView({ block: "nearest", inline: "nearest" });
-    showTilePicture(tile);
+    goToTile(tile, smooth);
     return true;
   }
 
@@ -200,7 +162,13 @@ export function createKeyboardController({
     // title shows in full, the Movies list work). Keep the new row where it was, so
     // the list doesn't jump, then make sure it is wholly on screen.
     const before = row.getBoundingClientRect().top;
+    const was = rowPlace(row);
     row.focus({ preventScroll: true });
+    // Home's lists and a show's episodes, under the tabs (the moving shelf work).
+    if (getTab && getTab()) {
+      goToRow(row, { first: currentIndex === 0, last: currentIndex === rows.length - 1, before: was });
+      return;
+    }
     // The page's end, which holds the one focusable thing. Not
     // scrollIntoView: Firefox then keeps pulling the page back to the focused
     // element, so Up and Down couldn't scroll away from it.
@@ -208,7 +176,7 @@ export function createKeyboardController({
       window.scrollTo(0, document.documentElement.scrollHeight);
       // With a second button under it (the Browse somewhere else work), the first may now start
       // above the window: back up just enough, keeping its focus ring in view.
-      const above = row.getBoundingClientRect().top - marginAbove(row);
+      const above = row.getBoundingClientRect().top - marginOf(row, "Top");
       if (above < 0) window.scrollBy(0, above);
       return;
     }
@@ -219,7 +187,7 @@ export function createKeyboardController({
     // exactly; one taller than the room shows from its start, where its name is.
     if (wordsAboveFirst && !rowInView(row)) {
       const box = row.getBoundingClientRect();
-      if (box.height > roomBottom()) window.scrollBy(0, box.top - marginAbove(row));
+      if (box.height > roomBottom()) window.scrollBy(0, box.top - marginOf(row, "Top"));
       else window.scrollBy(0, box.top < 0 ? box.top : box.bottom - roomBottom());
     }
   }
@@ -235,17 +203,14 @@ export function createKeyboardController({
     wordsAboveFirst = readAboveFirst;
   }
 
-  // Focuses the selected tab and shows the top of the page, or as near to it
-  // as keeps the tabs on screen. False when the tab strip isn't shown.
-  function focusTabs() {
+  // Focuses the selected tab, with the tabs at the top of the window while the
+  // shelf shows. False when the tab strip isn't shown.
+  function focusTabs(smooth = false) {
     const tab = getTab ? getTab() : null;
     if (!tab) return false;
     focusOn = "tabs";
     tab.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-    // Under the hero and the shelf (the hero work) the tabs can start below a
-    // short window's hint bar: the whole strip comes up, room for the ring too.
-    tab.parentElement.scrollIntoView({ block: "nearest" });
+    goToTabs(smooth);
     return true;
   }
 
@@ -257,10 +222,10 @@ export function createKeyboardController({
     focusRow(index);
   }
 
-  function refocus() {
-    if (focusOn === "bar" && focusBar(barIndex)) return;
-    if (place() === "tile" && focusTile(tileIndex)) return;
-    if (place() === "tabs" && focusTabs()) return;
+  function refocus(smooth = false) {
+    if (focusOn === "bar" && focusBar(barIndex, smooth)) return;
+    if (place() === "tile" && focusTile(tileIndex, smooth)) return;
+    if (place() === "tabs" && focusTabs(smooth)) return;
     focusRow(currentIndex);
   }
 
@@ -302,12 +267,6 @@ export function createKeyboardController({
     const box = row.getBoundingClientRect();
     if (box.top < -1) return false;
     return box.bottom <= roomBottom() + 1 || (box.height > roomBottom() && box.top < roomBottom());
-  }
-
-  // The room rows show in: under the page's top room (the pinned tabs) and
-  // above the hint bar.
-  function roomTop() {
-    return parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   }
 
   // On screen: wholly in that room; a row taller than it, once it starts there.
@@ -370,7 +329,7 @@ export function createKeyboardController({
 
   function stepToNextButton() {
     const row = rows[currentIndex];
-    const room = row.getBoundingClientRect().top - marginAbove(row);
+    const room = row.getBoundingClientRect().top - marginOf(row, "Top");
     const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
     if (atEnd || room < 1) focusRow(currentIndex + 1);
     else window.scrollBy(0, Math.min(scrollStep(), room));
@@ -384,7 +343,7 @@ export function createKeyboardController({
     const row = rows[0];
     const box = row.getBoundingClientRect();
     // A row taller than the room is in view once it starts at the top.
-    const needed = Math.min(box.bottom - roomBottom(), box.top - marginAbove(row));
+    const needed = Math.min(box.bottom - roomBottom(), box.top - marginOf(row, "Top"));
     if (needed < 1) return false;
     window.scrollBy(0, Math.min(scrollStep(), needed));
     return true;
@@ -428,7 +387,7 @@ export function createKeyboardController({
       }
       // From the carousel, Down goes to the tabs.
       if (focusOn === "tile") {
-        focusTabs();
+        focusTabs(true);
         return;
       }
       const nearDown = nearestRowOnScreen();
@@ -447,7 +406,7 @@ export function createKeyboardController({
       // Up from the top row of content (a tile, or the tabs without the
       // carousel) goes to the action bar.
       if (focusOn === "tile") {
-        focusBar(0);
+        focusBar(0, true);
         return;
       }
       if (previousButton()) {
@@ -460,7 +419,7 @@ export function createKeyboardController({
       }
       // Up from the tabs goes to the tile focused last, if the carousel shows.
       if (focusOn === "tabs") {
-        if (!focusTile(tileIndex)) focusBar(0);
+        if (!focusTile(lastTile ? lastTile() : tileIndex, true)) focusBar(0, true);
         return;
       }
       const nearUp = nearestRowOnScreen();
@@ -475,7 +434,7 @@ export function createKeyboardController({
         return;
       }
       // Up from the first row goes back to the tabs.
-      if (currentIndex <= 0 && focusTabs()) return;
+      if (currentIndex <= 0 && focusTabs(true)) return;
       focusRow(currentIndex - 1);
       return;
     }
@@ -488,7 +447,7 @@ export function createKeyboardController({
       // On the carousel: the next tile, stopping at the ends (no letter jumps).
       else if (focusOn === "tile") {
         const near = nearestTileOnScreen();
-        focusTile(near >= 0 ? near : tileIndex + step);
+        focusTile(near >= 0 ? near : tileIndex + step, true);
       }
       else if (focusOn === "tabs" && onSwitchTab) onSwitchTab(step);
       else if (focusOn === "row" && currentIndex >= 0 && onSideStep) onSideStep(step);

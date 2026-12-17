@@ -50,8 +50,18 @@ h3.group-heading {
   margin: var(--en-space-inset) 0 var(--en-space-gap) 0;
 }
 
-.source {
-  margin-bottom: var(--en-space-gutter);
+/* The end of a list keeps the page's side margin above the hint bar (the moving
+   shelf work): the page's own room under it, made up to the gutter. */
+#library,
+#episodes {
+  margin-bottom: calc(var(--en-space-gutter) - var(--en-space-inset));
+}
+
+/* While the shelf shows, a list is never shorter than the window's room under
+   the tabs, so the tabs reach the top of the window over a short or an empty
+   list too. */
+.continue-watching:not([hidden]) ~ #library {
+  min-height: calc(100vh - var(--tab-strip-height) - var(--en-space-inset) - var(--en-space-gutter) - var(--en-c-hintbar-height));
 }
 
 .status {
@@ -379,8 +389,8 @@ body[data-show-paths] .row-path {
    Since the Home polish (the designer's feedback) Home has no bar at the top: Enamel's
    action bar is docked and black, so it is gone, and its Menu button sits
    on the page, on the right, and scrolls away with it. It keeps the
-   action bar's layout (buttons on the right, wrapping, the tight space
-   above and below, which leaves room for the button's rise). */
+   action bar's layout (buttons on the right, wrapping, the tight space below).
+   Above it is the page's side margin (the moving shelf work). */
 .action-bar {
   display: flex;
   flex-wrap: wrap;
@@ -388,7 +398,7 @@ body[data-show-paths] .row-path {
   justify-content: flex-end;
   gap: var(--en-space-gap);
   margin-bottom: var(--en-space-inset);
-  padding: var(--en-space-tight) 0;
+  padding: var(--en-space-gutter) 0 var(--en-space-tight);
 }
 
 .action-bar[hidden],
@@ -417,7 +427,13 @@ body[data-show-paths] .row-path {
      Side padding like this should be px, so larger text isn't squeezed by
      it; Enamel has no px token for it yet (asked on the Enamel 0.11.0 upgrade). */
   padding: var(--en-space-gap);
-  background-color: var(--en-surface-page);
+}
+
+/* Once the list passes under the tabs they are a bar (the moving shelf work):
+   the raised surface, full width, with a soft shadow on its bottom edge. */
+.tab-strip[data-over-list] {
+  background-color: var(--en-surface-raised);
+  box-shadow: var(--en-shadow-3);
 }
 
 .tab {
@@ -494,10 +510,9 @@ body[data-show-paths] .row-path {
    and the hint bar. Only letters that have films; the current one is bold
    with a bar beside it, never colour alone.
    Since the letter strip fix it is level with the tab strip and comes later in the page,
-   so it is drawn in front: with Continue watching showing, the tab strip sits
-   lower down the page and crosses this column until it docks. Only the
-   letters are drawn, with nothing behind them, and in a narrow window only
-   the empty end of the unselected TV Shows tab can reach them. When every
+   so it is drawn in front. Only the letters are drawn, with nothing behind
+   them, and in a narrow window only the empty end of the unselected TV Shows
+   tab can reach them. When every
    letter can't fit at a readable size the strip scrolls by touch, and the
    app keeps the current letter in view; "safe" keeps the first letters
    reachable then (plain centring would push them above the top). */
@@ -522,6 +537,13 @@ body[data-show-paths] .row-path {
 
 .letter-strip[hidden] {
   display: none;
+}
+
+/* It belongs to the tabs and the list: with the shelf on Home, only once the
+   tabs are at the top of the window (the moving shelf work). Its room stays, so
+   the rows never change width. */
+.continue-watching:not([hidden]) ~ .tab-strip:not([data-at-top]) ~ #library .letter-strip {
+  visibility: hidden;
 }
 
 .letter-strip-letter {
@@ -556,9 +578,9 @@ body[data-show-paths] .row-path {
 .home-top {
   position: relative;
   /* The Menu button's row: the button, the bar's space and its margin. */
-  --menu-row: calc(var(--en-size-button) + 2 * var(--en-space-tight) + var(--en-space-inset));
+  --menu-row: calc(var(--en-space-gutter) + var(--en-size-button) + var(--en-space-tight) + var(--en-space-inset));
   /* The shelf's heading: its letters and its margin, so never past the tiles. */
-  --shelf-heading: calc(var(--en-text-body) + var(--en-space-gap));
+  --shelf-heading: calc(var(--en-text-heading) + var(--en-space-gap));
   /* What the window leaves above the shelf when the shelf, the tabs and the
      hint bar show too (a sum, so written out in rem). The hero fills it. */
   --hero-room: calc(100vh - 31rem);
@@ -625,7 +647,6 @@ body[data-show-paths] .row-path {
   min-height: calc(var(--menu-row) + var(--hero-spare));
   overflow: hidden;
   --hero-top-fade: linear-gradient(transparent, transparent);
-  --hero-right-fade: linear-gradient(transparent, transparent);
 }
 
 .hero-picture {
@@ -647,7 +668,6 @@ body[data-show-paths] .row-path {
   inset: 0;
   background:
     var(--hero-top-fade),
-    var(--hero-right-fade),
     linear-gradient(to top, var(--en-surface-page), transparent 30%),
     linear-gradient(to right, var(--en-surface-page), transparent 45%),
     linear-gradient(to right, var(--en-surface-page), transparent 70%);
@@ -657,11 +677,6 @@ body[data-show-paths] .row-path {
    accent underside would be lost on a very bright picture. */
 .home-top:has(.action-bar [data-focused="true"]) .hero-pictures {
   --hero-top-fade: linear-gradient(to bottom, var(--en-surface-page), transparent calc(3 * var(--menu-row))), linear-gradient(to bottom, var(--en-surface-page), transparent calc(3 * var(--menu-row)));
-}
-
-/* And the right edge does while the Movies list's letters are on it. */
-body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])) .hero-pictures {
-  --hero-right-fade: linear-gradient(to left, var(--en-surface-page), transparent calc(4 * var(--letter-strip-width))), linear-gradient(to left, var(--en-surface-page), transparent calc(4 * var(--letter-strip-width)));
 }
 
 /* Words beside the picture, once their column holds a title's usual words:
@@ -698,8 +713,9 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
 }
 
 /* Continue watching (the Continue watching work): a row of 16:9 tiles above the tabs. The
-   first is large, the others smaller, each with its name underneath. The
-   row scrolls sideways (a swipe by touch) and keeps the focused tile in view.
+   one focused last is large, the others smaller, each with its name
+   underneath. The row scrolls sideways (a swipe by touch) and keeps the large
+   tile in the first place (shelf.js, the moving shelf work).
    Since the tile alignment work the tiles stand on one shared bottom edge, like Steam's
    Recent games row: the row is a two-line grid (frames, then captions) and
    each tile spans both lines through a subgrid, so every frame and progress
@@ -715,7 +731,6 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
 }
 
 .continue-heading {
-  font-size: var(--en-text-body);
   margin: 0 0 var(--en-space-gap) 0;
 }
 
@@ -733,9 +748,11 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
   overflow-x: auto;
   overflow-y: hidden;
   /* Enamel's shelf pads the row with room for the focus ring, which the
-     sideways scroll would cut off; this margin keeps the tiles lined up
-     with the page. */
-  margin: calc(-1 * var(--en-c-shelf-room));
+     sideways scroll would cut off; this margin keeps the tiles lined up with
+     the page. Sideways the row runs to the window's edges, so the tile before
+     the large one shows its end there (the moving shelf work). */
+  margin: calc(-1 * var(--en-c-shelf-room)) calc(-1 * var(--en-space-gutter));
+  padding-inline: var(--en-space-gutter);
 }
 
 .continue-tile {
@@ -744,6 +761,14 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
   grid-template-rows: subgrid;
   outline: none;
   cursor: default;
+}
+
+/* Every tile keeps room for the large frame, so the row is as tall whichever
+   tile is the large one, and while they change size. */
+.continue-tile::before {
+  content: "";
+  grid-area: 1 / 1;
+  min-height: calc(var(--en-c-tile-width-large) * 9 / 16);
 }
 
 /* Enamel draws a tile's accent ring with ::after over its frame and
@@ -755,6 +780,12 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
   grid-row: 1;
   align-self: end;
   aspect-ratio: 16 / 9;
+}
+
+/* The tiles change size from the corner they stand on. */
+.continue-tile::after,
+.continue-frame {
+  transform-origin: left bottom;
 }
 
 .continue-tile:focus::after {
@@ -830,24 +861,9 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
   grid-row: 2;
   align-self: start;
   overflow-wrap: anywhere;
-}
-
-/* The hero says the focused tile's name just above it (the hero work). Only
-   not drawn: its space stays, so nothing moves with the focus, and a screen
-   reader still reads it. */
-.continue-tile:focus .continue-caption {
-  opacity: 0;
-}
-
-/* Unless the hero's title is out of view, as in a short window: then the
-   focused tile says its own name. */
-.continue-watching[data-name-under-tile] .continue-tile:focus .continue-caption {
-  opacity: 1;
-  color: var(--en-text-strong);
-}
-
-/* Small tiles: the name on two lines at most. */
-.continue-tile[data-size="small"] .continue-caption {
+  /* Two lines at most, as wide as a small tile on the large one too, so a name
+     takes the same lines whichever tile is large. */
+  width: var(--en-c-tile-width);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -855,9 +871,18 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
   overflow: hidden;
 }
 
-/* Room for the Movies list's letter strip down the right edge. */
-body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])) .continue-watching {
-  padding-right: var(--letter-strip-width);
+/* The hero says the large tile's name just above it (the hero work). Only not
+   drawn: its space stays, so nothing moves with the focus, and a screen reader
+   still reads it. */
+.continue-tile[data-size="large"] .continue-caption {
+  opacity: 0;
+}
+
+/* Unless the hero's title is out of view, as in a short window: then the tile
+   says its own name. */
+.continue-watching[data-name-under-tile] .continue-tile[data-size="large"] .continue-caption {
+  opacity: 1;
+  color: var(--en-text-strong);
 }
 
 /* Short windows (the responsive layout work): where the window can't keep two lines of tabs
@@ -876,6 +901,12 @@ body:has(.source[data-source="movies"]:not([hidden]) .letter-strip:not([hidden])
 
   .tab-strip {
     position: static;
+  }
+
+  /* Nothing passes under them, so they are never a bar. */
+  .tab-strip[data-over-list] {
+    background-color: transparent;
+    box-shadow: none;
   }
 
   /* The letter strip runs from the top of the window, so its letters fit
