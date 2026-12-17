@@ -49,6 +49,13 @@ function tabsTop() {
   return onPage(tabsPlaceEl).top;
 }
 
+// The page's place with the tabs at the top of the window: the whole pixel
+// before it, which the page reaches over a list of any length (its end is
+// rounded to a whole pixel, up or down).
+function tabsPlace() {
+  return Math.floor(tabsTop());
+}
+
 function pageEnd() {
   return Math.max(document.documentElement.scrollHeight - window.innerHeight, 0);
 }
@@ -105,8 +112,7 @@ export function goToTop(smooth) {
 // The tabs at the top of the window, whatever the list under them holds.
 // With no shelf the page stays at its top, as near as keeps the tabs in view.
 export function goToTabs(smooth) {
-  const top = tabsTop();
-  movePage(continueEl.hidden ? top + stripEl.offsetHeight - roomBottom() : Math.ceil(top), smooth);
+  movePage(continueEl.hidden ? tabsTop() + stripEl.offsetHeight - roomBottom() : tabsPlace(), smooth);
 }
 
 // The page's top, or as near to it as keeps the tile's picture, with its
@@ -134,11 +140,11 @@ export function goToRow(row, { first, last, before }) {
   const box = onPage(row);
   const top = box.top - marginOf(row, "Top") - roomTop();
   const bottom = box.bottom + marginOf(row, "Bottom") - roomBottom();
-  const listTop = continueEl.hidden ? 0 : Math.ceil(tabsTop());
+  const listTop = continueEl.hidden ? 0 : tabsPlace();
   // A row can change height with the focus (a long film title shows in full,
   // the Movies list work): the new row stays where it was.
   let y = before.page + box.top - before.row;
-  if (first) y = Math.min(y, Math.ceil(tabsTop()));
+  if (first) y = Math.min(y, tabsPlace());
   if (last) y = pageEnd();
   y = Math.min(Math.max(y, listTop, bottom), top);
   // At once, as rows go by; smoothly from the hero, or with a movement to join.

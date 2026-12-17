@@ -268,7 +268,7 @@ def check_page(m, check, shots_dir, size):
     for i in range(1, s["rowCount"]):
         s = press(m, DOWN) if i in (1, 2, 3, s["rowCount"] - 1) else (m.press(DOWN), m.js(STATE_JS))[1]
         barred = s["bar"] and s["shadow"]
-        top = s["strip"]["top"] == 0 and barred == (s["y"] - s["page"][0] > 1) if s["pinned"] else not barred and not s["shadow"]
+        top = 0 <= s["strip"]["top"] < 1 and barred == (s["y"] - s["page"][0] > 1) if s["pinned"] else not barred and not s["shadow"]
         if not (s["row"] == i and row_clear(s) and top and s["letters"]):
             bad.append([i, s])
         if i == 10:
