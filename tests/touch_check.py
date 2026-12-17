@@ -238,6 +238,7 @@ def check_focus_after_scroll(m, check):
     tap(m, *js(m, TAB_CENTRE_JS, "movies"))
     m.press(DOWN)
     m.press(DOWN)
+    m.settle()  # the page moves there (the moving shelf work)
     p = place(m)
     check("focus on a film near the top", p["row"] >= 0 and p["onScreen"], p)
     # Scrolled away without a drag (the window changing, say): Down moves on
@@ -257,9 +258,10 @@ def check_focus_after_scroll(m, check):
     m.press(DOWN)
     q = place(m)
     check("the next Down moves on by one", q["row"] == p["row"] + 1 and q["onScreen"], [p, q])
-    # Out of sight below: Up lands on the bottom film on screen. Not up to the
-    # page's top, where the hero and the shelf leave no room for a film.
-    drag_away(m, "document.querySelectorAll('.source:not([hidden]) .file-row')[6].scrollIntoView({block: 'end'});")
+    # Out of sight below: Up lands on the bottom film on screen. Not up to
+    # the hero: a focused film brings the tabs to the top of the window (the
+    # moving shelf work).
+    drag_away(m, "document.querySelectorAll('.source:not([hidden]) .file-row')[10].scrollIntoView({block: 'end'});")
     before = place(m)
     m.press(UP)
     p = place(m)
