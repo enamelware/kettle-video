@@ -24,8 +24,9 @@ at every window width in tests/window_sizes.py and in short windows:
             a held direction, and one turned back halfway, end in the right
             place
   - others  nothing to continue; the menu, a show, a film, X and a rescan
-            each leave the focus and the page where they belong; a page and a
-            shelf moved by hand; a tap on a tile
+            each leave the focus and the page where they belong; leaving a
+            show, or a first film ending, never moves the page past the hero
+            and the shelf; a page and a shelf moved by hand; a tap on a tile
 
 Screenshots go to the folder given as the first argument.
 
@@ -175,6 +176,30 @@ def held(m, key, presses, then=None, after=0):
             actions += [a for _ in range(count) for a in ({"type": "keyDown", "value": k}, {"type": "pause", "duration": 40})]
             actions.append({"type": "keyUp", "value": k})
     m.send("WebDriver:PerformActions", {"actions": [{"type": "key", "id": "kb", "actions": actions}]})
+
+
+def watch(m):
+    """From now on, notes where the tabs stand in every frame drawn with the
+    shelf on the page, until watched() is asked."""
+    m.js("""
+    const frames = window.homeFrames = [];
+    const strip = document.getElementById('tab-strip'), shelf = document.getElementById('continue-watching');
+    (function look() {
+      if (window.homeFrames !== frames) return;
+      if (shelf.getClientRects().length) frames.push(strip.getBoundingClientRect().top);
+      requestAnimationFrame(look);
+    })();
+    return true;""")
+
+
+def watched(m):
+    time.sleep(0.1)
+    return m.js("const frames = window.homeFrames; window.homeFrames = null; return frames;")
+
+
+def never_swept(frames):
+    """The tabs at the top of the window in every frame: no hero or shelf went by."""
+    return len(frames) > 0 and all(abs(top) <= 1 for top in frames)
 
 
 def shot(m, shots_dir, name):
@@ -395,12 +420,34 @@ def check_others(m, app, check, tmp):
     press(m, DOWN, 2)
     s = press(m, ENTER)
     check("a show opens: its first episode, with no shelf", s["episodes"] and s["row"] == 0 and not s["shelfShown"] and row_clear(s), s)
-    s = press(m, "q")
+    watch(m)
+    m.press("q")
+    now = m.js(STATE_JS)
+    s = state(m)
+    frames = watched(m)
     check("and back: on the show, the tabs at the top", s["kind"] == "show" and s["row"] == 1 and at_tabs(s) and row_clear(s), s)
+    check("there at once: the page doesn't move past the hero and the shelf",
+          now["gliding"] == 0 and now["y"] == s["y"] and never_swept(frames), [frames, now, s])
     press(m, UP, 2)
     s = press(m, LEFT)
     s = press(m, UP)
     same_home("and up to the same tile, which the page kept", s)
+
+    # Left on the tabs, from inside a show.
+    press(m, DOWN)
+    press(m, RIGHT)
+    press(m, DOWN, 2)
+    press(m, ENTER)
+    s = press(m, UP)
+    check("Up from a show's first episode: the tabs", s["episodes"] and s["tab"] == "tv", s)
+    watch(m)
+    m.press(LEFT)
+    now = m.js(STATE_JS)
+    s = state(m)
+    frames = watched(m)
+    check("Left on the tabs, from a show: Movies, the tabs at the top", s["tab"] == "movies" and not s["episodes"] and at_tabs(s), s)
+    check("there at once too", now["gliding"] == 0 and now["y"] == s["y"] and never_swept(frames), [frames, now, s])
+    same_home("and up to the same tile again", press(m, UP))
 
     # A film from the list: the shelf gains an item in front, and the hero and
     # the large tile keep the one they had.
@@ -426,6 +473,18 @@ def check_others(m, app, check, tmp):
     press(m, BACKSPACE)
     s = wait(m, lambda s: len(s["ids"]) == 6)
     check("X on the last one: the one before, in its place", shelf_right(s, 5) and s["heroId"] == s["ids"][5], s)
+
+
+def check_first_stop(m, check):
+    """A film from the list with nothing to continue: the shelf appears when it ends."""
+    before = press(m, DOWN, 3)
+    watch(m)
+    m.press(ENTER)
+    s = wait(m, lambda s: s["ids"] == ["m99"])
+    frames = watched(m)
+    check("back from the first film ever stopped: the same row, the tabs at the top",
+          s["key"] == before["key"] and s["shelfShown"] and row_clear(s) and at_tabs(s), [before, s])
+    check("there at once: the page doesn't move past the new shelf", never_swept(frames), frames)
 
 
 def tap(m, x, y):
@@ -525,6 +584,8 @@ def run(m, tmp, shots_dir, check):
         check_by_hand(m, app, check)
         launch(app, EIGHT)
         check_others(m, app, check, tmp)
+        launch(app, [])
+        check_first_stop(m, check)
     finally:
         app.stop()
 

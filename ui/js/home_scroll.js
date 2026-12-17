@@ -136,7 +136,7 @@ export function goToTile(tile, smooth) {
 // least movement that brings it into the room. The first row brings the top of
 // the list with it, the last one the end of the page. With the shelf showing,
 // the tabs never leave the top of the window.
-export function goToRow(row, { first, last, before }) {
+export function goToRow(row, { first, last, before, smooth }) {
   const box = onPage(row);
   const top = box.top - marginOf(row, "Top") - roomTop();
   const bottom = box.bottom + marginOf(row, "Bottom") - roomBottom();
@@ -147,8 +147,9 @@ export function goToRow(row, { first, last, before }) {
   if (first) y = Math.min(y, tabsPlace());
   if (last) y = pageEnd();
   y = Math.min(Math.max(y, listTop, bottom), top);
-  // At once, as rows go by; smoothly from the hero, or with a movement to join.
-  movePage(y, moving !== null || window.scrollY < listTop - 1);
+  // At once, as rows go by or a screen is put back; for a key, smoothly from
+  // the hero, or with a movement to join.
+  movePage(y, smooth && (moving !== null || window.scrollY < listTop - 1));
 }
 
 // Where the page and a row are, read before the focus moves to the row.

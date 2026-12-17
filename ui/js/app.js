@@ -325,9 +325,10 @@ function markTab(tab) {
 
 // Left or Right on the tabs, or a tap on one: shows that tab's list (leaving
 // a show's episodes) and keeps the focus on the tabs, at the top of the window.
+// Leaving a show puts the hero and the shelf back above them: at once.
 function switchTab(keyboard, tab) {
   if (tab === activeTab && !openShow) keyboard.focusTabs(true);
-  else showLibraryView(keyboard, null, tab, true);
+  else showLibraryView(keyboard, null, tab, !openShow);
 }
 
 function stepTab(keyboard, step) {
@@ -478,7 +479,7 @@ function logTiming(name, began, done, detail) {
 
 function focusLetter(keyboard, start) {
   const began = performance.now();
-  keyboard.focusAt(start.index);
+  keyboard.focusAt(start.index, true);
   logTiming("Movies list: jump", began, performance.now(), `to ${start.letter}`);
 }
 

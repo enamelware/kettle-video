@@ -153,7 +153,7 @@ export function createKeyboardController({
     return true;
   }
 
-  function focusRow(index) {
+  function focusRow(index, smooth = false) {
     if (rows.length === 0) return;
     focusOn = "row";
     currentIndex = Math.max(0, Math.min(index, rows.length - 1));
@@ -166,7 +166,7 @@ export function createKeyboardController({
     row.focus({ preventScroll: true });
     // Home's lists and a show's episodes, under the tabs (the moving shelf work).
     if (getTab && getTab()) {
-      goToRow(row, { first: currentIndex === 0, last: currentIndex === rows.length - 1, before: was });
+      goToRow(row, { first: currentIndex === 0, last: currentIndex === rows.length - 1, before: was, smooth });
       return;
     }
     // The page's end, which holds the one focusable thing. Not
@@ -218,15 +218,15 @@ export function createKeyboardController({
     focusRow(0);
   }
 
-  function focusAt(index) {
-    focusRow(index);
+  function focusAt(index, smooth = false) {
+    focusRow(index, smooth);
   }
 
   function refocus(smooth = false) {
     if (focusOn === "bar" && focusBar(barIndex, smooth)) return;
     if (place() === "tile" && focusTile(tileIndex, smooth)) return;
     if (place() === "tabs" && focusTabs(smooth)) return;
-    focusRow(currentIndex);
+    focusRow(currentIndex, smooth);
   }
 
   // The row the list is on; null while the focus is on the bar, the tabs or
@@ -393,12 +393,12 @@ export function createKeyboardController({
       }
       const nearDown = nearestRowOnScreen();
       if (nearDown >= 0) {
-        focusRow(nearDown);
+        focusRow(nearDown, true);
         return;
       }
       if (scrollDownToFirstRow()) return;
       // From the tabs, Down goes into the list, onto the row it was on.
-      focusRow(focusOn === "tabs" ? currentIndex : currentIndex + 1);
+      focusRow(focusOn === "tabs" ? currentIndex : currentIndex + 1, true);
       return;
     }
     if (event.key === "ArrowUp") {
@@ -425,7 +425,7 @@ export function createKeyboardController({
       }
       const nearUp = nearestRowOnScreen();
       if (nearUp >= 0) {
-        focusRow(nearUp);
+        focusRow(nearUp, true);
         return;
       }
       // At the page's top too: moving the focus to this row again would scroll
@@ -436,7 +436,7 @@ export function createKeyboardController({
       }
       // Up from the first row goes back to the tabs.
       if (currentIndex <= 0 && focusTabs(true)) return;
-      focusRow(currentIndex - 1);
+      focusRow(currentIndex - 1, true);
       return;
     }
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
