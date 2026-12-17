@@ -53,7 +53,6 @@ LIST_SELECTORS = {
     ".letter-strip",
     '.letter-strip-letter[aria-current="true"]',
     ".continue-watching",
-    ".continue-heading",
     ".continue-row",
     ".continue-tile",
     ".continue-tile::after",

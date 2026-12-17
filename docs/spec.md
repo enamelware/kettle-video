@@ -1032,6 +1032,7 @@ Every class name, id and marker the page uses, as it is today. Classes starting 
 - `body[data-show-paths]` *(set by the app)*: d is on, so `.row-path` lines show.
 - `[hidden]`: anything not shown right now. `:focus` on rows, tabs and buttons: the focused one.
 - `html[data-en-pointer="hidden"]` *(set by the app and the start-up problem page, the touch work)*: Enamel's pointer switch, on while touch or the controller is in use; removed when a mouse or trackpad moves (see "Touch").
+- `html[data-en-motion]`: Enamel's own motion switch ("reduced" or "full"). The app never sets it; the shelf and the page follow it when it is there (the moving shelf work).
 - `[data-pressed="true"]` *(set by the app, the Enamel 0.11.0 upgrade)*: on an Enamel button or menu row (`.en-button`, `.en-picker__row`) while A or Enter is held on it; Enamel drops it.
 
 **Loading screen:** `#loading.loading-screen.en-speckle` (Enamel's page speckle, the Enamel 0.11.0 upgrade), with `.kettle-logo` (the wordmark), `[data-role="label"]` (PLAYER), `[data-role="message"]`, `[data-role="slow"]` ("Still working…") and `.fresh-start.en-hint[data-role="fresh-start"]` (the FRESH START marker, the fresh start mode; `hidden` unless fresh start is on, *set by the app*).

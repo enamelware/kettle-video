@@ -580,10 +580,10 @@ body[data-show-paths] .row-path {
   /* The Menu button's row: the button, the bar's space and its margin. */
   --menu-row: calc(var(--en-space-gutter) + var(--en-size-button) + var(--en-space-tight) + var(--en-space-inset));
   /* The shelf's heading: its letters and its margin, so never past the tiles. */
-  --shelf-heading: calc(var(--en-text-heading) + var(--en-space-gap));
-  /* What the window leaves above the shelf when the shelf, the tabs and the
-     hint bar show too (a sum, so written out in rem). The hero fills it. */
-  --hero-room: calc(100vh - 31rem);
+  --shelf-heading: calc(var(--en-text-heading) + var(--en-space-inset));
+  /* What the window leaves above the shelf when the shelf, the tabs, the top of
+     the list and the hint bar show too (a sum, so written out in rem). The hero fills it. */
+  --hero-room: calc(100vh - 34.25rem);
   /* Narrow: what is left of it over the menu row and the words. */
   --hero-spare: clamp(0rem, calc(var(--hero-room) - 16rem), 8rem);
 }
@@ -728,10 +728,6 @@ body[data-show-paths] .row-path {
    space the row gets. */
 .continue-watching {
   margin-bottom: var(--en-space-gap);
-}
-
-.continue-heading {
-  margin: 0 0 var(--en-space-gap) 0;
 }
 
 .continue-row {
