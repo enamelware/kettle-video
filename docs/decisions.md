@@ -1550,3 +1550,20 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **The focused tile's name isn't drawn, but is still there** for screen readers, and keeps its space.
 - **Short windows:** the app now scrolls to the focused tile's picture, and to the tabs, when they would start under the hint bar. That can push the hero's title out of the window; the focused tile then has its name underneath again, so the film in focus is always named.
 - **Tests:** `tests/test_continue_watching.py`, `tests/test_continue_endpoint.py`, `tests/test_hero.py`, `tests/hero_check.py`, `tests/continue_watching_mpv_check.py`.
+
+## 2026-12-17 — The shelf moves under the focus, and the list gets the whole screen (the moving shelf work)
+
+**Decision:** Home moves like Gaming Mode's own Home. On Continue watching, now up to eight items, the focused tile is the large one and keeps the first place while the row moves under it; near its end the row stops and the focus moves right instead. Down to the tabs scrolls the hero and the shelf away in one movement and leaves the tabs at the top of the window, with the list under them. What it does is in `docs/spec.md`, "How Home moves".
+
+**Reason:** the focus stays where the eye already is, and the hero no longer takes most of the screen from someone looking through the list.
+
+- **Every place is worked out from the layout, and drawn moving afterwards.** The sizes and the row's place change at once; the tiles are then drawn gliding to them. The page has one movement at a time, which a new press replaces from where the page is. So quick presses and turning back halfway can't queue up or end in the wrong place, and reduced motion only leaves the gliding out.
+- **The movement's time and curve** are Enamel's `--en-motion-slow` and `--en-ease-standard`, which its tiles already grow with.
+- **The tabs' bar** is Enamel's raised surface with `--en-shadow-3`, chosen by eye among Enamel's own surfaces and shadows. It shows wherever a list scrolls under the tabs, so also with nothing to continue and in a show's episodes.
+- **Names take two lines at most, as wide as a normal tile, on every tile.** A name that took more room on the large tile would move the tabs as the focus moves.
+- **Rows in the list are still reached at once;** only coming from the hero, or joining a movement under way, is drawn moving. With nothing to continue nothing on the page glides, as before.
+- **The hero is shorter,** so the top of the list shows under the tabs. In a narrow or a short window there isn't always room for it, or for the tabs: the words and the focused tile come first, and Down brings the tabs up.
+- **The letters no longer stand on the hero,** so the fade the hero work added for them is gone.
+- **A focused tile always goes to its place,** also after the row was dragged by hand: the touch work left the row where it was.
+- **After a rescan with the focus on Menu,** Down goes back to the tile it came from, not to the tabs, which would now take the page down.
+- **Tests:** `tests/home_scroll_check.py`, and the checks of the parts that moved.

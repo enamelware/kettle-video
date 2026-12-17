@@ -7,7 +7,10 @@
 | Big Buck Bunny (2008) | (CC) Blender Foundation \| studio.blender.org | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Elephants Dream (2006) | (CC) Blender Foundation \| studio.blender.org | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/) |
 | Sintel (2010) | (CC) Blender Foundation \| studio.blender.org | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Tears of Steel (2012) | (CC) Blender Foundation \| studio.blender.org | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Caminandes 2: Gran Dillama (2013) | (CC) Blender Foundation \| studio.blender.org | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+Of Tears of Steel only the title is shown, in the Movies list, never a frame (see [`sample-library.md`](../sample-library.md)).
 
 These screenshots are under the films' licences above, not under Kettle Video's GPL. Kettle Video is not affiliated with or endorsed by the Blender Foundation.
 

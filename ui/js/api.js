@@ -173,7 +173,7 @@ export function resume(id) {
   return playRequest({ continue: id });
 }
 
-// The Continue watching carousel (the Continue watching work): { items: [...] }, at most 6.
+// The Continue watching carousel (the Continue watching work): { items: [...] }, at most 8.
 export function getContinue() {
   return request("/api/continue", { failure: "continue watching request" });
 }

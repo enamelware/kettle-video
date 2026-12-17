@@ -23,6 +23,7 @@ FILMS = {
     "Big Buck Bunny (2008)": "3.0",
     "Elephants Dream (2006)": "2.5",
     "Sintel (2010)": "3.0",
+    "Tears of Steel (2012)": "3.0",
     "Caminandes 2: Gran Dillama (2013)": "4.0",
 }
 
