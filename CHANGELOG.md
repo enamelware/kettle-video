@@ -8,6 +8,18 @@ and everything under it up to the next `## ` line.
 This file starts at 0.1.0-dev (the release script work). Earlier history is in
 `docs/decisions.md` and git's log.
 
+## 1.3.0
+
+A new Home: what you're watching takes the top of the screen, and the lists get all of it.
+
+- The Continue watching item you're on is shown large at the top of Home, with the frame where you stopped, its title, its length and where it resumes. Films you stopped before this version look a little soft there until you next stop them.
+- The Continue watching row holds up to 8 films and shows instead of 6, and moves along under the tile you're on.
+- Press Down and the Movies and TV Shows tabs move to the top of the screen and stay there while the list scrolls, so the list gets the whole screen. Press Up to come back to the same tile.
+- L1 and R1 switch between Movies and TV Shows, from the tabs or from anywhere in a list. If you bound the buttons by hand without them, add L1 = J and R1 = L to your controller layout.
+- On the Retroid Pocket Nova, dragging a finger now scrolls, as it already did on the Steam Deck.
+- Opening Kettle Video from its Steam shortcut in Desktop Mode now works on Armada.
+- Kettle Video now uses Enamel 0.20.0, the design system it is built with.
+
 ## 1.2.0
 
 Easier to use with a finger, and a finished look in Steam's library.
