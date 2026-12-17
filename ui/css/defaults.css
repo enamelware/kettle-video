@@ -59,9 +59,9 @@ h3.group-heading {
 
 /* While the shelf shows, a list is never shorter than the window's room under
    the tabs, so the tabs reach the top of the window over a short or an empty
-   list too. */
+   list too. A hair more, as the page scrolls by whole pixels. */
 .continue-watching:not([hidden]) ~ #library {
-  min-height: calc(100vh - var(--tab-strip-height) - var(--en-space-inset) - var(--en-space-gutter) - var(--en-c-hintbar-height));
+  min-height: calc(100vh + 0.0625rem - var(--tab-strip-height) - var(--en-space-inset) - var(--en-space-gutter) - var(--en-c-hintbar-height));
 }
 
 .status {

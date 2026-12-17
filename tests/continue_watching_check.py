@@ -295,6 +295,7 @@ def run(m, tmp, shots_dir, check):
     check("Left on the first tile stays there", s["focusedTile"] == 0, s)
     for _ in range(5):
         m.press(RIGHT)
+    m.settle()  # the row moves there (the moving shelf work)
     s = wait(m, lambda s: s["focusedTile"] == 3, 3)
     check("Right moves along and stops at the last tile, no letter jump",
           s["focusedTile"] == 3 and s["inView"][3] > 0.99, s)

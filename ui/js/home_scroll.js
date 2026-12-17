@@ -80,7 +80,8 @@ function step() {
 // movement under way, from where the page is; the same place lets it finish.
 function movePage(y, smooth) {
   const to = Math.min(Math.max(y, 0), pageEnd());
-  const how = smooth ? movement() : null;
+  // With nothing to continue, Home has one place and moves at once, as before.
+  const how = smooth && !continueEl.hidden ? movement() : null;
   if (moving && how && Math.abs(moving.to - to) < 1) return;
   stop();
   const from = window.scrollY;

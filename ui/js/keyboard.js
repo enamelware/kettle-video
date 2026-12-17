@@ -235,9 +235,10 @@ export function createKeyboardController({
     return focusOn === "row" && currentIndex >= 0 ? rows[currentIndex] : null;
   }
 
-  // The tile's place in the carousel while one has the focus, else -1.
+  // The tile's place in the carousel while one has the focus, or had it before
+  // the action bar, so Down from there still goes back to it; else -1.
   function currentTileIndex() {
-    return focusOn === "tile" ? tileIndex : -1;
+    return place() === "tile" ? tileIndex : -1;
   }
 
   function isOnBar() {

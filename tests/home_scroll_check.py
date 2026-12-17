@@ -464,16 +464,19 @@ def check_by_hand(m, app, check):
 
 
 def check_nothing(m, check, size):
+    def at_top(s):  # or as near as keeps the tabs above the hint bar, in the smallest box
+        return s["y"] == 0 or close(s["strip"]["bottom"], s["hint"])
+
     s = state(m)
     check(f"{size}, nothing to continue: no hero, no shelf, the page's top with the tabs under the Menu button",
-          not s["hero"] and not s["shelfShown"] and s["tab"] == "movies" and s["y"] == 0
+          not s["hero"] and not s["shelfShown"] and s["tab"] == "movies" and at_top(s)
           and s["strip"]["top"] > s["menu"]["bottom"] and s["letters"] and s["flat"], s)
     press(m, RIGHT)
     s = press(m, DOWN, 3)
     check(f"{size}, nothing to continue: the list", s["row"] >= 0 and row_clear(s), s)
     press(m, UP, 2)
     s = press(m, LEFT)
-    check(f"{size}, nothing to continue: and back to the tabs, at the page's top", s["tab"] == "movies" and s["y"] == 0, s)
+    check(f"{size}, nothing to continue: and back to the tabs, at the page's top", s["tab"] == "movies" and at_top(s), s)
 
 
 def run(m, tmp, shots_dir, check):

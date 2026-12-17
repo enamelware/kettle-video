@@ -276,15 +276,19 @@ def check_focus_after_scroll(m, check):
         if carousel(m)["focusedTile"] is not None and carousel(m)["focusedTile"] >= 0:
             break
         m.press(UP)
+    m.settle()  # the page moves there (the moving shelf work)
     s = carousel(m)
     check("focus on the first tile", s["focusedTile"] == 0, s)
     drag_away(m, "const r = document.querySelector('#continue-watching .continue-row'); r.scrollLeft = r.scrollWidth;")
     before = place(m)
     m.press(RIGHT)
-    time.sleep(0.2)
+    m.settle()
     p = place(m)
     check("after dragging the row along, Right lands on a tile on screen", p["tile"] > 0 and p["tileOnScreen"], [before, p])
-    check("and the row doesn't scroll back", abs(p["shelfX"] - before["shelfX"]) <= 1, [before, p])
+    # Since the moving shelf work a focused tile always goes to its place, so the
+    # row moves for it, but on from where it was dragged, not from its start.
+    check("and it is the one nearest the old one, the row moved to its place",
+          p["tile"] > 1 and 0 < p["shelfX"] <= before["shelfX"] + 1, [before, p])
 
 
 def run(m, tmp, shots_dir, check):

@@ -7,8 +7,10 @@ part of the unit tests: it needs Firefox and takes about a minute.
 Invented titles in temporary folders and a temporary saved library; playing
 and Continue watching are faked, so mpv never starts and nothing real
 is read or written. The strip must show exactly the list's own letter
-groups, in order, each one drawn and not covered by anything, before any
-scrolling. Moments, each checked the same way:
+groups, in order, each one drawn and not covered by anything, once the tabs
+are at the top of the window or with Continue watching empty. Beside the hero
+and the shelf it is never drawn (the moving shelf work). Moments, each checked
+the same way:
 
   first load with Continue watching showing, and with it empty; after
   switching tabs and back; after a rescan that finds new letters; coming back
@@ -75,6 +77,7 @@ const visible = (el) => el && !el.hidden && getComputedStyle(el).display !== 'no
 const strip = document.querySelector('.letter-strip');
 const stripBox = strip.getBoundingClientRect();
 const letters = [...strip.children];
+const drawn = visible(strip) && getComputedStyle(strip).visibility === 'visible';
 const uncovered = (el) => {
   const b = el.getBoundingClientRect();
   const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
@@ -83,7 +86,7 @@ const uncovered = (el) => {
 const rows = [...document.querySelectorAll('.source[data-source="movies"] .file-row')];
 const active = document.activeElement;
 const textBoxes = (el) => { const words = document.createRange(); words.selectNodeContents(el); return [...words.getClientRects()]; };
-const lettersDrawn = visible(strip) ? letters.flatMap(textBoxes) : [];
+const lettersDrawn = drawn ? letters.flatMap(textBoxes) : [];
 const clash = (a, b) => a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1;
 return {
   loading: visible(document.getElementById('loading')),
@@ -92,7 +95,7 @@ return {
   selectedTab: (document.querySelector('.tab[aria-selected="true"]') || {dataset: {}}).dataset.tab,
   focusedLetter: active && active.dataset ? active.dataset.letter || null : null,
   focusedId: active && active.dataset ? active.dataset.id || null : null,
-  shown: visible(strip),
+  shown: visible(strip), drawn,
   strip: strip.getAttribute('hidden') === null ? letters.map(l => l.dataset.letter) : [],
   rowGroups: [...new Set(rows.map(r => r.dataset.letter))],
   firstIds: Object.fromEntries([...rows].reverse().map(r => [r.dataset.letter, r.dataset.id])),
@@ -233,12 +236,12 @@ def shot(m, shots_dir, name):
 
 def check_all_drawn(check, moment, s, groups=None):
     """The one test every moment takes: the strip is the list's own groups, in
-    order, and every letter is drawn and not covered, with no scrolling."""
+    order, and every letter is drawn and not covered."""
     want = groups if groups is not None else s["rowGroups"]
     check(f"{moment}: the strip shows the list's own groups, in order",
           s["shown"] and s["strip"] == want and s["rowGroups"] == want,
           {"strip": s["strip"], "rows": s["rowGroups"], "want": want})
-    check(f"{moment}: every letter is drawn, none covered, before any scrolling",
+    check(f"{moment}: every letter is drawn, none covered",
           s["shown"] and not s["notDrawn"] and s["fits"], {"covered": s["notDrawn"], "fits": s["fits"]})
 
 
@@ -250,11 +253,13 @@ def check_moments(m, tmp, shared, shots_dir, check):
     s = settled(m, lambda s: s["library"] and not s["loading"] and s["continueShown"])
     check("first load: Continue watching is showing", s["continueShown"], s)
     check("first load: the page hasn't scrolled", s["scrollY"] == 0, s["scrollY"])
-    check_all_drawn(check, "first load, Continue watching showing", s, groups)
+    check("first load: no letters beside the hero and the shelf", s["shown"] and not s["drawn"], s)
+    press(m, DOWN)
+    m.settle()
+    check_all_drawn(check, "first load, then Down to the tabs", state(m), groups)
     shot(m, shots_dir, "first-load-continue")
 
     # After switching tabs: TV Shows has no letter groups, so no strip.
-    s = press(m, UP, 3)  # from the tile or row up to the bar, whichever
     m.js("document.querySelector('.tab[data-tab=\"movies\"]').focus(); return true;")
     s = press(m, RIGHT)
     check("tab switch: TV Shows, which has no letter groups, shows no strip",
@@ -315,9 +320,14 @@ def check_size(m, shots_dir, check, size):
     top_of_page = state(m)["overlapping"]
     m.js("document.getElementById('tab-strip').scrollIntoView({block: 'center'}); return true;")
     time.sleep(0.2)
-    with_tabs = state(m)
-    check(f"{size}: no tab or button is under a letter", not top_of_page and not with_tabs["overlapping"],
-          [top_of_page, with_tabs["overlapping"]])
+    halfway = state(m)["overlapping"]
+    # Down to the tabs: they go to the top of the window, and the letters show.
+    press(m, DOWN)
+    m.settle()
+    with_tabs = s = state(m)
+    check(f"{size}: with the tabs at the top of the window, the letters show", s["drawn"], s["scrollY"])
+    check(f"{size}: no tab or button is under a letter", not top_of_page and not halfway and not with_tabs["overlapping"],
+          [top_of_page, halfway, with_tabs["overlapping"]])
     check(f"{size}: each tab's name stays on one line",
           with_tabs["tabLines"] == [1, 1], with_tabs["tabLines"])
     if size == "tabs-share-a-line":

@@ -301,7 +301,7 @@ def check_following(m, check):
     for key, where in ((UP, "the Menu button"), (DOWN, "the tile again"), (DOWN, "the tabs"), (DOWN, "the list"),
                        (UP, "the tabs again"), (UP, "the shelf again")):
         m.press(key)
-        time.sleep(0.2)
+        m.settle()  # the page moves there (the moving shelf work)
         s = hero(m)
         check(f"on {where}: the hero keeps the last item", s["ids"] == ["part"] == s["pictures"], s)
         if where in ("the tabs", "the list"):
