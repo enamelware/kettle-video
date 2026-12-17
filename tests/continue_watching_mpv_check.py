@@ -7,13 +7,13 @@ about half a minute. No window opens (mpv runs with --vo=null).
 
 Plays a 30-second test clip made with ffmpeg in a temporary folder, through
 backend.mpv.play() exactly as the app does, and presses B (q) through mpv's
-control socket. Checks the record and the frame the script saves, the small
-picture, that the mpv log names no picture, and that playing to the end
+control socket. Checks the record and the frame the script saves, the two
+pictures, that the mpv log names no picture, and that playing to the end
 says "finished". Also closes mpv as the app does when it closes mid-film,
 and with a stop signal like Steam's "Exit game" (the server shutdown check): both keep the
 position, the frame and mpv's resume position. Prints the timings: B to mpv
 closed (with and without the script), the app saving the stop, and making
-the small picture.
+the two pictures.
 
 Run from the repo root:  python3 tests/continue_watching_mpv_check.py
 """
@@ -148,7 +148,7 @@ def main():
               "frame.jpg" not in log and "kettle-quit" not in log and "Screenshot" not in log
               and "kettle_quit: saved at" in log)
 
-        # The app's side: keep the stop, then make the small picture.
+        # The app's side: keep the stop, then make the two pictures.
         store = cw.ContinueWatching(work / "data", [], lambda line: None)
         target = {"key": "0123456789abcdef", "kind": "movie", "source": "movies"}
         started = time.monotonic()
@@ -161,9 +161,16 @@ def main():
         started = time.monotonic()
         small = mpv.shrink_frame(command, capture / "frame.jpg", capture)
         shrink = time.monotonic() - started
-        width = picture_width(small) if small else 0
-        check(f"the small picture is {width} px wide", width == mpv.PICTURE_WIDTH)
-        check("the small picture replaces the frame", store.replace_picture(target["key"], stamp, small))
+        large = mpv.shrink_frame(command, capture / "frame.jpg", capture, mpv.LARGE_PICTURE_WIDTH)
+        both = time.monotonic() - started
+        for name, picture, wanted in (("small", small, mpv.PICTURE_WIDTH), ("large", large, mpv.LARGE_PICTURE_WIDTH)):
+            width = picture_width(picture) if picture else 0
+            size = picture.stat().st_size / 1024 if picture else 0
+            check(f"the {name} picture is {width} px wide, {size:.0f} KB", width == wanted)
+        check("the two pictures replace the frame", store.replace_pictures(target["key"], stamp, small, large))
+        check("both are saved, the large one for the hero",
+              [picture_width(store.picture_file(target["key"], large)) for large in (False, True)]
+              == [mpv.PICTURE_WIDTH, mpv.LARGE_PICTURE_WIDTH])
         shutil.rmtree(capture, ignore_errors=True)
 
         # Closing the app while the film plays (the server shutdown check): the app asking
@@ -195,7 +202,7 @@ def main():
 
         print(f"timings ({' '.join(command)}): B to mpv closed {baseline:.2f} s without the script, "
               f"{closed:.2f} s with it; the app saves the stop in {saved * 1000:.0f} ms; "
-              f"the small picture takes {shrink:.2f} s (in the background)")
+              f"the small picture takes {shrink:.2f} s, both {both:.2f} s (in the background)")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

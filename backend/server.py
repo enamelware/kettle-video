@@ -251,7 +251,7 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
 
     def save_stop(target, rel, capture_dir):
         """After mpv: keep what the quit script saved. Returns the stamp
-        to shrink the picture with, or None. Runs before the page is told
+        to make the two pictures with, or None. Runs before the page is told
         mpv has closed, so the carousel it fetches is already up to date."""
         started = time.perf_counter()
         try:
@@ -274,20 +274,25 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
         _log(f"continue watching: stop saved in {(time.perf_counter() - started) * 1000:.0f} ms")
         return stamp
 
-    def shrink_picture(command, key, stamp, capture_dir):
-        """In the background, once the viewer is back in the list: the small
-        picture replaces the full-size frame shown meanwhile."""
+    def make_pictures(command, key, stamp, capture_dir):
+        """In the background, once the viewer is back in the list: the tile's
+        small picture and the hero's large one replace the full-size frame
+        both show meanwhile."""
         started = time.perf_counter()
+        frame = capture_dir / "frame.jpg"
         try:
-            small = mpv.shrink_frame(command, capture_dir / "frame.jpg", capture_dir)
+            small = mpv.shrink_frame(command, frame, capture_dir)
+            large = mpv.shrink_frame(command, frame, capture_dir, mpv.LARGE_PICTURE_WIDTH)
             with watching_lock:
-                watching.replace_picture(key, stamp, small)
+                watching.replace_pictures(key, stamp, small, large)
             if small is None:
                 _log("continue watching: the small picture couldn't be made; the full-size frame is kept")
-            else:
-                _log(f"continue watching: small picture made in {time.perf_counter() - started:.1f} s")
+            if large is None:
+                _log("continue watching: the large picture couldn't be made; the hero uses the tile's")
+            if small is not None and large is not None:
+                _log(f"continue watching: both pictures made in {time.perf_counter() - started:.1f} s")
         except Exception as exc:
-            _log(f"continue watching: the small picture failed ({type(exc).__name__})")
+            _log(f"continue watching: making the pictures failed ({type(exc).__name__})")
         finally:
             shutil.rmtree(capture_dir, ignore_errors=True)
 
@@ -582,9 +587,12 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
             self._send_json(HTTPStatus.OK, {"items": items})
 
         def _handle_picture(self):
-            key = urlsplit(self.path).path.rsplit("/", 1)[-1]
+            # ?size=large is the hero's picture; the tile's if it has none.
+            address = urlsplit(self.path)
+            key = address.path.rsplit("/", 1)[-1]
+            large = parse_qs(address.query).get("size") == ["large"]
             with watching_lock:
-                picture = watching.picture_file(key) if resume_on else None
+                picture = watching.picture_file(key, large) if resume_on else None
             try:
                 body = picture.read_bytes() if picture is not None else None
             except OSError:
@@ -991,10 +999,10 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                 with play_lock:
                     play_state["state"] = "idle"
                     play_state["last_result"] = result
-                # Closing: no time to shrink; the full-size frame stays the picture.
+                # Closing: no time to make them; the full-size frame stays the picture.
                 if stamp is not None and not closing.is_set():
                     threading.Thread(
-                        target=shrink_picture, args=(command, target["key"], stamp, capture_dir), daemon=True
+                        target=make_pictures, args=(command, target["key"], stamp, capture_dir), daemon=True
                     ).start()
                 elif capture_dir is not None:
                     shutil.rmtree(capture_dir, ignore_errors=True)

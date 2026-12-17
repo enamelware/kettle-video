@@ -22,7 +22,7 @@
 -- out_dir comes from the app through
 -- --script-opts-append=kettle_quit-out_dir=<a fresh folder under /tmp>:
 -- the Flatpak mpv can't write into the app's folder, only to /tmp. The app
--- moves the files and makes the small picture after mpv has closed.
+-- moves the files and makes the two pictures after mpv has closed.
 --
 -- Messages name no file or folder: the log never holds picture names.
 

@@ -3,7 +3,7 @@
 
 import * as api from "./api.js";
 import { actionButton, addSpan } from "./dom.js";
-import { createKeyboardController, pickerOpen, showPresses } from "./keyboard.js";
+import { createKeyboardController, pickerOpen, placeTileName, showPresses, showTilePicture } from "./keyboard.js";
 import { menuRows, plural, scanProgressText, scanResultText, SCAN_FAILED } from "./home_menu.js";
 import { createOnboarding } from "./onboarding.js";
 import { followPointer } from "./pointer.js";
@@ -44,6 +44,9 @@ const removeHintEl = document.querySelector('#hint-bar [data-role="remove"]');
 const lookAgainHintEl = document.querySelector('#hint-bar [data-role="look-again"]');
 const continueEl = document.getElementById("continue-watching");
 const tilesEl = continueEl.querySelector('[data-role="tiles"]');
+const heroEl = document.getElementById("hero");
+const heroPicturesEl = heroEl.querySelector('[data-role="hero-pictures"]');
+const heroWordsEl = heroEl.querySelector('[data-role="hero-words"]');
 
 // "parsed": the saved library view (the parsed library view, the saved library work).
 // "plain": the plain file list, used when the parsed view can't load.
@@ -56,6 +59,7 @@ let rescanning = false;
 let movieLetters = []; // the Movies list's letter groups: { letter, index }
 let continueItems = []; // the Continue watching carousel, newest first (the Continue watching work)
 let continueTiles = []; // its tiles, in the same order
+let heroId = null; // the item the hero shows: the tile focused last (the hero work)
 let onboarding = null; // the first-launch folder choice (the folder choice screens)
 let settingsScreen = null; // Settings, from Home's menu (issue 100)
 let homeStale = false; // a folder changed in Settings: Home is read again on the way back
@@ -70,7 +74,9 @@ const fixtureCount = new URLSearchParams(window.location.search).get("fixture");
 // brought back into view (the responsive layout work).
 function keepFocusInView() {
   const focused = document.activeElement;
-  if (focused && focused !== document.body) focused.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (!focused || focused === document.body) return;
+  focused.scrollIntoView({ block: "nearest", inline: "nearest" });
+  showTilePicture(focused);
 }
 
 function showError(message) {
@@ -494,6 +500,68 @@ const REMOVE_TILE_FAILED = "Couldn't remove it from Continue watching.";
 // nothing to show it is hidden completely: no heading, no gap.
 function updateContinueVisibility() {
   continueEl.hidden = tabStripEl.hidden || !episodesEl.hidden || mode !== "parsed" || continueTiles.length === 0;
+  heroEl.hidden = continueEl.hidden;
+}
+
+// --- The hero (the hero work): the focused tile's item, above the shelf ---
+
+// One item's words: its name, its length when known, then the app icon and
+// where it resumes, or "Missing".
+function heroWords(item) {
+  const words = document.createElement("div");
+  words.className = "hero-item";
+  words.dataset.id = item.id;
+  addSpan(words, "hero-title", item.name);
+  if (item.length) addSpan(words, "hero-length", item.length);
+  const line = addSpan(words, "hero-resume", "");
+  if (item.missing) {
+    line.textContent = "Missing";
+    return words;
+  }
+  const icon = document.createElement("img");
+  icon.className = "hero-icon";
+  icon.alt = "";
+  icon.src = "artwork/icon.png";
+  line.appendChild(icon);
+  addSpan(line, "", item.resume);
+  return words;
+}
+
+// One item's large picture. It shows only once it is loaded and decoded, and
+// only while its own item is the one shown, so a late one is never seen
+// behind another item's words. One that can't load leaves the page colour.
+function heroPicture(item) {
+  const picture = document.createElement("img");
+  picture.className = "hero-picture";
+  picture.alt = "";
+  picture.decoding = "sync"; // drawn with the words it belongs to, never a moment after
+  picture.src = item.large_picture;
+  picture.decode().then(() => {
+    picture.dataset.ready = "";
+  }, () => picture.remove());
+  return picture;
+}
+
+// Every item's words and picture are made at once, so the pictures are loaded
+// ahead and the hero is always as tall as its tallest item: moving along the
+// shelf never moves the page. A picture already here is kept as it is.
+function renderHero(items) {
+  const before = new Map([...heroPicturesEl.children].map((picture) => [picture.getAttribute("src"), picture]));
+  heroPicturesEl.replaceChildren(...items.filter((item) => item.large_picture).map((item) => {
+    const picture = before.get(item.large_picture) || heroPicture(item);
+    picture.dataset.id = item.id;
+    return picture;
+  }));
+  heroWordsEl.replaceChildren(...items.map(heroWords));
+  // The item shown before, else the newest; a tile taking the focus decides next.
+  showInHero(items.some((item) => item.id === heroId) ? heroId : items.length > 0 ? items[0].id : null);
+}
+
+function showInHero(id) {
+  heroId = id;
+  for (const part of heroEl.querySelectorAll("[data-id]")) {
+    part.toggleAttribute("data-current", part.dataset.id === id);
+  }
 }
 
 function progressShare(item) {
@@ -502,9 +570,10 @@ function progressShare(item) {
 
 // One tile: the frame where you stopped (or a plain surface with the name),
 // a thin progress bar along its bottom edge, and "Missing" in its top-left
-// corner when the file isn't there. The first tile is large, with the whole
-// caption underneath; the others show only the name. Enamel's tile and
-// thin progress classes sit next to the app's (the third design system step).
+// corner when the file isn't there. The first tile is large. Each has its name
+// underneath, not drawn while it has the focus and the hero says it (the hero
+// work). Enamel's tile and thin progress classes sit next to the app's (the
+// third design system step).
 function continueTile(item, large) {
   const tile = document.createElement("div");
   tile.className = large ? "continue-tile en-tile en-tile--large" : "continue-tile en-tile";
@@ -536,7 +605,7 @@ function continueTile(item, large) {
   bar.style.setProperty("--value", `${share * 100}%`);
   addSpan(bar, "continue-progress-fill en-progress__fill", "").style.setProperty("--progress", String(share));
   tile.appendChild(frame);
-  addSpan(tile, "continue-caption en-tile__title", large ? item.caption : item.name);
+  addSpan(tile, "continue-caption en-tile__title", item.name);
   return tile;
 }
 
@@ -547,6 +616,7 @@ function renderContinue(items) {
   continueItems = items;
   continueTiles = items.map((item, index) => continueTile(item, index === 0));
   tilesEl.replaceChildren(...continueTiles);
+  renderHero(items);
   updateContinueVisibility();
   logTiming("Continue watching: draw", began, performance.now(), `${items.length} tiles`);
 }
@@ -1319,8 +1389,12 @@ async function main() {
   document.addEventListener("focusin", (event) => {
     const letter = event.target.dataset && event.target.dataset.letter;
     if (letter && event.target.dataset.kind === "movie") markLetter(letter);
+    if (continueTiles.includes(event.target)) showInHero(event.target.dataset.id);
     updateHints(); // A Resume and X Remove on a tile
   });
+  // The hero's title goes out of view, or comes back, without the focus moving.
+  window.addEventListener("scroll", placeTileName, { passive: true });
+  window.addEventListener("resize", placeTileName);
   // The remove question (the picker confirm work): Yes, remove removes. Cancel and B
   // only close it, which Enamel does itself.
   confirmEl.addEventListener("en-select", (event) => {

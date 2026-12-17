@@ -67,7 +67,7 @@ RESIZE_STEP = 80
 SMALLEST_HEIGHT = 240
 
 CONTINUE_ITEM = {"id": "invented-tile", "kind": "movie", "name": "Invented Tile",
-                 "caption": "Invented Tile · Resume at 30:00 · 90 min left", "picture": None,
+                 "length": "1 hr", "resume": "Resume at 30:00 · 90 min left", "picture": None,
                  "position": 1800, "duration": 7200, "missing": False}
 
 STRIP_JS = """

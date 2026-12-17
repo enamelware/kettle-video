@@ -27,6 +27,44 @@ function marginAbove(row) {
   return parseFloat(getComputedStyle(row).scrollMarginTop) || 0;
 }
 
+// The room above the hint bar. Bottom padding: the page keeps that much clear.
+function roomBottom() {
+  const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
+  return window.innerHeight - padding;
+}
+
+// The focused tile's name is said in one place (the hero work): in the hero,
+// or under the tile while the hero's title isn't wholly in view (a short
+// window, or a page scrolled by hand). True when the tile says it.
+export function placeTileName() {
+  const title = document.querySelector("#hero .hero-item[data-current] .hero-title");
+  if (!title) return false;
+  const box = title.getBoundingClientRect();
+  const underTile = box.top < -1 || box.bottom > roomBottom() + 1;
+  document.getElementById("continue-watching").toggleAttribute("data-name-under-tile", underTile);
+  return underTile;
+}
+
+// The focused tile's picture, with its ring, is always wholly above the hint
+// bar (the hero work). In a short window a tile with its name can be taller
+// than the room, and scrollIntoView also keeps clear of the pinned tabs,
+// which are never above the shelf: so the page is moved by what is missing.
+// When the tile says its own name, as much of that as fits comes up too.
+export function showTilePicture(tile) {
+  const frame = tile.querySelector(".continue-frame");
+  if (!frame) return;
+  const margin = parseFloat(getComputedStyle(frame).scrollMarginBottom) || 0;
+  const box = frame.getBoundingClientRect();
+  const under = box.bottom + margin - roomBottom();
+  if (under > 0) window.scrollBy(0, under);
+  else if (box.top - margin < 0) window.scrollBy(0, Math.max(box.top - margin, under));
+  if (!placeTileName()) return;
+  // The same margin under the name: the tile is still growing into its focus.
+  const nameUnder = tile.getBoundingClientRect().bottom + margin - roomBottom();
+  const spare = frame.getBoundingClientRect().top - margin;
+  if (nameUnder > 0 && spare > 0) window.scrollBy(0, Math.min(nameUnder, spare));
+}
+
 // Enamel 0.11.0 (the Enamel 0.11.0 upgrade): a focused button or picker row drops while A is
 // held, but a stylesheet can't see a controller's press, so the app marks it
 // with data-pressed="true" until A comes up or the focus moves on (A on Menu
@@ -149,6 +187,7 @@ export function createKeyboardController({
     tile.focus({ preventScroll: true });
     window.scrollTo(0, 0);
     tile.scrollIntoView({ block: "nearest", inline: "nearest" });
+    showTilePicture(tile);
     return true;
   }
 
@@ -196,14 +235,17 @@ export function createKeyboardController({
     wordsAboveFirst = readAboveFirst;
   }
 
-  // Focuses the selected tab and shows the top of the page. False when the
-  // tab strip isn't shown.
+  // Focuses the selected tab and shows the top of the page, or as near to it
+  // as keeps the tabs on screen. False when the tab strip isn't shown.
   function focusTabs() {
     const tab = getTab ? getTab() : null;
     if (!tab) return false;
     focusOn = "tabs";
     tab.focus({ preventScroll: true });
     window.scrollTo(0, 0);
+    // Under the hero and the shelf (the hero work) the tabs can start below a
+    // short window's hint bar: the whole strip comes up, room for the ring too.
+    tab.parentElement.scrollIntoView({ block: "nearest" });
     return true;
   }
 
@@ -242,12 +284,6 @@ export function createKeyboardController({
   // window can still be read to the end with the controller.
   function nothingToFocus() {
     return upDownScroll || (rows.length === 0 && tiles().length === 0 && !(getTab && getTab()));
-  }
-
-  // The room above the hint bar. Bottom padding: the page keeps that much clear.
-  function roomBottom() {
-    const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom) || 0;
-    return window.innerHeight - padding;
   }
 
   // How far one press scrolls: never more than the room, with some of it left

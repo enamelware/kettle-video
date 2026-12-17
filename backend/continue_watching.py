@@ -6,8 +6,9 @@
 When mpv closes, the quit script (backend/mpv_scripts/quit_capture.lua) has
 saved the position, the length and the frame on screen. This module keeps
 them against the library item (a film, or a show for its episodes), decides
-what the carousel shows, and keeps one small picture per shown item in
-<data_dir>/thumbnails/. Rules and reasons: docs/spec.md ("Continue
+what the carousel shows, and keeps two pictures per shown item in
+<data_dir>/thumbnails/: a small one for the tile and a large one for the
+hero above the shelf. Rules and reasons: docs/spec.md ("Continue
 watching") and docs/decisions.md.
 
 Resume itself stays mpv's own (docs/decisions.md, "Resume"): nothing here
@@ -31,6 +32,7 @@ from backend import library_index, parsed_library
 SCHEMA_VERSION = 1
 FILE_NAME = "continue.json"
 PICTURES_DIR = "thumbnails"
+LARGE = "-large"  # ends the name of an item's large picture
 MAX_ITEMS = 6
 MIN_WATCHED_SECONDS = 60
 # Resume has no "finished" rule of its own (mpv only knows the very end),
@@ -44,7 +46,7 @@ FINISHED, REMOVED, DROPPED = "finished", "removed", "dropped"
 _ID = re.compile(r"^[0-9a-f]{16}$")  # library_index.item_id
 
 
-# --- Words on the tiles ---
+# --- Words on the tiles and in the hero ---
 
 
 def clock(seconds) -> str:
@@ -60,6 +62,23 @@ def time_left(seconds) -> str:
     if seconds < 60:
         return "less than 1 min left"
     return f"{math.ceil(seconds / 60)} min left"
+
+
+def length_text(seconds) -> Optional[str]:
+    """A film's length in words, to the nearest minute: "6 min", "1 hr 24 min",
+    "2 hr"; under a minute, "less than 1 min". None when it isn't known."""
+    if not seconds or seconds < 0:
+        return None
+    if seconds < 60:
+        return "less than 1 min"
+    hours, minutes = divmod(math.floor(seconds / 60 + 0.5), 60)
+    return " ".join(([f"{hours} hr"] if hours else []) + ([f"{minutes} min"] if minutes else []))
+
+
+def resume_text(position, duration) -> str:
+    """"Resume at 1:49 · 4 min left"; without a known length, only the time."""
+    text = f"Resume at {clock(position)}"
+    return f"{text} · {time_left(max(duration - position, 0))}" if duration else text
 
 
 def episode_label(season: Optional[int], numbers: list) -> str:
@@ -192,28 +211,34 @@ class ContinueWatching:
     def _save(self) -> None:
         library_index.save(self.path, {"schema_version": SCHEMA_VERSION, "entries": self.entries})
 
-    def _picture(self, key: str) -> Path:
-        return self.pictures / f"{key}.jpg"
+    def _picture(self, key: str, large: bool = False) -> Path:
+        return self.pictures / (f"{key}{LARGE}.jpg" if large else f"{key}.jpg")
 
-    def _delete_picture(self, key: str) -> None:
+    def _delete_pictures(self, key: str) -> None:
+        """Both of the item's pictures."""
+        self._delete_picture(self._picture(key))
+        self._delete_picture(self._picture(key, large=True))
+
+    def _delete_picture(self, picture: Path) -> None:
         if not self.pictures_allowed:
             return  # inside a media folder: never touch anything there
         try:
-            self._picture(key).unlink()
+            picture.unlink()
         except FileNotFoundError:
             pass
         except OSError:
             self.log("continue watching: a picture couldn't be deleted")
 
-    def _put_picture(self, key: str, source: Path) -> bool:
+    def _put_picture(self, key: str, source: Path, large: bool = False) -> bool:
         """Copy a picture in under the item's name, swapped in whole."""
         if not self.pictures_allowed:
             return False
-        part = self.pictures / f"{key}.jpg.part"
+        picture = self._picture(key, large)
+        part = picture.with_name(f"{picture.name}.part")
         try:
             self.pictures.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, part)
-            os.replace(part, self._picture(key))
+            os.replace(part, picture)
         except OSError:
             self.log("continue watching: a picture couldn't be saved")
             return False
@@ -232,15 +257,16 @@ class ContinueWatching:
         return entry if entry is not None and in_carousel(entry) else None
 
     def _settle(self) -> None:
-        """Past the cap, the oldest drop off: picture deleted, entry kept."""
+        """Past the cap, the oldest drop off: pictures deleted, entry kept."""
         for entry in self._newest_first()[MAX_ITEMS:]:
             entry["hidden"] = DROPPED
-            self._delete_picture(entry["key"])
+            self._delete_pictures(entry["key"])
 
     def record_stop(self, target: dict, rel: str, record: dict, frame: Optional[Path], now: float):
         """Keep what mpv reported for the file `rel` of `target` (see
         locate). Returns `now` when the frame became the item's picture
-        (the caller may then shrink it with replace_picture), else None."""
+        (the caller may then swap in the two sizes with replace_pictures),
+        else None."""
         position = _number(record.get("position"))
         duration = _number(record.get("duration"))
         played_to_end = record.get("finished") is True
@@ -256,29 +282,37 @@ class ContinueWatching:
         }
         self.entries[key] = entry
         placed = in_carousel(entry) and frame is not None and self._put_picture(key, frame)
-        if not placed:
-            # Finished, too short, or no new frame: no picture of an older moment.
-            self._delete_picture(key)
+        # Never a picture of an older moment: the large one goes until the new
+        # one is made, and both go when finished, too short or with no new frame.
+        if placed:
+            self._delete_picture(self._picture(key, large=True))
+        else:
+            self._delete_pictures(key)
         self._settle()
         self._save()
         return now if placed else None
 
-    def replace_picture(self, key: str, stamp: float, small: Optional[Path]) -> bool:
-        """Swap in the small picture made from the frame saved at `stamp`,
-        unless the item has been stopped again, removed or has left since."""
+    def replace_pictures(self, key: str, stamp: float, small: Optional[Path], large: Optional[Path]) -> bool:
+        """Swap in the pictures made from the frame saved at `stamp`, unless
+        the item has been stopped again, removed or has left since. One that
+        couldn't be made (None) is left out: the hero then uses the tile's.
+        True when every picture given was saved."""
         entry = self._shown(key)
-        if small is None or entry is None or entry["stopped_at"] != stamp or not self._picture(key).is_file():
+        if entry is None or entry["stopped_at"] != stamp or not self._picture(key).is_file():
             return False
-        return self._put_picture(key, small)
+        # The large one first: until then the hero shows the full-size frame.
+        saved = [self._put_picture(key, source, is_large)
+                 for source, is_large in ((large, True), (small, False)) if source is not None]
+        return bool(saved) and all(saved)
 
     def remove(self, key: str) -> bool:
-        """X on a tile: out of the carousel at once, picture deleted. The
+        """X on a tile: out of the carousel at once, pictures deleted. The
         entry and its position stay; the next stop brings it back."""
         entry = self._shown(key)
         if entry is None:
             return False
         entry["hidden"] = REMOVED
-        self._delete_picture(key)
+        self._delete_pictures(key)
         self._save()
         return True
 
@@ -295,7 +329,7 @@ class ContinueWatching:
                 and _find(index, roots, entry) is None]
         for key in gone:
             del self.entries[key]
-            self._delete_picture(key)
+            self._delete_pictures(key)
         if gone:
             self._save()
         return len(gone)
@@ -305,14 +339,14 @@ class ContinueWatching:
         carousel item (and half-copied ones). Other files are left alone."""
         if not self.pictures_allowed:
             return 0  # inside a media folder: never touch anything there
-        keep = {f"{entry['key']}.jpg" for entry in self.visible()}
+        keep = {self._picture(entry["key"], large).name for entry in self.visible() for large in (False, True)}
         removed = 0
         try:
             names = os.listdir(self.pictures)
         except OSError:
             return 0
         for name in names:
-            stem = name.removesuffix(".part").removesuffix(".jpg")
+            stem = name.removesuffix(".part").removesuffix(".jpg").removesuffix(LARGE)
             if _ID.match(stem) and name.endswith((".jpg", ".jpg.part")) and name not in keep:
                 try:
                     os.unlink(self.pictures / name)
@@ -321,12 +355,13 @@ class ContinueWatching:
                     self.log("continue watching: a picture couldn't be deleted")
         return removed
 
-    def picture_file(self, key: str) -> Optional[Path]:
-        """The picture of an item in the carousel, if it has one."""
+    def picture_file(self, key: str, large: bool = False) -> Optional[Path]:
+        """The picture of an item in the carousel, if it has one. `large` asks
+        for the hero's; an item without one gives the tile's instead."""
         if not isinstance(key, str) or not _ID.match(key) or self._shown(key) is None:
             return None
-        picture = self._picture(key)
-        return picture if picture.is_file() else None
+        pictures = [self._picture(key, large=True)] if large else []
+        return next((p for p in [*pictures, self._picture(key)] if p.is_file()), None)
 
     def play_target(self, key: str) -> Optional[tuple]:
         """(source, relative path) to resume an item in the carousel."""
@@ -349,23 +384,20 @@ class ContinueWatching:
             position, duration = entry["position"], entry["duration"]
             missing = (library_index.is_missing(item) or library_index.is_missing(child)
                        or not available.get(source, True))
-            if missing:
-                caption = f"{name} · Missing · stopped at {clock(position)}"
-            else:
-                caption = f"{name} · Resume at {clock(position)}"
-                if duration:
-                    caption += f" · {time_left(max(duration - position, 0))}"
-            picture = self.picture_file(key)
+            stamp = int(entry["stopped_at"] * 1000)
+            picture = f"/api/continue/picture/{key}?v={stamp}" if self.picture_file(key) else None
             result.append({
                 "id": key,
                 "kind": entry["kind"],
                 "title": title,
                 "label": label,
                 "name": name,
-                "caption": caption,
+                "length": length_text(duration),
+                "resume": None if missing else resume_text(position, duration),
                 "position": position,
                 "duration": duration,
                 "missing": missing,
-                "picture": f"/api/continue/picture/{key}?v={int(entry['stopped_at'] * 1000)}" if picture else None,
+                "picture": picture,
+                "large_picture": f"{picture}&size=large" if picture else None,
             })
         return result

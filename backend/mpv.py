@@ -380,13 +380,15 @@ def ask_to_quit(control_socket: Path, timeout: float = 0.5) -> bool:
     return True
 
 
-# The Continue watching picture (the Continue watching work): about 480 px wide.
+# The Continue watching pictures: about 480 px wide for the tile, and 1280 for
+# the hero above the shelf (docs/decisions.md has the sizes measured).
 PICTURE_WIDTH = 480
+LARGE_PICTURE_WIDTH = 1280
 PICTURE_QUALITY = 85
 
 
-def shrink_frame(command: list, frame: Path, out_dir: Path) -> Optional[Path]:
-    """Use mpv itself to make the small picture from a saved frame (Python's
+def shrink_frame(command: list, frame: Path, out_dir: Path, width: int = PICTURE_WIDTH) -> Optional[Path]:
+    """Use mpv itself to make a picture `width` px wide from a saved frame (Python's
     standard library can't read or write JPEG). Runs after mpv has closed,
     so it never slows down quitting. out_dir must be writable by mpv (under
     SHARED_TMP for the Flatpak). Converting to RGB before scaling is needed:
@@ -395,7 +397,7 @@ def shrink_frame(command: list, frame: Path, out_dir: Path) -> Optional[Path]:
     try:
         subprocess.run(
             [*command, "--no-config", "--really-quiet", "--frames=1",
-             f"--vf=lavfi=[format=rgb24,scale={PICTURE_WIDTH}:-2,setsar=1]", "--vo=image",
+             f"--vf=lavfi=[format=rgb24,scale={width}:-2,setsar=1]", "--vo=image",
              "--vo-image-format=jpg", f"--vo-image-jpeg-quality={PICTURE_QUALITY}",
              f"--vo-image-outdir={out_dir}", str(frame)],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -403,5 +405,8 @@ def shrink_frame(command: list, frame: Path, out_dir: Path) -> Optional[Path]:
         )
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
-    picture = out_dir / "00000001.jpg"
-    return picture if picture.is_file() else None
+    made = out_dir / "00000001.jpg"
+    if not made.is_file():
+        return None
+    # mpv always uses the same name: each size gets its own.
+    return made.replace(out_dir / f"picture-{width}.jpg")

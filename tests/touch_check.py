@@ -50,7 +50,7 @@ SHOWS = [f"Made Up Show {n:02d}/Made Up Show {n:02d} - 01.mkv" for n in range(1,
 
 def item(n):
     return {"id": f"m{n}", "kind": "movie", "title": f"Invented Film {n:02d}", "label": "",
-            "name": f"Invented Film {n:02d}", "caption": "", "position": 1800.0, "duration": 3600.0,
+            "name": f"Invented Film {n:02d}", "length": "1 hr", "resume": "Resume at 30:00 · 30 min left", "position": 1800.0, "duration": 3600.0,
             "missing": False, "picture": None}
 
 
@@ -257,8 +257,9 @@ def check_focus_after_scroll(m, check):
     m.press(DOWN)
     q = place(m)
     check("the next Down moves on by one", q["row"] == p["row"] + 1 and q["onScreen"], [p, q])
-    # Out of sight below: Up lands on the bottom film on screen.
-    drag_away(m, "window.scrollTo(0, 0);")
+    # Out of sight below: Up lands on the bottom film on screen. Not up to the
+    # page's top, where the hero and the shelf leave no room for a film.
+    drag_away(m, "document.querySelectorAll('.source:not([hidden]) .file-row')[6].scrollIntoView({block: 'end'});")
     before = place(m)
     m.press(UP)
     p = place(m)

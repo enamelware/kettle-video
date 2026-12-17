@@ -77,9 +77,9 @@ ENTER, UP, DOWN, LEFT, RIGHT, ESCAPE = "", "", "", "", "", ""
 SPACE, B, START = " ", "q", "m"
 
 TILES = [
-    {"id": "tile-one", "kind": "movie", "name": "Invented Film 01", "caption": "Invented Film 01 · Resume at 10:00",
+    {"id": "tile-one", "kind": "movie", "name": "Invented Film 01", "length": "1 hr", "resume": "Resume at 10:00",
      "position": 600, "duration": 5400, "missing": False},
-    {"id": "tile-two", "kind": "movie", "name": "Invented Film 02", "caption": "Invented Film 02 · Resume at 20:00",
+    {"id": "tile-two", "kind": "movie", "name": "Invented Film 02", "length": "1 hr", "resume": "Resume at 20:00",
      "position": 1200, "duration": 5400, "missing": False},
 ]
 

@@ -196,7 +196,7 @@ class TilesTest(Base):
         self.assertEqual(items[0]["label"], "Part 2")
         self.assertEqual(items[0]["name"], "Split Film · Part 2")
         self.assertEqual(items[0]["position"], 700)
-        self.assertTrue(items[0]["caption"].startswith("Split Film · Part 2 · Resume at 11:40"))
+        self.assertTrue(items[0]["resume"].startswith("Resume at 11:40"))
 
     def test_single_part_film_has_no_part_label(self):
         self.stop(FILMS[0]["parts"][0]["path"], 600)
@@ -223,9 +223,28 @@ class TilesTest(Base):
         self.assertEqual(cw.episode_label(2, [5, 6]), "S2 E5-6")
         self.assertEqual(cw.episode_label(0, []), "Special")
 
-    def test_caption_resume_and_time_left(self):
+    def test_resume_line_and_time_left(self):
         self.stop(FILMS[0]["parts"][0]["path"], HOUR + 12 * 60 + 40, duration=HOUR + 12 * 60 + 40 + 44 * 60)
-        self.assertEqual(self.shown()[0]["caption"], "Film 1 · Resume at 1:12:40 · 44 min left")
+        self.assertEqual(self.shown()[0]["resume"], "Resume at 1:12:40 · 44 min left")
+        self.assertEqual(self.shown()[0]["length"], "1 hr 57 min")
+
+    def test_length_in_words_for_the_hero(self):
+        # The hero work: rounded to the nearest minute, never "60 min".
+        for seconds, words in ((1, "less than 1 min"), (59.9, "less than 1 min"), (60, "1 min"), (89, "1 min"),
+                               (90, "2 min"), (5 * 60 + 48, "6 min"), (59 * 60 + 29, "59 min"),
+                               (59 * 60 + 30, "1 hr"), (HOUR, "1 hr"), (HOUR + 29, "1 hr"),
+                               (HOUR + 24 * 60, "1 hr 24 min"), (2 * HOUR - 20, "2 hr"), (2 * HOUR, "2 hr"),
+                               (10 * HOUR + 60, "10 hr 1 min")):
+            with self.subTest(seconds=seconds):
+                self.assertEqual(cw.length_text(seconds), words)
+        self.assertIsNone(cw.length_text(None))
+        self.assertIsNone(cw.length_text(0))
+
+    def test_length_not_known(self):
+        # The hero work: no length line, and only the time in the resume line.
+        self.stop(FILMS[0]["parts"][0]["path"], 109, duration=None)
+        self.assertIsNone(self.shown()[0]["length"])
+        self.assertEqual(self.shown()[0]["resume"], "Resume at 1:49")
 
     def test_missing_item_stays_in_place_and_is_flagged(self):
         for film in FILMS[:3]:
@@ -235,7 +254,8 @@ class TilesTest(Base):
         items = self.shown(index=gone)
         self.assertEqual([i["name"] for i in items], ["Film 3", "Film 2", "Film 1"])
         self.assertEqual([i["missing"] for i in items], [False, True, False])
-        self.assertEqual(items[1]["caption"], f"Film 2 · Missing · stopped at {cw.clock(600 + 2002)}")
+        self.assertIsNone(items[1]["resume"])  # the hero says "Missing" instead
+        self.assertEqual(items[1]["length"], "2 hr")
         self.assertIsNotNone(items[1]["picture"])  # the picture stays, shown dark and grey
 
     def test_missing_part_or_folder_not_available_is_flagged(self):
@@ -268,8 +288,8 @@ class TilesTest(Base):
             self.assertNotIn(root, text)
         for rel in FILMS_BY_PATH:
             self.assertNotIn(rel, text)
-        self.assertEqual(set(self.shown()[0]), {"id", "kind", "title", "label", "name", "caption", "position",
-                                                "duration", "missing", "picture"})
+        self.assertEqual(set(self.shown()[0]), {"id", "kind", "title", "label", "name", "length", "resume", "position",
+                                                "duration", "missing", "picture", "large_picture"})
 
     def test_picture_link_and_file(self):
         rel = FILMS[0]["parts"][0]["path"]
@@ -279,12 +299,14 @@ class TilesTest(Base):
         self.assertEqual(self.store.picture_file(FILMS[0]["id"]).read_bytes(), self.frame.read_bytes())
         self.assertIsNone(self.store.picture_file("../../etc/passwd"))
         self.assertIsNone(self.store.picture_file(FILMS[1]["id"]))  # not in the carousel
+        self.assertEqual(self.shown()[0]["large_picture"], f"{link}&size=large")
 
     def test_no_frame_no_picture(self):
         rel = FILMS[0]["parts"][0]["path"]
         self.stop(rel, 600)
         self.stop(rel, 700, frame=False)  # e.g. the window was closed
         self.assertIsNone(self.shown()[0]["picture"])
+        self.assertIsNone(self.shown()[0]["large_picture"])
         self.assertFalse(self.picture(rel).exists())
 
     def test_play_target(self):
@@ -326,6 +348,25 @@ class PlayTitleTest(unittest.TestCase):
 
 
 class PicturesTest(Base):
+    def stop(self, rel, *args, **kwargs):
+        """A stop whose two pictures are then made, as the server does."""
+        stamp = super().stop(rel, *args, **kwargs)
+        if stamp is not None:
+            self.make_both(FILMS_BY_PATH[rel], stamp)
+        return stamp
+
+    def make_both(self, key, stamp, small=b"small", large=b"large"):
+        made = []
+        for name, data in (("small.jpg", small), ("large.jpg", large)):
+            if data is not None:
+                (self.dir / name).write_bytes(data)
+            made.append(self.dir / name if data is not None else None)
+        return self.store.replace_pictures(key, stamp, *made)
+
+    @staticmethod
+    def pair(key):
+        return sorted([f"{key}.jpg", f"{key}-large.jpg"])
+
     def files(self):
         folder = self.data / cw.PICTURES_DIR
         return sorted(p.name for p in folder.iterdir()) if folder.exists() else []
@@ -333,7 +374,7 @@ class PicturesTest(Base):
     def test_deleted_when_finished(self):
         rel = FILMS[0]["parts"][0]["path"]
         self.stop(rel, 600)
-        self.assertEqual(len(self.files()), 1)
+        self.assertEqual(self.files(), self.pair(FILMS[0]["id"]))
         self.stop(rel, 2 * HOUR, finished=True, frame=False)
         self.assertEqual(self.files(), [])
 
@@ -345,15 +386,14 @@ class PicturesTest(Base):
     def test_deleted_when_it_drops_off(self):
         for film in FILMS[:7]:
             self.stop(film["parts"][0]["path"], 600)
-        self.assertEqual(len(self.files()), 6)
-        self.assertNotIn(f"{FILMS[0]['id']}.jpg", self.files())
+        self.assertEqual(self.files(), sorted(sum((self.pair(film["id"]) for film in FILMS[1:7]), [])))
 
     def test_deleted_when_removed_from_the_library(self):
         for film in FILMS[:2]:
             self.stop(film["parts"][0]["path"], 600)
         smaller = library(FILMS[1:] + [SPLIT], [SHOW, FLAT])  # Film 1 removed as missing
         self.assertEqual(self.store.prune(smaller, ROOTS), 1)
-        self.assertEqual(self.files(), [f"{FILMS[1]['id']}.jpg"])
+        self.assertEqual(self.files(), self.pair(FILMS[1]["id"]))
         self.assertNotIn(FILMS[0]["id"], self.store.entries)
         self.assertEqual(self.new_store().entries.keys(), {FILMS[1]["id"]})
 
@@ -366,7 +406,7 @@ class PicturesTest(Base):
     def test_prune_needs_a_library(self):
         self.stop(FILMS[0]["parts"][0]["path"], 600)
         self.assertEqual(self.store.prune(None, ROOTS), 0)
-        self.assertEqual(len(self.files()), 1)
+        self.assertEqual(len(self.files()), 2)
 
     def test_prune_keeps_an_item_when_nothing_is_saved_for_its_folder(self):
         # The folder choice screens: no folder chosen yet, a kind skipped, or a folder chosen
@@ -377,7 +417,7 @@ class PicturesTest(Base):
                       {**ROOTS, "tv": "/invented/other"}):
             with self.subTest(roots=roots):
                 self.assertEqual(self.store.prune(INDEX, roots), 0)
-                self.assertEqual(len(self.files()), 2)
+                self.assertEqual(len(self.files()), 4)
                 self.assertEqual(len(self.store.entries), 2)
 
     def test_launch_clean_up(self):
@@ -389,23 +429,48 @@ class PicturesTest(Base):
         (folder / f"{stray}.jpg").write_bytes(b"old")
         (folder / f"{FILMS[1]['id']}.jpg").write_bytes(b"left behind")
         (folder / f"{stray}.jpg.part").write_bytes(b"half")
+        (folder / f"{stray}-large.jpg").write_bytes(b"old")
+        (folder / f"{FILMS[0]['id']}-large.jpg.part").write_bytes(b"half")
+        (folder / f"{FILMS[1]['id']}-large.jpg").write_bytes(b"left behind")
         (folder / "notes.txt").write_text("not ours")
-        self.assertEqual(self.new_store().clean_pictures(), 3)
-        self.assertEqual(self.files(), [f"{FILMS[0]['id']}.jpg", "notes.txt"])
+        self.assertEqual(self.new_store().clean_pictures(), 6)
+        self.assertEqual(self.files(), sorted([*self.pair(FILMS[0]["id"]), "notes.txt"]))
 
-    def test_replaced_by_the_small_picture_unless_stopped_again(self):
-        rel = FILMS[0]["parts"][0]["path"]
-        stamp = self.stop(rel, 600)
-        small = self.dir / "small.jpg"
-        small.write_bytes(b"\xff\xd8 small")
-        self.assertTrue(self.store.replace_picture(FILMS[0]["id"], stamp, small))
-        self.assertEqual(self.picture(rel).read_bytes(), small.read_bytes())
-        newer = self.stop(rel, 700)
-        self.assertFalse(self.store.replace_picture(FILMS[0]["id"], stamp, small))  # an older frame
+    def test_replaced_by_the_two_pictures_unless_stopped_again(self):
+        rel, key = FILMS[0]["parts"][0]["path"], FILMS[0]["id"]
+        stamp = Base.stop(self, rel, 600)
+        self.assertTrue(self.make_both(key, stamp))
+        self.assertEqual(self.store.picture_file(key).read_bytes(), b"small")
+        self.assertEqual(self.store.picture_file(key, large=True).read_bytes(), b"large")
+        # Stopped again: the older moment's large picture goes at once, and
+        # the hero gets the new full-size frame until the new one is made.
+        newer = Base.stop(self, rel, 700)
+        self.assertEqual(self.files(), [f"{key}.jpg"])
+        self.assertEqual(self.store.picture_file(key, large=True).read_bytes(), self.frame.read_bytes())
+        self.assertFalse(self.make_both(key, stamp))  # an older frame
+        self.assertEqual(self.files(), [f"{key}.jpg"])
         self.assertEqual(self.picture(rel).read_bytes(), self.frame.read_bytes())
-        self.store.remove(FILMS[0]["id"])
-        self.assertFalse(self.store.replace_picture(FILMS[0]["id"], newer, small))
-        self.assertFalse(self.picture(rel).exists())
+        self.store.remove(key)
+        self.assertFalse(self.make_both(key, newer))
+        self.assertEqual(self.files(), [])
+
+    def test_only_the_small_picture_still_works(self):
+        # The hero work: saved before it, or the large one couldn't be made.
+        rel, key = FILMS[0]["parts"][0]["path"], FILMS[0]["id"]
+        stamp = Base.stop(self, rel, 600)
+        self.assertTrue(self.make_both(key, stamp, large=None))
+        self.assertEqual(self.files(), [f"{key}.jpg"])
+        self.assertEqual(self.store.picture_file(key, large=True).read_bytes(), b"small")
+        self.assertIsNotNone(self.shown()[0]["large_picture"])
+        self.assertEqual(self.new_store().clean_pictures(), 0)
+
+    def test_only_the_large_picture_made_keeps_the_frame_on_the_tile(self):
+        rel, key = FILMS[0]["parts"][0]["path"], FILMS[0]["id"]
+        stamp = Base.stop(self, rel, 600)
+        self.assertTrue(self.make_both(key, stamp, small=None))
+        self.assertEqual(self.picture(rel).read_bytes(), self.frame.read_bytes())
+        self.assertEqual(self.store.picture_file(key, large=True).read_bytes(), b"large")
+        self.assertFalse(self.make_both(key, stamp, small=None, large=None))
 
     def test_never_inside_a_media_folder(self):
         roots = {"movies": str(self.dir), "tv": "/media/TV Shows"}  # data_dir sits inside Movies
@@ -434,7 +499,7 @@ class PicturesTest(Base):
         folder = self.data / cw.PICTURES_DIR
         folder.mkdir(parents=True)
         lookalikes = [folder / f"{FILMS[0]['id']}.jpg", folder / f"{item_id('movies', 'Gone')}.jpg",
-                      folder / f"{FILMS[1]['id']}.jpg.part"]
+                      folder / f"{FILMS[1]['id']}.jpg.part", folder / f"{FILMS[0]['id']}-large.jpg"]
         for path in lookalikes:
             path.write_bytes(b"someone's file")
         self.store = self.new_store({"movies": str(self.dir), "tv": "/media/TV Shows"})
@@ -498,12 +563,16 @@ class MpvCommandTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             fake = out / "fake-mpv"
-            fake.write_text("#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in --vo-image-outdir=*) "
-                            "printf small > \"${a#--vo-image-outdir=}/00000001.jpg\";; esac; done\n")
+            fake.write_text("#!/bin/sh\nfor a in \"$@\"; do case \"$a\" in "
+                            "--vf=*) size=\"${a#--vf=lavfi=[}\";; --vo-image-outdir=*) "
+                            "printf %s \"${size%]}\" > \"${a#--vo-image-outdir=}/00000001.jpg\";; esac; done\n")
             fake.chmod(0o755)
-            self.assertEqual(mpv.shrink_frame([str(fake)], out / "frame.jpg", out), out / "00000001.jpg")
-            self.assertEqual((out / "00000001.jpg").read_text(), "small")
-            (out / "00000001.jpg").unlink()
+            # Each size has its own file, so one never overwrites the other.
+            small = mpv.shrink_frame([str(fake)], out / "frame.jpg", out)
+            large = mpv.shrink_frame([str(fake)], out / "frame.jpg", out, mpv.LARGE_PICTURE_WIDTH)
+            self.assertEqual(small.read_text(), "format=rgb24,scale=480:-2,setsar=1")
+            self.assertEqual(large.read_text(), "format=rgb24,scale=1280:-2,setsar=1")
+            self.assertFalse((out / "00000001.jpg").exists())
             silent = out / "silent-mpv"
             silent.write_text("#!/bin/sh\nexit 1\n")
             silent.chmod(0o755)

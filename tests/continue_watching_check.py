@@ -81,6 +81,9 @@ return {
   ids: tiles.map(t => t.dataset.id),
   sizes: tiles.map(t => t.dataset.size),
   captions: tiles.map(t => t.querySelector('.continue-caption').textContent),
+  // The hero's words for the item it shows (the hero work).
+  hero: [...document.querySelectorAll('.hero-item[data-current] > *')].map(e => e.textContent).join(' | '),
+  heroPicture: !!document.querySelector('.hero-picture[data-current][data-ready]'),
   pictures: tiles.map(t => { const img = t.querySelector('.continue-picture'); return !!img && img.complete && img.naturalWidth > 0; }),
   missing: tiles.map(t => t.dataset.status === 'missing'),
   missingLabels: tiles.map(t => (t.querySelector('[data-role="missing"]') || {}).textContent || ''),
@@ -226,8 +229,9 @@ def run(m, tmp, shots_dir, check):
     m.press(ENTER)
     idle(m)
     s = wait(m, lambda s: s["shown"], 5)
-    check(f"stopped at 30:00: one tile, caption {s['captions']!r}",
-          s["shown"] and s["captions"] == ["Other Movie · Resume at 30:00 · 90 min left"]
+    check(f"stopped at 30:00: one tile, {s['captions']!r}, and the hero says {s['hero']!r}",
+          s["shown"] and s["captions"] == ["Other Movie"]
+          and s["hero"] == "Other Movie | 2 hr | Resume at 30:00 · 90 min left"
           and s["heading"] == "Continue watching" and s["sizes"] == ["large"], s)
     check("from the list: the focus goes back to the same row", s["focusedIndex"] == 1 and s["focusedTile"] == -1, s)
     saved = [line for line in logged if line.startswith("continue watching: stop saved in")]
@@ -255,10 +259,12 @@ def run(m, tmp, shots_dir, check):
     app = launch()
     s = wait(m, lambda s: s["shown"] and all(s["pictures"]), 10)
     check(f"at launch: 4 tiles, newest first, the first one large and focused: {s['captions']!r}",
-          s["captions"] == ["Kiri Anime · Episode 73 · Resume at 13:20 · 107 min left", "Example Film · Part 2",
-                            "Test Show · S2 E5", "Other Movie"]
+          s["captions"] == ["Kiri Anime · Episode 73", "Example Film · Part 2", "Test Show · S2 E5", "Other Movie"]
+          and s["hero"] == "Kiri Anime · Episode 73 | 2 hr | Resume at 13:20 · 107 min left"
           and s["sizes"] == ["large", "small", "small", "small"] and s["focusedTile"] == 0, s)
     check("every tile shows its picture", all(s["pictures"]), s)
+    s = wait(m, lambda s: s["heroPicture"], 5)
+    check("and the hero its large one", s["heroPicture"] and len(list((data / "thumbnails").glob("*-large.jpg"))) == 4, s)
     check(f"focused tile has Enamel's accent ring and the hint bar says {s['hint']!r}",
           s["focusRing"] == "rgb(238, 138, 114)" and s["hint"] == "A RESUME X REMOVE B QUIT", s)
     check("accent progress bars (Enamel's thin bar), one per tile, sized by the position",
@@ -320,7 +326,7 @@ def run(m, tmp, shots_dir, check):
     played = (fake.parent / "played.jsonl").read_text().splitlines()
     check("A resumes the same file, and its tile comes first with the focus",
           played[-1].endswith(json.dumps(MOVIE_FILES[2])[1:]) and s["ids"][0] == resumed_id
-          and s["focusedTile"] == 0 and s["captions"][0].startswith("Other Movie · Resume at 40:00"), [s, played[-1:]])
+          and s["focusedTile"] == 0 and s["hero"] == "Other Movie | 2 hr | Resume at 40:00 · 80 min left", [s, played[-1:]])
 
     # 7. Finish it: it leaves, the focus goes to the first tile.
     plan(None, finished=True, frame=False)

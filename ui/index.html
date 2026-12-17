@@ -28,15 +28,26 @@
     <!-- Fresh start (the fresh start mode): the marker, in this screen's corner. -->
     <span class="fresh-start en-hint" data-role="fresh-start" hidden>Fresh start</span>
   </div>
-  <!-- Home actions (the Home actions work): the Menu button, Enamel's, on the right at
-       the top of Home. Since the Home polish there is no bar behind it: it sits on the
-       page and scrolls away with it. Shown by the app on Home only. -->
-  <header id="action-bar" class="action-bar" hidden>
-    <button type="button" class="en-button" tabindex="-1" data-kind="menu">Menu</button>
-  </header>
-  <div id="mpv-missing" class="full-message" hidden></div>
-  <div id="error-banner" class="banner" hidden></div>
-  <div id="playing-status" class="banner banner-info" hidden>Playing…</div>
+  <!-- The top of the page: the Menu button, the messages and the hero. One box,
+       so the hero's picture can fill it, behind the button. -->
+  <div class="home-top">
+    <!-- Home actions (the Home actions work): the Menu button, Enamel's, on the right at
+         the top of Home. Since the Home polish there is no bar behind it: it sits on the
+         page and scrolls away with it. Shown by the app on Home only. -->
+    <header id="action-bar" class="action-bar" hidden>
+      <button type="button" class="en-button" tabindex="-1" data-kind="menu">Menu</button>
+    </header>
+    <div id="mpv-missing" class="full-message" hidden></div>
+    <div id="error-banner" class="banner" hidden></div>
+    <div id="playing-status" class="banner banner-info" hidden>Playing…</div>
+    <!-- The hero (the hero work): the Continue watching item focused last, with its
+         paused frame. The app writes every item's picture and words, one on
+         top of the other, and marks the one to show. Hidden with the shelf. -->
+    <section id="hero" class="hero" hidden>
+      <div class="hero-pictures" data-role="hero-pictures" aria-hidden="true"></div>
+      <div class="hero-words" data-role="hero-words"></div>
+    </section>
+  </div>
 
   <!-- Onboarding (the folder choice screens): on first launch, choose the Movies folder,
        then the TV Shows folder, from the folders found with videos. The
@@ -84,7 +95,7 @@
 
   <!-- Continue watching (the Continue watching work): what you're partway through, above the
        tabs. Hidden when nothing qualifies, so it takes no space. Tiles are
-       added by the app: the first one large, with a caption. -->
+       added by the app: the first one large, each with its name underneath. -->
   <section id="continue-watching" class="continue-watching" hidden>
     <h2 class="continue-heading">Continue watching</h2>
     <div class="continue-row en-shelf" data-role="tiles"></div>

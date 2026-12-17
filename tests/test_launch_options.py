@@ -465,7 +465,7 @@ class AppTest(unittest.TestCase):
         self.wait_small_picture(real_item["picture"])
         self.quit()
         real_before = snapshot(self.data)
-        self.assertEqual(len(list((self.data / "thumbnails").iterdir())), 2)  # setUp's and this one
+        self.assertEqual(len(list((self.data / "thumbnails").iterdir())), 3)  # setUp's and this one's two
         # Fresh start: none of it shows, and a stop there lands only in the
         # fresh folder.
         self.start({FRESH_START: "1"})
@@ -481,7 +481,7 @@ class AppTest(unittest.TestCase):
         self.wait_small_picture(fresh_item["picture"])
         self.assertNoAbsolutePath("continue", answer)
         self.assertIn("continue.json", snapshot(fresh / "data"))
-        self.assertEqual(len(list((fresh / "data" / "thumbnails").iterdir())), 1)
+        self.assertEqual(len(list((fresh / "data" / "thumbnails").iterdir())), 2)
         self.assertEqual(snapshot(self.data), real_before)
         self.quit()
         self.assertEqual(self.fresh_folders(), [])

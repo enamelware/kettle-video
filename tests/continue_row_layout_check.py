@@ -11,12 +11,13 @@ tile, then six: a missing one, one with no picture, long names), so no
 playback is needed. At every window width in tests/window_sizes.py (issue
 The responsive layout work), with one tile and with six, it
 measures: every frame and progress bar ends on the same line, the large
-tile rises above the small ones, the large tile's caption starts at its
-left edge on the line under the row, the small tiles' names sit on that
-same line, the focus ring of the large tile and of a small one is fully
-inside the row (not clipped top or bottom), and the row stays above the
-tabs with no sideways page scroll. Screenshots go to the folder given as
-the first argument.
+tile rises above the small ones, the large tile's name starts at its
+left edge on the line under the row (its place is kept while it has the
+focus, the hero work), the small tiles' names sit on that same line, the
+focus ring of the large tile and of a small one is fully inside the row
+(not clipped top or bottom), and the row stays above the tabs with no
+sideways page scroll. Screenshots go to the folder given as the first
+argument.
 
 Run from the repo root:  python3 tests/continue_row_layout_check.py [screenshot-dir]
 """
@@ -85,19 +86,21 @@ return {
 FRAME_JPG = None  # the test picture's bytes, made once with ffmpeg
 
 
-def item(n, name, caption, picture=True, missing=False, share=0.5):
-    return {"id": f"m{n}", "kind": "movie", "title": name, "label": "", "name": name, "caption": caption,
+def item(n, name, picture=True, missing=False, share=0.5):
+    link = f"/api/continue/picture/k{n}" if picture else None
+    return {"id": f"m{n}", "kind": "movie", "title": name, "label": "", "name": name,
+            "length": "1 hr", "resume": None if missing else "Resume at 30:00 · 30 min left",
             "position": 3600 * share, "duration": 3600.0, "missing": missing,
-            "picture": f"/api/continue/picture/k{n}" if picture else None}
+            "picture": link, "large_picture": link}
 
 
 SIX = [
-    item(1, "Other Movie", "Other Movie · Resume at 30:00 · 90 min left", share=0.25),
-    item(2, "Example Film · Part 2", "", share=0.6),
-    item(3, "A Very Long Film Title That Needs Two Lines Under Its Tile", "", share=0.1),
-    item(4, "Gone Film", "", missing=True, share=0.8),
-    item(5, "No Picture Film", "", picture=False, share=0.4),
-    item(6, "Test Show · S2 E5", "", share=0.9),
+    item(1, "Other Movie", share=0.25),
+    item(2, "Example Film · Part 2", share=0.6),
+    item(3, "A Very Long Film Title That Needs Two Lines Under Its Tile", share=0.1),
+    item(4, "Gone Film", missing=True, share=0.8),
+    item(5, "No Picture Film", picture=False, share=0.4),
+    item(6, "Test Show · S2 E5", share=0.9),
 ]
 ONE = SIX[:1]
 
