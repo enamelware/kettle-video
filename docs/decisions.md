@@ -1575,3 +1575,17 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** they do this in Gaming Mode, and one press from far down a list is quicker than going back up to the tabs. No new keys are needed: the controller layout already sends J and L for playback.
 
 - **Tests:** `tests/tab_buttons_check.py`, `tests/test_design_system_frame.py`.
+
+## 2026-12-18 — Finger drag on the Nova, a second look: the launch log says which Firefox starts and how (the second Nova touch look)
+
+**Decision:** the launch log gets one line, just before Firefox starts, saying which Firefox it is (system or Flatpak, where it is, whether that is a script, its version, and the Flatpak's processor type), the touch switch, and the settings that decide how Firefox draws and whether it knows it is in Gaming Mode (`XDG_CURRENT_DESKTOP`, `XDG_SESSION_TYPE`, `DISPLAY`, `WAYLAND_DISPLAY`, `GDK_BACKEND`, `MOZ_ENABLE_WAYLAND`). Firefox is started exactly as before; nothing changes on any device.
+
+**What is known so far (cause not found yet):**
+
+- With 1.3.0, which starts Firefox with `MOZ_USE_XINPUT2=1` (the Nova touch fix), a finger drag on the Nova in Gaming Mode still scrolls nothing and the arrow shows.
+- gamescope's touch mode is not the whole answer: with Steam Input's "Touchscreen Native Support" command pressed once in the app's controller layout, a drag on the Nova still scrolls nothing (the designer's check). gamescope only passes a finger on as a finger in that mode; in every other mode it turns it into a mouse (checked against gamescope's source).
+- On the Firefox side, the switch is only one of the conditions. Recent Firefox turns XInput2 on by itself inside gamescope (when `XDG_CURRENT_DESKTOP` names it) or with GTK 3.24.49 or newer, and the switch forces it on everywhere. A finger then becomes a finger only if the X server hands Firefox touch events, and Firefox asks for them only when its scrolling runs off the main thread and `dom.w3c_touch_events.enabled` is not 0 (the default is 2). Under Wayland the switch does nothing at all. Checked against Firefox's source: `toolkit/xre/nsAppRunner.cpp`, `widget/gtk/WidgetUtilsGtk.cpp`, `widget/gtk/nsWindow.cpp`, `widget/nsIWidget.cpp` and `dom/events/TouchEvent.cpp`.
+
+**Reason:** the Nova can't be reached from here, and the Firefox side has several suspects whose fixes differ: an old Firefox, a wrapper script that changes its settings, Firefox drawing through Wayland instead of X11, or Firefox not knowing it is in Gaming Mode. The launch log of one Gaming Mode run on the Nova tells them apart; guessing a fix could change how the Steam Deck behaves for nothing. A line in the log changes nothing anyone sees.
+
+- **Tests:** `tests/test_touch_launch.py` (the real launcher with a stand-in system Firefox and a stand-in Flatpak: one line names each, its version and the settings, and each is still started with the switch).
