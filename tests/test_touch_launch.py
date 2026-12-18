@@ -14,6 +14,11 @@ temporary home folder, an environment without the switch, and a stand-in
 Firefox (or Flatpak) that notes how it was started, opens the app and quits
 it. The real logs, Firefox profiles and settings are never touched.
 
+The second look at Nova touch adds one line to the launch log
+saying which Firefox was started and how: where it is and its version, the
+switch, and the settings that decide how it draws. The tests check it names
+both kinds and leaves the way Firefox is started unchanged.
+
 Run: scripts/test.sh unit tests.test_touch_launch
 """
 
@@ -39,7 +44,11 @@ SWITCH = "MOZ_USE_XINPUT2"
 FAKE = r'''#!/usr/bin/env python3
 import json, os, sys, urllib.request
 args = sys.argv[1:]
-if args[:1] in (["info"], ["ps"]):
+if args[:1] == ["info"]:
+    print("Firefox\n\n          ID: org.mozilla.firefox\n        Arch: aarch64\n"
+          "     Version: 999.1\n")
+    sys.exit(0)
+if args[:1] == ["ps"]:
     sys.exit(0)
 if args[:1] == ["run"]:
     for arg in args:
@@ -77,9 +86,12 @@ class TouchSwitch(unittest.TestCase):
         self.env = dict(os.environ, HOME=str(home), TOUCH_NOTE=str(self.note))
         for name in (SWITCH, "KETTLE_VIDEO_PORT", "KETTLE_VIDEO_LAUNCH_START", "KETTLE_DEV_UPDATE",
                      "KETTLE_LAUNCH_LOG", "MOZ_HEADLESS", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
-                     "XDG_STATE_HOME"):
+                     "XDG_STATE_HOME", "WAYLAND_DISPLAY", "GDK_BACKEND", "MOZ_ENABLE_WAYLAND",
+                     "SteamGameId", "SteamAppId", "SteamClientLaunch", "SteamEnv", "LD_PRELOAD"):
             self.env.pop(name, None)
         self.env["KETTLE_VIDEO_PORT"] = own_port()
+        self.env["XDG_CURRENT_DESKTOP"] = "gamescope"
+        self.env["DISPLAY"] = ":7"
 
     def stand_in(self, name):
         (self.bin / name).write_text(FAKE)
@@ -94,12 +106,27 @@ class TouchSwitch(unittest.TestCase):
         self.assertTrue(self.note.exists(), f"the stand-in Firefox never started\n{logs}")
         return json.loads(self.note.read_text()), logs
 
+    def started_line(self, logs):
+        lines = [line for line in logs.splitlines() if "starting firefox: " in line]
+        self.assertEqual(len(lines), 1, f"one line saying how Firefox is started\n{logs}")
+        line = lines[0]
+        self.assertIn("; MOZ_USE_XINPUT2=1, ", line)
+        for setting in ("XDG_CURRENT_DESKTOP=gamescope", "DISPLAY=:7", "WAYLAND_DISPLAY=unset",
+                        "GDK_BACKEND=unset", "MOZ_ENABLE_WAYLAND=unset",
+                        f"XDG_SESSION_TYPE={self.env.get('XDG_SESSION_TYPE', 'unset')}"):
+            self.assertIn(setting, line)
+        return line
+
     def test_system_firefox_gets_the_switch(self):
         self.stand_in("firefox")
+        (self.bin / "application.ini").write_text("[App]\nVendor=Mozilla\nVersion=998.2\n")
         note, logs = self.launch(f"{self.bin}:{os.environ['PATH']}")
         self.assertIn("found system firefox", logs)
         self.assertEqual(note["env"], "1")
         self.assertEqual(note["args"][-2], "-kiosk")
+        line = self.started_line(logs)
+        self.assertIn(f"starting firefox: system, {(self.bin / 'firefox').resolve()} (a script),"
+                      " version 998.2;", line)
 
     def test_flatpak_firefox_gets_the_switch(self):
         # The Flatpak is used only when there is no system Firefox, so the
@@ -113,6 +140,9 @@ class TouchSwitch(unittest.TestCase):
         self.assertEqual(args[0], "run")
         self.assertIn(f"--env={SWITCH}=1", args[:args.index("org.mozilla.firefox")],
                       "the switch is a Flatpak option, before the app's id")
+        line = self.started_line(logs)
+        self.assertIn("starting firefox: flatpak, flatpak org.mozilla.firefox, version 999.1,"
+                      " aarch64;", line)
 
 
 if __name__ == "__main__":
