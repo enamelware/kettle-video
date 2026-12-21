@@ -89,6 +89,7 @@ path = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--input-ipc-se
 srv = socket.socket(socket.AF_UNIX)
 srv.bind(path)
 srv.listen(5)
+srv.settimeout(20)
 (here / "pids.part").write_text(str(os.getpid()))
 (here / "pids.part").rename(here / "pids")
 held = []
