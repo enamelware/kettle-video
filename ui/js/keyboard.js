@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mario Carabotta
 
-import { goToRow, goToTabs, goToTile, goToTop, marginOf, roomBottom, roomTop, rowPlace } from "./home_scroll.js";
+import { DRAG_SCROLL } from "./drag_scroll.js";
+import { goToRow,goToTabs, goToTile, goToTop, marginOf, roomBottom, roomTop, rowPlace } from "./home_scroll.js";
 
 const PLAY_KEYS = new Set(["Enter", " ", "Spacebar"]);
 const QUIT_KEYS = new Set(["q", "Q", "Escape"]);
@@ -558,8 +559,9 @@ export function createKeyboardController({
     scrolledByHand = false;
   }, true);
   window.addEventListener("keydown", handleKeydown);
-  window.addEventListener("touchmove", () => { scrolledByHand = true; }, { capture: true, passive: true });
-  window.addEventListener("wheel", () => { scrolledByHand = true; }, { capture: true, passive: true });
+  for (const type of ["touchmove", "wheel", DRAG_SCROLL]) {
+    window.addEventListener(type, () => { scrolledByHand = true; }, { capture: true, passive: true });
+  }
   window.addEventListener("mousedown", handleMousedown, true);
   document.addEventListener("focusin", handleFocusin);
 

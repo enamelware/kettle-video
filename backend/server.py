@@ -24,8 +24,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from backend import (
     app_paths, app_update, continue_watching, folder_dialog, folder_finder, launch_options, library_index, movie_fixture, mpv,
-    onboarding, parsed_library, resume_positions, scanner, settings_screen, size_readout, update_check,
-    vendor_path,
+    onboarding, parsed_library, resume_positions, scanner, settings_screen, size_readout, touch_report,
+    update_check, vendor_path,
 )
 from backend.settings import SettingsError, load_settings, read_mpv_command, repo_root
 
@@ -116,6 +116,9 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
     size_readout_on = settings.get(size_readout.SETTING) is True
     size_readout_lock = threading.Lock()
     size_readout_done = {"done": False}
+    # The touch report (the second Nova touch look): the first presses only.
+    touch_report_lock = threading.Lock()
+    touch_reports = {"count": 0}
     # Check for updates (the never-online work): one at a time, only when asked.
     update_lock = threading.Lock()
     # Update and restart, Pull the latest version (the Update and restart work): only after a
@@ -485,6 +488,8 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                 return self._send_json(HTTPStatus.OK, {"ok": True})
             if self.path == "/api/size-readout" and size_readout_on:
                 return self._handle_size_readout()
+            if self.path == "/api/touch-report":
+                return self._handle_touch_report()
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
 
         def _handle_mpv_status(self):
@@ -1047,6 +1052,27 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
             if not first:
                 return self._send_json(HTTPStatus.OK, {"ok": True, "logged": False})
             _log(text)
+            self._send_json(HTTPStatus.OK, {"ok": True, "logged": True})
+
+        def _handle_touch_report(self):
+            # What a press arrived as (the second Nova touch look), written only
+            # from checked numbers and fixed words. A refusal is logged too,
+            # naming the field, never its value. The first few reports only.
+            try:
+                report = self._read_json_body()
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                report = None
+            with touch_report_lock:
+                if touch_reports["count"] >= touch_report.MOST_LINES:
+                    return self._send_json(HTTPStatus.OK, {"ok": True, "logged": False})
+                touch_reports["count"] += 1
+            try:
+                text = touch_report.line(report)
+            except ValueError as exc:
+                _log(f"touch report refused: {exc}")
+                return self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid report"})
+            mode = touch_report.gamescope_mode(os.environ)
+            _log(f"{text}; {mode}" if mode else text)
             self._send_json(HTTPStatus.OK, {"ok": True, "logged": True})
 
         def _handle_shutdown(self):

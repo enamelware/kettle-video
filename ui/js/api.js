@@ -203,6 +203,16 @@ export async function reportWakeLock(state) {
   }
 }
 
+// Notes in the launch log what a press arrived as (the second touch look,
+// touch_report.js). Only a note, as above.
+export async function reportTouch(report) {
+  try {
+    await request("/api/touch-report", { body: report, read: false });
+  } catch (err) {
+    // Nothing to do: the press worked or not either way.
+  }
+}
+
 export function shutdown() {
   return request("/api/shutdown", { post: true });
 }

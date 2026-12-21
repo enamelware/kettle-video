@@ -16,7 +16,8 @@ it. The real logs, Firefox profiles and settings are never touched.
 
 The second look at Nova touch adds one line to the launch log
 saying which Firefox was started and how: where it is and its version, the
-switch, and the settings that decide how it draws. The tests check it names
+switch, the settings that decide how it draws, and the two Firefox settings
+touch needs, where the app's profile sets them. The tests check it names
 both kinds and leaves the way Firefox is started unchanged.
 
 Run: scripts/test.sh unit tests.test_touch_launch
@@ -127,6 +128,25 @@ class TouchSwitch(unittest.TestCase):
         line = self.started_line(logs)
         self.assertIn(f"starting firefox: system, {(self.bin / 'firefox').resolve()} (a script),"
                       " version 998.2;", line)
+        self.assertTrue(line.endswith("dom.w3c_touch_events.enabled=unset, layers.async-pan-zoom.enabled=unset"), line)
+
+    def test_version_and_touch_settings_of_a_packaged_firefox(self):
+        # A distribution's package starts Firefox through a script, with
+        # Firefox itself in a lib folder beside it.
+        self.stand_in("firefox")
+        packaged = self.tmp / "lib64" / "firefox"
+        packaged.mkdir(parents=True)
+        (packaged / "application.ini").write_text("[App]\nVersion=997.3\n")
+        profile = Path(self.env["HOME"]) / ".mozilla" / "kettle-video-dev-profile"
+        profile.mkdir(parents=True)
+        (profile / "prefs.js").write_text(
+            '// Mozilla User Preferences\nuser_pref("app.invented", "private words");\n'
+            'user_pref("dom.w3c_touch_events.enabled", 0);\nuser_pref("layers.async-pan-zoom.enabled", false);\n')
+        _, logs = self.launch(f"{self.bin}:{os.environ['PATH']}")
+        line = self.started_line(logs)
+        self.assertIn(" (a script), version 997.3;", line)
+        self.assertTrue(line.endswith("dom.w3c_touch_events.enabled=0, layers.async-pan-zoom.enabled=false"), line)
+        self.assertNotIn("private words", logs)
 
     def test_flatpak_firefox_gets_the_switch(self):
         # The Flatpak is used only when there is no system Firefox, so the

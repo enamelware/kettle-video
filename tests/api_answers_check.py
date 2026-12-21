@@ -106,6 +106,7 @@ CALLS = [
     'removeContinue("c1")',
     "getStatus()",
     'reportWakeLock("held")',
+    'reportTouch({pointer: "mouse"})',
     "shutdown()",
     "getOnboarding()",
     "findFolders()",
@@ -280,6 +281,10 @@ EXPECTED = {
     ),
     'reportWakeLock("held")': (
         'POST /api/wake-lock json body={"state":"held"}',
+        [NOTHING, NOTHING, NOTHING, NOTHING, NOTHING, NOTHING],
+    ),
+    'reportTouch({pointer: "mouse"})': (
+        'POST /api/touch-report json body={"pointer":"mouse"}',
         [NOTHING, NOTHING, NOTHING, NOTHING, NOTHING, NOTHING],
     ),
     'shutdown()': (

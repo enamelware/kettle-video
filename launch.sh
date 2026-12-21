@@ -365,8 +365,12 @@ log_firefox_start() {
     which="$(readlink -f "$(command -v firefox)")"
     [ "$(head -c 2 "$which" 2>/dev/null)" = "#!" ] && which="$which (a script)"
     dir="$(dirname "${which% (a script)}")"
-    [ -f "$dir/application.ini" ] &&
+    # A script, as in a distribution's own package, starts the Firefox in lib.
+    for dir in "$dir" "$dir/../lib64/firefox" "$dir/../lib/firefox"; do
+      [ -f "$dir/application.ini" ] || continue
       version="$(awk -F= '$1 == "Version" { print $2; exit }' "$dir/application.ini")"
+      break
+    done
   else
     which="flatpak org.mozilla.firefox"
     version="$(awk '$1 == "Version:" { print $2; exit }' <<<"$FLATPAK_FIREFOX_INFO")"
@@ -375,6 +379,12 @@ log_firefox_start() {
   local settings="" name
   for name in XDG_CURRENT_DESKTOP XDG_SESSION_TYPE DISPLAY WAYLAND_DISPLAY GDK_BACKEND MOZ_ENABLE_WAYLAND; do
     settings="$settings, $name=${!name-unset}"
+  done
+  # The two Firefox settings touch needs, where this profile sets them.
+  local value
+  for name in dom.w3c_touch_events.enabled layers.async-pan-zoom.enabled; do
+    value="$(sed -n "s/^user_pref(\"$name\", \([a-z0-9]*\));.*/\1/p" "$PROFILE_DIR/prefs.js" 2>/dev/null | tail -n 1)"
+    settings="$settings, $name=${value:-unset}"
   done
   log "starting firefox: $FIREFOX_KIND, $which, version ${version:-unknown}${arch:+, $arch}; MOZ_USE_XINPUT2=1${settings}"
 }
