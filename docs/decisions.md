@@ -1589,3 +1589,26 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** the Nova can't be reached from here, and the Firefox side has several suspects whose fixes differ: an old Firefox, a wrapper script that changes its settings, Firefox drawing through Wayland instead of X11, or Firefox not knowing it is in Gaming Mode. The launch log of one Gaming Mode run on the Nova tells them apart; guessing a fix could change how the Steam Deck behaves for nothing. A line in the log changes nothing anyone sees.
 
 - **Tests:** `tests/test_touch_launch.py` (the real launcher with a stand-in system Firefox and a stand-in Flatpak: one line names each, its version and the settings, and each is still started with the switch).
+
+## 2026-12-21 — A drag that arrives as a mouse scrolls, and the launch log says what each press arrived as (the second Nova touch look)
+
+**What the launch log line ruled out:** all four Firefox launch suspects. The Nova runs Firefox 159.0.1 through its distribution's standard launcher script, under X11, told it is in Gaming Mode, with the touch switch on. The cause is still not found.
+
+**Decision, two parts:**
+
+- **The app scrolls for a drag that arrives as a mouse**, whatever the reason it does. A press-and-drag with the mouse button moves what is under it, never counts as a tap, leaves the focus where it was and keeps the arrow hidden. A finger that arrives as a finger is left to Firefox, as before.
+- **The touch report:** one line in the launch log for each of the first few presses, on every device and always on, like the screen wake lock's lines. The line that says how Firefox starts now also finds the version of a Firefox started through a distribution's script, and says whether the app's profile sets the two Firefox settings touch needs (`dom.w3c_touch_events.enabled`, `layers.async-pan-zoom.enabled`).
+
+**How to read the report, to record the cause:**
+
+- Arrived as a mouse, 0 touch points: the X display the app runs on has no touchscreen, so Firefox can't get a finger as a finger. Firefox takes the number from the X server's own list of direct touch devices (`widget/gtk/nsWindow.cpp`). The place to look is gamescope or Armada's set-up of it.
+- Arrived as a mouse, 1 or more touch points: Firefox sees the touchscreen, but this press was made a mouse on the way. gamescope's touch mode on the same line says whether gamescope did it (any mode but 4, native touch).
+- Arrived as a touch, with moves, and nothing scrolled: Firefox's own scrolling is at fault.
+- A movement with no press: the finger only moves the pointer, and the app's scrolling can't help there.
+
+**Reason:** each round costs a try on the Nova, which can't be reached from here, so this one both gives the lists their scrolling if the finger arrives as a pressed mouse and collects what is needed to name the cause. A press held while the pointer moves is what gamescope sends for a finger in every mode but native touch and off (`src/wlserver.cpp`), and what an X server sends when it stands in for touch, so it is the likely case: a tap already works on the Nova. The scrolling is in the page, not in a device setting, so nothing changes in Steam or on the device.
+
+**What it costs:** a real mouse's drag scrolls too, except on text that can be copied (a folder's path), which it still selects. The list doesn't glide on after the finger lifts, as it does where Firefox scrolls. A finger is told from a mouse by one jump to where it presses; if a system sends more moves before the press, the arrow can show until the finger moves.
+
+- **Not proven on the Nova yet:** the designer's try says whether the lists scroll, and the report's lines go on the issue.
+- **Tests:** `tests/drag_scroll_check.py`, `tests/test_touch_report.py`, `tests/test_touch_launch.py`, with `tests/touch_check.py`, `tests/enamel_check.py` and `tests/startup_error_check.py` unchanged.

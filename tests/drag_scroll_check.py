@@ -171,10 +171,10 @@ def check_settings(m, check):
     for step in (60, 40, 20):
         actions(m, "mouse", [{"type": "pointerMove", "x": x + step, "y": y, "origin": "viewport", "duration": 0}])
     check("a real mouse shows the arrow", js(m, POINTER_JS) is None)
-    before = js(m, SCROLL_JS)
     # Let go over the next row, or the release would be a click on this one.
     hold(m, [(x, y), (x + 20, y), (x + 60, y), (x + 60, y + 70)])
-    check("a real mouse still selects a folder's path", js(m, selected) > 0 and js(m, SCROLL_JS) == before)
+    check("a real mouse still selects a folder's path", js(m, selected) > 0,
+          js(m, "return [String(getSelection()), scrollY, document.elementFromPoint(...arguments).className];", x, y))
     js(m, "getSelection().removeAllRanges();")
 
     finger_tap(m, js(m, CENTRE_JS, "#settings [data-role='credits'] .en-row"))
