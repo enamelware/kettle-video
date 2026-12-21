@@ -22,7 +22,7 @@ from pathlib import Path
 from unittest import mock
 
 from backend import mpv
-from tests.test_close_while_playing import FAKE_MPV, ServerMixin
+from tests.test_close_while_playing import ServerMixin
 
 # Slow to open: it never makes its control socket, and is started through a
 # launcher in a process group of its own, as the lock tool (systemd-inhibit)
@@ -45,20 +45,29 @@ if "STUBBORN" in sys.argv:
 time.sleep(60)
 """
 
-# Quits when asked, before the film showed: it notes a position but no frame.
-EARLY_MPV = """#!{python}
+# Up, with the film loaded: it answers on its control socket and quits when
+# asked. Nothing has shown yet, so it notes a position but no frame.
+UP_MPV = """#!{python}
 import json, pathlib, socket, sys
 path = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--input-ipc-server="))
-out = next(a.split("kettle_quit-out_dir=", 1)[1] for a in sys.argv
-           if a.startswith("--script-opts-append=kettle_quit-out_dir="))
+out = [a.split("kettle_quit-out_dir=", 1)[1] for a in sys.argv
+       if a.startswith("--script-opts-append=kettle_quit-out_dir=")]
 srv = socket.socket(socket.AF_UNIX)
 srv.bind(path)
-srv.listen(1)
+srv.listen(5)
 srv.settimeout(20)
-conn, _ = srv.accept()
-conn.makefile().readline()
-(pathlib.Path(out) / "record.json").write_text(json.dumps(
-    {{"position": 1800, "duration": 7200, "finished": False, "frame_saved": False}}))
+while True:
+    conn, _ = srv.accept()
+    with conn:
+        request = json.loads(conn.makefile().readline())
+        if request["command"] == ["quit"]:
+            break
+        conn.sendall(json.dumps(
+            {{"request_id": request["request_id"], "error": "success", "data": 1800}}).encode() + b"\\n")
+print("asked to quit", flush=True)
+for folder in out:
+    (pathlib.Path(folder) / "record.json").write_text(json.dumps(
+        {{"position": 1800, "duration": 7200, "finished": False, "frame_saved": False}}))
 """
 
 
@@ -138,7 +147,7 @@ class CancelStartTest(ServerMixin, unittest.TestCase):
         self.close()
 
     def test_an_mpv_that_is_already_up_is_asked_to_quit(self):
-        self.use(FAKE_MPV)
+        self.use(UP_MPV)
         self.start()
         self.play_and_wait_for_socket()
         self.cancel()
@@ -176,7 +185,7 @@ class CancelStartTest(ServerMixin, unittest.TestCase):
         film = self.movies / MOVIE_FILES[2]
         film.parent.mkdir(parents=True, exist_ok=True)
         film.write_bytes(b"")
-        self.use(EARLY_MPV)
+        self.use(UP_MPV)
         with contextlib.redirect_stdout(self.out):
             self.start()
             self.request("POST", "/api/library/scan", {})

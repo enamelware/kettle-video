@@ -279,9 +279,11 @@ def build_command(
 
 
 # Cancelling a start: how long an mpv that took the request to quit gets to
-# close, and how long a stop signal gets before everything is stopped by force.
+# close, how long a stop signal gets before everything is stopped by force, and
+# how long mpv gets to answer whether the film is loaded.
 CANCEL_QUIT_WAIT = 2.0
 CANCEL_SIGNAL_WAIT = 0.5
+CANCEL_ANSWER_WAIT = 0.3
 
 
 def _session_processes(session: int) -> list:
@@ -349,21 +351,27 @@ class StartCancel:
             self._ended.set()
 
     def _stop(self) -> None:
-        if self._quits():
-            return
-        self._signal(signal.SIGTERM)
-        # Flatpak's mpv can outlive a stop signal while it is starting. It is
-        # asked again meanwhile, in case it has just come up.
         deadline = time.monotonic() + CANCEL_SIGNAL_WAIT
+        signalled = False
         while time.monotonic() < deadline:
-            if self._ended.wait(0.05) or self._quits():
-                return
+            # With the film loaded, mpv quits as B does, keeping its position.
+            if self._loaded() and ask_to_quit(self._control_socket):
+                self._ended.wait(CANCEL_QUIT_WAIT)
+                break
+            if not signalled:
+                self._signal(signal.SIGTERM)
+                signalled = True
+            if self._ended.wait(0.1):
+                break
+        # Flatpak's mpv can outlive the stop signal while it is starting, or
+        # come up stuck after it. Does nothing once it has ended.
         self._kill()
 
-    def _quits(self) -> bool:
-        """An mpv that is already up quits as B does, keeping its position."""
-        return (self._control_socket is not None and ask_to_quit(self._control_socket)
-                and self._ended.wait(CANCEL_QUIT_WAIT))
+    def _loaded(self) -> bool:
+        """Whether mpv has the film loaded. Before that there is nothing to
+        keep, and mpv was seen to get stuck on a request to quit."""
+        return (self._control_socket is not None
+                and sleep_pause.ask(self._control_socket, ["get_property", "time-pos"], CANCEL_ANSWER_WAIT)[0])
 
     def _kill(self) -> None:
         # Again until none is left: one may have started another meanwhile.

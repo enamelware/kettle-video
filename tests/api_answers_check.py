@@ -102,6 +102,7 @@ CALLS = [
     'play("movies", "Invented Film (2001).mkv")',
     'play("movies", null, "m1")',
     'resume("c1")',
+    "cancelPlay()",
     "getContinue()",
     'removeContinue("c1")',
     "getStatus()",

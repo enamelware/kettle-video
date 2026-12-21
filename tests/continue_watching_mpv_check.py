@@ -257,7 +257,7 @@ def main():
             start = saved_start(work / "watch_later")
             check(f"cancelled {after} s after choosing it ({'the film showed' if frame else 'before the film showed'}): "
                   f"over in {took:.2f} s, {len(left)} processes left, resume position {start}",
-                  result is not None and result["ok"] and not left and start is not None and start >= 14.5)
+                  result is not None and result["ok"] and took < 1.5 and not left and start is not None and start >= 14.5)
 
         # Played to the end.
         capture = Path(tempfile.mkdtemp(prefix="kettle-quit-", dir=mpv.SHARED_TMP))
