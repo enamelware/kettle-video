@@ -1023,9 +1023,20 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                     shutil.rmtree(capture_dir, ignore_errors=True)
 
             thread = threading.Thread(target=run_playback, daemon=True)
+            # Checked, kept and started under one lock: closing finds a film it
+            # can stop, or none that can still start.
             with play_lock:
-                playback.update(thread=thread, socket=control, start_cancel=start_cancel)
-            thread.start()
+                refused = closing.is_set()
+                if refused:
+                    play_state["state"] = "idle"
+                else:
+                    playback.update(thread=thread, socket=control, start_cancel=start_cancel)
+                    thread.start()
+            if refused:
+                for folder in (control_dir, capture_dir):
+                    if folder is not None:
+                        shutil.rmtree(folder, ignore_errors=True)
+                return self._send_json(HTTPStatus.CONFLICT, {"error": "closing"})
             # The page keeps the screen on for the film only when keep_awake
             # is on (the screen wake lock fix).
             self._send_json(HTTPStatus.OK, {"started": True, "keep_awake": keep_awake})
