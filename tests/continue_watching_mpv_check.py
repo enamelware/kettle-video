@@ -11,7 +11,9 @@ control socket. Checks the record and the frame the script saves, the two
 pictures, that the mpv log names no picture, and that playing to the end
 says "finished". Also closes mpv as the app does when it closes mid-film,
 and with a stop signal like Steam's "Exit game" (the server shutdown check): both keep the
-position, the frame and mpv's resume position. Prints the timings: B to mpv
+position, the frame and mpv's resume position. And cancels a start at several
+moments, from before mpv is up to just after (the cancelled start fix), under the stay-awake lock as in the app: nothing it started stays,
+and the resume position is still there. Prints the timings: B to mpv
 closed (with and without the script), the app saving the stop, and making
 the two pictures.
 
@@ -37,6 +39,8 @@ from backend import mpv  # noqa: E402
 from tests.mpv_quit_check import HEADLESS, Mpv  # noqa: E402
 
 CLIP_SECONDS = 30.0
+# When B comes after choosing a video, in seconds.
+CANCEL_AFTER = (0, 0.05, 0.15, 0.3, 0.5, 0.8, 1.2, 2)
 
 
 def picture_width(path):
@@ -107,6 +111,55 @@ def stop_signal_at(seconds, ipc):
         os.kill(mpv_process(ipc), signal.SIGTERM)
         return pressed
     return drive
+
+
+def processes_with(words):
+    """The processes with these words in their arguments: mpv, and Flatpak
+    and the lock tool that started it."""
+    found = []
+    for proc in Path("/proc").iterdir():
+        try:
+            if words.encode() in (proc / "cmdline").read_bytes():
+                found.append(int(proc.name))
+        except OSError:
+            continue
+    return found
+
+
+def saved_start(folder):
+    """Where mpv would resume, from its saved positions; None without one."""
+    for file in folder.iterdir():
+        for line in file.read_text().splitlines():
+            if line.startswith("start="):
+                return float(line.split("=")[1])
+    return None
+
+
+def cancel_a_start(command, clip, work, after):
+    """Plays the clip and cancels it `after` seconds later. (play()'s result,
+    seconds from the cancel to its end, processes left, frame saved)."""
+    ipc = work / "cancel.sock"
+    ipc.unlink(missing_ok=True)
+    capture = Path(tempfile.mkdtemp(prefix="kettle-quit-", dir=mpv.SHARED_TMP))
+    start_cancel = mpv.StartCancel()
+    done = {}
+
+    def run():
+        done["result"] = mpv.play(command, clip, work / "cancel.log", HEADLESS, True, True, capture, ipc,
+                                  watch_later_dir=work / "watch_later", start_cancel=start_cancel)
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    time.sleep(after)
+    pressed = time.monotonic()
+    start_cancel.cancel()
+    thread.join(timeout=30)
+    took = time.monotonic() - pressed
+    time.sleep(0.5)
+    left = processes_with(str(ipc))
+    frame = (capture / "frame.jpg").is_file()
+    shutil.rmtree(capture, ignore_errors=True)
+    return done.get("result"), took, left, frame
 
 
 def play_to_end(m):
@@ -190,6 +243,21 @@ def main():
                   any((work / "watch_later").iterdir()))
             check(f"{name}: the mpv log names no picture", "frame.jpg" not in log and "Screenshot" not in log)
             shutil.rmtree(capture, ignore_errors=True)
+
+        # B while the video is starting (the cancelled start fix), with a position saved.
+        def stop_at_20(m):
+            m.wait_for("duration", lambda v: v > 0)
+            m.command("seek", 20, "absolute+exact")
+            return press_b_at(20)(m)
+
+        for after in CANCEL_AFTER:
+            shutil.rmtree(work / "watch_later", ignore_errors=True)
+            play(command, clip, work, "before-cancel", stop_at_20, None)
+            result, took, left, frame = cancel_a_start(command, clip, work, after)
+            start = saved_start(work / "watch_later")
+            check(f"cancelled {after} s after choosing it ({'the film showed' if frame else 'before the film showed'}): "
+                  f"over in {took:.2f} s, {len(left)} processes left, resume position {start}",
+                  result is not None and result["ok"] and not left and start is not None and start >= 14.5)
 
         # Played to the end.
         capture = Path(tempfile.mkdtemp(prefix="kettle-quit-", dir=mpv.SHARED_TMP))

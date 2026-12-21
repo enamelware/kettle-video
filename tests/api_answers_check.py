@@ -266,6 +266,10 @@ EXPECTED = {
         'POST /api/play json body={"continue":"c1"} limit=10000',
         [ANSWER, OTHER, REFUSED, BUSY, NOT_JSON, NO_ANSWER],
     ),
+    'cancelPlay()': (
+        'POST /api/play/cancel json body={} limit=10000',
+        [ANSWER, OTHER, 'throws: cancel request failed: 500', 'throws: cancel request failed: 409', NOT_JSON, NO_ANSWER],
+    ),
     'getContinue()': (
         'GET /api/continue',
         [ANSWER, OTHER, 'throws: continue watching request failed: 500', 'throws: continue watching request failed: 409', NOT_JSON, NO_ANSWER],

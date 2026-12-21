@@ -12,6 +12,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -277,14 +278,34 @@ def build_command(
     ]
 
 
-# How long mpv gets to close after being asked, before the next, firmer step.
-CANCEL_STEP_WAIT = 2.0
+# Cancelling a start: how long an mpv that took the request to quit gets to
+# close, and how long a stop signal gets before everything is stopped by force.
+CANCEL_QUIT_WAIT = 2.0
+CANCEL_SIGNAL_WAIT = 0.5
+
+
+def _session_processes(session: int) -> list:
+    """The processes still running in a session, by /proc. Not a process
+    group: systemd-inhibit gives what it starts another one, so a signal to
+    the group would leave Flatpak and mpv running."""
+    found = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            # After the name, in brackets: state, parent, group, session.
+            state, _, _, its_session = (entry / "stat").read_text(errors="replace").rsplit(")", 1)[1].split()[:4]
+        except (OSError, ValueError):
+            continue  # it has just gone
+        if int(its_session) == session and state != "Z":
+            found.append(int(entry.name))
+    return found
 
 
 class StartCancel:
     """Cancels one play(): B while a video is starting. Stops what that
-    play() started (the lock tool, Flatpak and mpv, which share a process
-    group of their own) and nothing else on the device."""
+    play() started (the lock tool, Flatpak and mpv, which share a session of
+    their own) and nothing else on the device."""
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -321,30 +342,48 @@ class StartCancel:
 
     def ended(self) -> None:
         """mpv has closed its output. Called before the process is waited
-        for, so its group's number can't belong to anything else yet."""
+        for, so its session's number can't belong to anything else yet."""
         if self.asked:
-            self._signal(signal.SIGKILL)  # nothing of a cancelled start stays
+            self._kill()  # nothing of a cancelled start stays
         with self._lock:
             self._ended.set()
 
     def _stop(self) -> None:
-        # An mpv that is already up quits as B does, keeping its position.
-        if self._control_socket is not None and ask_to_quit(self._control_socket):
-            if self._ended.wait(CANCEL_STEP_WAIT):
-                return
+        if self._quits():
+            return
         self._signal(signal.SIGTERM)
-        # Flatpak's sandbox can outlive a stop signal while it is starting.
-        if not self._ended.wait(CANCEL_STEP_WAIT):
-            self._signal(signal.SIGKILL)
+        # Flatpak's mpv can outlive a stop signal while it is starting. It is
+        # asked again meanwhile, in case it has just come up.
+        deadline = time.monotonic() + CANCEL_SIGNAL_WAIT
+        while time.monotonic() < deadline:
+            if self._ended.wait(0.05) or self._quits():
+                return
+        self._kill()
 
-    def _signal(self, number: int) -> None:
+    def _quits(self) -> bool:
+        """An mpv that is already up quits as B does, keeping its position."""
+        return (self._control_socket is not None and ask_to_quit(self._control_socket)
+                and self._ended.wait(CANCEL_QUIT_WAIT))
+
+    def _kill(self) -> None:
+        # Again until none is left: one may have started another meanwhile.
+        for _ in range(20):
+            if not self._signal(signal.SIGKILL):
+                return
+            time.sleep(0.02)
+
+    def _signal(self, number: int) -> int:
+        """Sends a signal to everything play() started: how many there were."""
         with self._lock:
             if self._process is None or self._ended.is_set():
-                return
-            try:
-                os.killpg(self._process.pid, number)
-            except OSError:
-                pass  # it has just gone
+                return 0
+            pids = _session_processes(self._process.pid)
+            for pid in pids:
+                try:
+                    os.kill(pid, number)
+                except OSError:
+                    pass  # it has just gone
+            return len(pids)
 
 
 def play(
@@ -393,7 +432,7 @@ def play(
     if start_cancel.asked:
         return {"ok": True}
     try:
-        # In a session (and so a process group) of its own, for StartCancel.
+        # In a session of its own, for StartCancel.
         result = subprocess.Popen(
             args,
             start_new_session=True,

@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Mario Carabotta
 
-"""Cancelling a video while it is starting (issue 82, B before mpv's window
-opens): the mpv the app started stops, with everything that was starting it,
+"""Cancelling a video while it is starting (the cancelled start
+fix: B before mpv's window opens): the mpv the app started stops, with everything that was starting it,
 no process is left running, other programs are left alone, and it isn't an
 error. Uses stand-ins for a slow mpv; the real one is in
-tests/continue_watching_mpv_check.py, the page in tests/play_failure_check.py.
+tests/continue_watching_mpv_check.py, the page in tests/cancel_start_check.py.
 
 Run from the repo root:  python3 -m unittest discover -s tests -t . -v
 """
@@ -24,8 +24,9 @@ from unittest import mock
 from backend import mpv
 from tests.test_close_while_playing import FAKE_MPV, ServerMixin
 
-# Slow to open: started through a launcher, as Flatpak and the lock tool do,
-# it never makes its control socket. Both note their process numbers. With
+# Slow to open: it never makes its control socket, and is started through a
+# launcher in a process group of its own, as the lock tool (systemd-inhibit)
+# starts Flatpak and mpv. Both note their process numbers. With
 # STUBBORN in its arguments the inner one ignores the stop signal, as a
 # sandbox that is still starting can.
 SLOW_MPV = """#!{python}
@@ -35,6 +36,8 @@ if "INNER" not in sys.argv:
     inner = subprocess.Popen([sys.executable, __file__, "INNER", *sys.argv[1:]])
     inner.wait()
     sys.exit(inner.returncode)
+if os.getpgrp() != os.getpid():
+    os.setpgid(0, 0)
 if "STUBBORN" in sys.argv:
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
 (here / "pids.part").write_text(f"{{os.getppid()}} {{os.getpid()}}")
@@ -112,9 +115,8 @@ class CancelStartTest(ServerMixin, unittest.TestCase):
         self.start(["STUBBORN"])
         self.play()
         pids = self.slow_pids()
-        with mock.patch.object(mpv, "CANCEL_STEP_WAIT", 0.3):
-            self.cancel()
-            self.assertEqual(self.wait_idle(), {"ok": True})
+        self.cancel()
+        self.assertEqual(self.wait_idle(), {"ok": True})
         self.assertEqual([running(pid) for pid in pids], [False, False])
         self.close()
 
@@ -204,9 +206,9 @@ class CancelBeforeStartTest(unittest.TestCase):
         start_cancel = mpv.StartCancel()
         with tempfile.TemporaryDirectory() as tmp:
             mpv.play(["true"], Path(tmp) / "Film.mkv", Path(tmp) / "mpv.log", start_cancel=start_cancel)
-        with mock.patch.object(os, "killpg") as killpg:
+        with mock.patch.object(os, "kill") as kill:
             self.assertFalse(start_cancel.cancel())
-        killpg.assert_not_called()
+        kill.assert_not_called()
 
 
 if __name__ == "__main__":

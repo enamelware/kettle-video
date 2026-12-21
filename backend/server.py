@@ -316,7 +316,7 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
             return
         if control is None or not mpv.ask_to_quit(control):
             _log("closing while a film plays: mpv couldn't be asked to quit")
-            # mpv has its own process group, so a signal to the app's may
+            # mpv has a session of its own, so a signal to the app's may
             # not reach it: one still starting must not open after the app.
             start_cancel.cancel()
         thread.join(PLAYBACK_CLOSE_WAIT)
