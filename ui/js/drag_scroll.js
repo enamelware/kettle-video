@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Mario Carabotta
 
 // A press-and-drag that arrives as a mouse scrolls, as a finger drag does (the
-// second touch look).Where the system hands Firefox a finger as a mouse,
+// second touch look). Where the system hands Firefox a finger as a mouse,
 // Firefox scrolls nothing by itself, so the app moves what is under the press:
 // the Continue watching row sideways, a list or a picker that scrolls by
 // itself, or else the page. A drag never counts as a tap: its click goes
@@ -67,7 +67,7 @@ export function dragToScroll(likeFinger) {
     } else if (press.scroller) {
       const { scroller } = press;
       if (scroller === document.scrollingElement) window.scrollTo(window.scrollX, window.scrollY + down);
-      else if (press.sideways)scroller.scrollTo(scroller.scrollLeft + across, scroller.scrollTop);
+      else if (press.sideways) scroller.scrollTo(scroller.scrollLeft + across, scroller.scrollTop);
       else scroller.scrollTo(scroller.scrollLeft, scroller.scrollTop + down);
     }
     press.x = event.clientX;

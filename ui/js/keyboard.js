@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Mario Carabotta
 
 import { DRAG_SCROLL } from "./drag_scroll.js";
-import { goToRow,goToTabs, goToTile, goToTop, marginOf, roomBottom, roomTop, rowPlace } from "./home_scroll.js";
+import { goToRow, goToTabs, goToTile, goToTop, marginOf, roomBottom, roomTop, rowPlace } from "./home_scroll.js";
 
 const PLAY_KEYS = new Set(["Enter", " ", "Spacebar"]);
 const QUIT_KEYS = new Set(["q", "Q", "Escape"]);
