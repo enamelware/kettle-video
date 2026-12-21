@@ -30,8 +30,8 @@ from backend.server import close_server, make_handler
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
-# Listens on --input-ipc-server like mpv; quits on {"command": ["quit"]}
-# unless started with IGNORE in its arguments (then it ends 3 s later).
+# Listens on --input-ipc-server like an mpv with the film loaded: answers the
+# app's question about the position, and quits on {"command": ["quit"]} unless started with IGNORE in its arguments (then it ends 3 s later).
 FAKE_MPV = """#!{python}
 import json, socket, sys, time
 path = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--input-ipc-server="))
@@ -41,9 +41,14 @@ srv.bind(path)
 srv.listen(1)
 srv.settimeout(20)
 try:
-    conn, _ = srv.accept()
-    line = conn.makefile().readline()
-    if json.loads(line)["command"] == ["quit"] and not ignore:
+    while True:
+        conn, _ = srv.accept()
+        request = json.loads(conn.makefile().readline())
+        if request["command"] == ["quit"]:
+            break
+        conn.sendall(json.dumps(
+            {{"request_id": request["request_id"], "error": "success", "data": 1800}}).encode() + b"\\n")
+    if not ignore:
         print("asked to quit", flush=True)
         sys.exit(0)
     time.sleep(3)
@@ -234,11 +239,16 @@ srv = socket.socket(socket.AF_UNIX)
 srv.bind(path)
 srv.listen(1)
 srv.settimeout(20)
-conn, _ = srv.accept()
-if json.loads(conn.makefile().readline())["command"] == ["quit"]:
-    (pathlib.Path(out) / "frame.jpg").write_bytes(b"\\xff\\xd8 full frame")
-    (pathlib.Path(out) / "record.json").write_text(json.dumps(
-        {{"position": 1800, "duration": 7200, "finished": False, "frame_saved": True}}))
+while True:
+    conn, _ = srv.accept()
+    request = json.loads(conn.makefile().readline())
+    if request["command"] == ["quit"]:
+        break
+    conn.sendall(json.dumps(
+        {{"request_id": request["request_id"], "error": "success", "data": 1800}}).encode() + b"\\n")
+(pathlib.Path(out) / "frame.jpg").write_bytes(b"\\xff\\xd8 full frame")
+(pathlib.Path(out) / "record.json").write_text(json.dumps(
+    {{"position": 1800, "duration": 7200, "finished": False, "frame_saved": True}}))
 """
 
 

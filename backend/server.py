@@ -314,11 +314,12 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
             start_cancel = playback["start_cancel"]
         if thread is None or not thread.is_alive():
             return
-        if control is None or not mpv.ask_to_quit(control):
+        # Before the film is loaded, mpv can take the request and never quit.
+        if not start_cancel.loaded() or not mpv.ask_to_quit(control):
             _log("closing while a film plays: mpv couldn't be asked to quit")
             # mpv has a session of its own, so a signal to the app's may
             # not reach it: one still starting must not open after the app.
-            start_cancel.cancel()
+            start_cancel.cancel(mpv.CLOSE_SIGNAL_WAIT)
         thread.join(PLAYBACK_CLOSE_WAIT)
         if thread.is_alive():
             _log(f"closing while a film plays: mpv didn't close within {PLAYBACK_CLOSE_WAIT:g} s")

@@ -284,6 +284,10 @@ def build_command(
 CANCEL_QUIT_WAIT = 2.0
 CANCEL_SIGNAL_WAIT = 0.5
 CANCEL_ANSWER_WAIT = 0.3
+# When the app closes, a stop signal gets longer: a playing film that was only
+# slow to answer can then still save its position. Must stay well under the
+# server's PLAYBACK_CLOSE_WAIT, so the forced stop comes before the app goes.
+CLOSE_SIGNAL_WAIT = 1.0
 
 
 def _session_processes(session: int) -> list:
@@ -314,6 +318,7 @@ class StartCancel:
         self._asked = False
         self._process = None  # while mpv, or what starts it, runs
         self._control_socket = None
+        self._signal_wait = CANCEL_SIGNAL_WAIT
         self._ended = threading.Event()
 
     @property
@@ -321,13 +326,16 @@ class StartCancel:
         with self._lock:
             return self._asked
 
-    def cancel(self) -> bool:
+    def cancel(self, signal_wait: float = CANCEL_SIGNAL_WAIT) -> bool:
         """Returns at once; play() ends when everything has stopped. False
-        when it has ended already. Asking twice changes nothing."""
+        when it has ended already. Asking twice changes nothing. signal_wait:
+        how long a stop signal gets before the forced stop."""
         with self._lock:
             if self._ended.is_set():
                 return False
             first, self._asked = not self._asked, True
+            if first:
+                self._signal_wait = signal_wait
             running = self._process is not None
         if first and running:
             threading.Thread(target=self._stop, daemon=True).start()
@@ -351,11 +359,11 @@ class StartCancel:
             self._ended.set()
 
     def _stop(self) -> None:
-        deadline = time.monotonic() + CANCEL_SIGNAL_WAIT
+        deadline = time.monotonic() + self._signal_wait
         signalled = False
         while time.monotonic() < deadline:
             # With the film loaded, mpv quits as B does, keeping its position.
-            if self._loaded() and ask_to_quit(self._control_socket):
+            if self.loaded() and ask_to_quit(self._control_socket):
                 self._ended.wait(CANCEL_QUIT_WAIT)
                 break
             if not signalled:
@@ -367,7 +375,7 @@ class StartCancel:
         # come up stuck after it. Does nothing once it has ended.
         self._kill()
 
-    def _loaded(self) -> bool:
+    def loaded(self) -> bool:
         """Whether mpv has the film loaded. Before that there is nothing to
         keep, and mpv was seen to get stuck on a request to quit."""
         return (self._control_socket is not None

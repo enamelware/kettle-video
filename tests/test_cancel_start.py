@@ -13,6 +13,7 @@ Run from the repo root:  python3 -m unittest discover -s tests -t . -v
 import contextlib
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -68,6 +69,36 @@ print("asked to quit", flush=True)
 for folder in out:
     (pathlib.Path(folder) / "record.json").write_text(json.dumps(
         {{"position": 1800, "duration": 7200, "finished": False, "frame_saved": False}}))
+"""
+
+# Takes requests on its control socket but never quits when asked. Without
+# BUSY the film isn't loaded yet, and it ignores the stop signal too. With
+# BUSY it is a playing film too busy to answer, which needs a moment to
+# close after the stop signal.
+NOT_QUITTING_MPV = """#!{python}
+import json, os, pathlib, signal, socket, sys, time
+here = pathlib.Path(__file__).parent
+busy = "BUSY" in sys.argv
+def close(*_):
+    if busy:
+        time.sleep(0.7)
+        print("closed normally", flush=True)
+        os._exit(0)
+signal.signal(signal.SIGTERM, close)
+path = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--input-ipc-server="))
+srv = socket.socket(socket.AF_UNIX)
+srv.bind(path)
+srv.listen(5)
+(here / "pids.part").write_text(str(os.getpid()))
+(here / "pids.part").rename(here / "pids")
+held = []
+while True:
+    conn, _ = srv.accept()
+    held.append(conn)
+    request = json.loads(conn.makefile().readline())
+    if request["command"] != ["quit"] and not busy:
+        conn.sendall(json.dumps(
+            {{"request_id": request["request_id"], "error": "property unavailable"}}).encode() + b"\\n")
 """
 
 
@@ -179,6 +210,26 @@ class CancelStartTest(ServerMixin, unittest.TestCase):
         pids = self.slow_pids()
         self.close()
         self.assertEqual([running(pid) for pid in pids], [False, False])
+
+    def test_closing_the_app_stops_a_start_that_takes_the_request_to_quit(self):
+        self.use(NOT_QUITTING_MPV)
+        self.start()
+        self.play()
+        pids = self.slow_pids()
+        try:
+            self.close()
+            self.assertEqual([running(pid) for pid in pids], [False])
+        finally:
+            for pid in filter(running, pids):
+                os.kill(pid, signal.SIGKILL)
+
+    def test_closing_the_app_lets_a_film_too_busy_to_answer_close_normally(self):
+        self.use(NOT_QUITTING_MPV)
+        self.start(["BUSY"])
+        self.play()
+        self.slow_pids()
+        self.close()
+        self.assertIn("closed normally", next(self.logs.glob("mpv-*.log")).read_text())
 
     def test_cancelled_before_the_film_showed_keeps_continue_watching_as_it_was(self):
         from tests.test_parsed_library import MOVIE_FILES
