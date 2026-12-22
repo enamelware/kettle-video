@@ -69,6 +69,7 @@ let continueTiles = []; // its tiles, in the same order
 let heroId = null; // the item the hero shows: the tile focused last (the hero work)
 let onboarding = null; // the first-launch folder choice (the folder choice screens)
 let settingsScreen = null; // Settings, from Home's menu (issue 100)
+let playing = null; // from A on a video until mpv has gone: { started, cancelled }
 let homeStale = false; // a folder changed in Settings: Home is read again on the way back
 let ignoringBack = false; // just after Open my library, see openHomeAfterOnboarding
 let mpvLookAgain = null; // the "mpv not found" screen's button, while it shows (the mpv missing screen)
@@ -183,7 +184,8 @@ function updateHints() {
     removeHintEl.hidden = true;
     return;
   }
-  backHintEl.textContent = openShow || pickerOpen() ? "Back" : "Quit";
+  if (playing) backHintEl.textContent = "Cancel";
+  else backHintEl.textContent = openShow || pickerOpen() ? "Back" : "Quit";
   const onTile = continueTiles.includes(document.activeElement);
   selectHintEl.textContent = onTile ? "Resume" : "Select";
   removeHintEl.hidden = !onTile;
@@ -995,7 +997,7 @@ function handleSelect(keyboard, row) {
 
 // B goes back one level from a show's episodes. Elsewhere on Home it opens
 // the menu on Quit (the Home actions work): B then A quits, B then B backs out. Where there is
-// no menu (first launch, mpv messages, loading, playing) it quits.
+// no menu (first launch, mpv messages, loading) it quits.
 function handleBack(keyboard) {
   if (mode === "parsed" && openShow) {
     if (!keyboard.isBusy()) showLibraryView(keyboard, openShow.path);
@@ -1133,9 +1135,27 @@ function errorText(result, fallback) {
   return parts.join(" — ");
 }
 
+// B while a video is starting: until mpv's window opens, the app still has
+// the keys. The start is cancelled, and handlePlay goes back to where the
+// video was chosen once mpv has gone. False when nothing is starting.
+function cancelStart() {
+  if (!playing) return false;
+  playing.cancelled = true;
+  // Not answered yet: handlePlay cancels it once the backend has started it.
+  // A cancel that gets lost can be asked for again with another B.
+  if (playing.started) api.cancelPlay().catch(() => {});
+  return true;
+}
+
+function setPlaying(keyboard, value) {
+  playing = value;
+  keyboard.setBusy(Boolean(value));
+  updateHints();
+}
+
 async function handlePlay(keyboard, row) {
   clearError();
-  keyboard.setBusy(true);
+  setPlaying(keyboard, { started: false, cancelled: false });
   const fromTile = continueTiles.includes(row);
 
   let startResult;
@@ -1147,17 +1167,20 @@ async function handlePlay(keyboard, row) {
     startResult = { error: PLAY_START_LOST };
   }
   if (!startResult || !startResult.started) {
-    keyboard.setBusy(false);
+    setPlaying(keyboard, null);
     showError(errorText(startResult || {}, "could not start playback"));
     return;
   }
+
+  playing.started = true;
+  if (playing.cancelled) cancelStart();
 
   playingStatusEl.hidden = false;
   keepFocusInView();
   // The screen stays on until mpv closes, however it closes (the screen wake lock fix).
   const stopKeepingScreenOn = startResult.keep_awake ? keepScreenOn(api.reportWakeLock) : () => {};
-  // No rescans while a film plays (the quick rescan and Remove work): r, Start and B are ignored
-  // while busy, so the menu can't open.
+  // No rescans while a film plays (the quick rescan and Remove work): r and Start are ignored
+  // while busy, and B only cancels, so the menu can't open.
   let lastResult;
   let lost = false;
   try {
@@ -1167,7 +1190,7 @@ async function handlePlay(keyboard, row) {
   }
   stopKeepingScreenOn();
   playingStatusEl.hidden = true;
-  keyboard.setBusy(false);
+  setPlaying(keyboard, null);
   if (lost) {
     showError(PLAY_LOST);
     keyboard.refocus();
@@ -1345,7 +1368,7 @@ async function main() {
     // it quits, as on every screen without a menu. Just after Open my library,
     // with Home not ready yet, it does nothing: B there was meant for the old screen.
     onQuit: () => {
-      if (ignoringBack) return;
+      if (ignoringBack || cancelStart()) return;
       if (onboarding.isOpen() && onboarding.back()) return;
       if (settingsScreen.isOpen()) settingsScreen.back();
       else handleBack(keyboard);

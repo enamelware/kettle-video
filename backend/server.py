@@ -91,7 +91,8 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
     play_lock = threading.Lock()
     play_state = {"state": "idle", "last_result": None}
     # The film playing now, for closing the app (the server shutdown check): not sent to the page.
-    playback = {"thread": None, "socket": None}
+    # start_cancel stops it: B while it is still starting.
+    playback = {"thread": None, "socket": None, "start_cancel": None}
     closing = threading.Event()
     page_loaded = threading.Event()
     started_at = _launch_start()
@@ -252,10 +253,12 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
             with watching_lock:
                 watching.set_media_roots([r for r in roots.values() if r])
 
-    def save_stop(target, rel, capture_dir):
+    def save_stop(target, rel, capture_dir, cancelled):
         """After mpv: keep what the quit script saved. Returns the stamp
         to make the two pictures with, or None. Runs before the page is told
-        mpv has closed, so the carousel it fetches is already up to date."""
+        mpv has closed, so the carousel it fetches is already up to date.
+        A start cancelled before the film showed keeps nothing, so its tile
+        stays as it was, picture included."""
         started = time.perf_counter()
         try:
             record = json.loads((capture_dir / "record.json").read_text(encoding="utf-8"))
@@ -268,6 +271,8 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
             return None
         frame = capture_dir / "frame.jpg"
         frame = frame if record.get("frame_saved") is True and frame.is_file() else None
+        if cancelled and frame is None:
+            return None
         try:
             with watching_lock:
                 stamp = watching.record_stop(target, rel, record, frame, time.time())
@@ -309,10 +314,15 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
         close_dialog()
         with play_lock:
             thread, control = playback["thread"], playback["socket"]
+            start_cancel = playback["start_cancel"]
         if thread is None or not thread.is_alive():
             return
-        if control is None or not mpv.ask_to_quit(control):
+        # Before the film is loaded, mpv can take the request and never quit.
+        if not start_cancel.loaded() or not mpv.ask_to_quit(control):
             _log("closing while a film plays: mpv couldn't be asked to quit")
+            # mpv has a session of its own, so a signal to the app's may
+            # not reach it: one still starting must not open after the app.
+            start_cancel.cancel(mpv.CLOSE_SIGNAL_WAIT)
         thread.join(PLAYBACK_CLOSE_WAIT)
         if thread.is_alive():
             _log(f"closing while a film plays: mpv didn't close within {PLAYBACK_CLOSE_WAIT:g} s")
@@ -444,6 +454,8 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                 return self._send_json(HTTPStatus.FORBIDDEN, {"error": "forbidden"})
             if self.path == "/api/play":
                 return self._handle_play()
+            if self.path == "/api/play/cancel":
+                return self._handle_play_cancel()
             if self.path == "/api/mpv-status/look-again":
                 return self._handle_mpv_look_again()
             if self.path == "/api/library/scan":
@@ -982,6 +994,7 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                 _log(f"no folder for mpv's control socket ({type(exc).__name__})")
                 control_dir = None
             control = control_dir / "mpv.sock" if control_dir is not None else None
+            start_cancel = mpv.StartCancel()
 
             # Whatever happens to mpv, the state always goes back to idle, so
             # the page never stays on "Playing..." (the stuck Playing fix).
@@ -989,7 +1002,7 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                 try:
                     result = mpv.play(
                         command, candidate, log_path, mpv_args, resume, keep_awake, capture_dir, control,
-                        title, resume_dir,
+                        title, resume_dir, start_cancel,
                     )
                 except Exception as exc:
                     print(f"playback failed: {type(exc).__name__}", file=sys.stderr)
@@ -1000,7 +1013,9 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                     }
                 if control_dir is not None:
                     shutil.rmtree(control_dir, ignore_errors=True)
-                stamp = save_stop(target, rel_path, capture_dir) if capture_dir is not None else None
+                stamp = None
+                if capture_dir is not None:
+                    stamp = save_stop(target, rel_path, capture_dir, start_cancel.asked)
                 with play_lock:
                     play_state["state"] = "idle"
                     play_state["last_result"] = result
@@ -1013,12 +1028,33 @@ def make_handler(ui_dir: Path, logs_dir: Path, settings: dict, httpd_ref: dict, 
                     shutil.rmtree(capture_dir, ignore_errors=True)
 
             thread = threading.Thread(target=run_playback, daemon=True)
+            # Checked, kept and started under one lock: closing finds a film it
+            # can stop, or none that can still start.
             with play_lock:
-                playback["thread"], playback["socket"] = thread, control
-            thread.start()
+                refused = closing.is_set()
+                if refused:
+                    play_state["state"] = "idle"
+                else:
+                    playback.update(thread=thread, socket=control, start_cancel=start_cancel)
+                    thread.start()
+            if refused:
+                for folder in (control_dir, capture_dir):
+                    if folder is not None:
+                        shutil.rmtree(folder, ignore_errors=True)
+                return self._send_json(HTTPStatus.CONFLICT, {"error": "closing"})
             # The page keeps the screen on for the film only when keep_awake
             # is on (the screen wake lock fix).
             self._send_json(HTTPStatus.OK, {"started": True, "keep_awake": keep_awake})
+
+        def _handle_play_cancel(self):
+            """B while a video is starting. Answers at once: the page sees
+            in the status when mpv has gone. {"ok": false} with none playing."""
+            with play_lock:
+                start_cancel = playback["start_cancel"] if play_state["state"] == "playing" else None
+            cancelled = start_cancel is not None and start_cancel.cancel()
+            if cancelled:
+                _log("playback: cancelled while starting")
+            self._send_json(HTTPStatus.OK, {"ok": cancelled})
 
         def _handle_wake_lock(self):
             # One line in the launch log each time the page's screen wake

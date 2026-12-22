@@ -173,6 +173,11 @@ export function resume(id) {
   return playRequest({ continue: id });
 }
 
+// B while a video is starting: { ok }. getStatus() says when mpv has gone.
+export function cancelPlay() {
+  return request("/api/play/cancel", { body: {}, limitMs: PLAYBACK_REQUEST_TIMEOUT_MS, failure: "cancel request" });
+}
+
 // The Continue watching carousel (the Continue watching work): { items: [...] }, at most 8.
 export function getContinue() {
   return request("/api/continue", { failure: "continue watching request" });

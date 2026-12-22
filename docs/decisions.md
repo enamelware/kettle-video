@@ -1612,3 +1612,13 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 
 - **Not proven on the Nova yet:** the designer's try says whether the lists scroll, and the report's lines go on the issue.
 - **Tests:** `tests/drag_scroll_check.py`, `tests/test_touch_report.py`, `tests/test_touch_launch.py`, with `tests/touch_check.py`, `tests/enamel_check.py` and `tests/startup_error_check.py` unchanged.
+
+## 2026-12-21 — B while a video is starting cancels the start (the cancelled start fix)
+
+**Decision:** until mpv's window opens, B stops the mpv being started and goes back to the item chosen; it no longer quits the app. The hint bar says Cancel meanwhile. How it works is in `docs/spec.md`, "B while a video is starting".
+
+**Reason:** B means back everywhere in Gaming Mode, and where mpv is slow to open it closed the whole app. The hint bar said Quit (or Back), which would no longer be true.
+
+- **mpv runs in a session of its own**, and a cancel stops every process in it. A stop signal to the process the app started isn't enough: the stay-awake tool puts Flatpak and mpv in another process group, and a starting Flatpak mpv was seen to live through the signal and play the film anyway. `flatpak kill` would close every mpv on the device, not only the app's.
+- **Closing the app during a start** cancels it the same way, since a signal sent to the app's own processes may no longer reach mpv.
+- **Tests:** `tests/test_cancel_start.py`, `tests/cancel_start_check.py`, `tests/continue_watching_mpv_check.py`.

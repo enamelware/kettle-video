@@ -4,12 +4,15 @@
 """mpv detection + launch. Pure logic, no HTTP awareness."""
 
 import json
+import os
 import shlex
 import shutil
+import signal
 import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -275,6 +278,130 @@ def build_command(
     ]
 
 
+# Cancelling a start: how long an mpv that took the request to quit gets to
+# close, how long a stop signal gets before everything is stopped by force, and
+# how long mpv gets to answer whether the film is loaded.
+CANCEL_QUIT_WAIT = 2.0
+CANCEL_SIGNAL_WAIT = 0.5
+CANCEL_ANSWER_WAIT = 0.3
+# When the app closes, a stop signal gets longer: a playing film that was only
+# slow to answer can then still save its position. Must stay well under the
+# server's PLAYBACK_CLOSE_WAIT, so the forced stop comes before the app goes.
+CLOSE_SIGNAL_WAIT = 1.0
+
+
+def _session_processes(session: int) -> list:
+    """The processes still running in a session, by /proc. Not a process
+    group: systemd-inhibit gives what it starts another one, so a signal to
+    the group would leave Flatpak and mpv running."""
+    found = []
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            # After the name, in brackets: state, parent, group, session.
+            state, _, _, its_session = (entry / "stat").read_text(errors="replace").rsplit(")", 1)[1].split()[:4]
+        except (OSError, ValueError):
+            continue  # it has just gone
+        if int(its_session) == session and state != "Z":
+            found.append(int(entry.name))
+    return found
+
+
+class StartCancel:
+    """Cancels one play(): B while a video is starting. Stops what that
+    play() started (the lock tool, Flatpak and mpv, which share a session of
+    their own) and nothing else on the device."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._asked = False
+        self._process = None  # while mpv, or what starts it, runs
+        self._control_socket = None
+        self._signal_wait = CANCEL_SIGNAL_WAIT
+        self._ended = threading.Event()
+
+    @property
+    def asked(self) -> bool:
+        with self._lock:
+            return self._asked
+
+    def cancel(self, signal_wait: float = CANCEL_SIGNAL_WAIT) -> bool:
+        """Returns at once; play() ends when everything has stopped. False
+        when it has ended already. Asking twice changes nothing. signal_wait:
+        how long a stop signal gets before the forced stop."""
+        with self._lock:
+            if self._ended.is_set():
+                return False
+            first, self._asked = not self._asked, True
+            if first:
+                self._signal_wait = signal_wait
+            running = self._process is not None
+        if first and running:
+            threading.Thread(target=self._stop, daemon=True).start()
+        return True
+
+    def started(self, process: subprocess.Popen, control_socket: Optional[Path]) -> None:
+        """play() has started the process. A cancel asked for just before
+        stops it now."""
+        with self._lock:
+            self._process, self._control_socket = process, control_socket
+            asked = self._asked
+        if asked:
+            threading.Thread(target=self._stop, daemon=True).start()
+
+    def ended(self) -> None:
+        """mpv has closed its output. Called before the process is waited
+        for, so its session's number can't belong to anything else yet."""
+        if self.asked:
+            self._kill()  # nothing of a cancelled start stays
+        with self._lock:
+            self._ended.set()
+
+    def _stop(self) -> None:
+        deadline = time.monotonic() + self._signal_wait
+        signalled = False
+        while time.monotonic() < deadline:
+            # With the film loaded, mpv quits as B does, keeping its position.
+            if self.loaded() and ask_to_quit(self._control_socket):
+                self._ended.wait(CANCEL_QUIT_WAIT)
+                break
+            if not signalled:
+                self._signal(signal.SIGTERM)
+                signalled = True
+            if self._ended.wait(0.1):
+                break
+        # Flatpak's mpv can outlive the stop signal while it is starting, or
+        # come up stuck after it. Does nothing once it has ended.
+        self._kill()
+
+    def loaded(self) -> bool:
+        """Whether mpv has the film loaded. Before that there is nothing to
+        keep, and mpv was seen to get stuck on a request to quit."""
+        return (self._control_socket is not None
+                and sleep_pause.ask(self._control_socket, ["get_property", "time-pos"], CANCEL_ANSWER_WAIT)[0])
+
+    def _kill(self) -> None:
+        # Again until none is left: one may have started another meanwhile.
+        for _ in range(20):
+            if not self._signal(signal.SIGKILL):
+                return
+            time.sleep(0.02)
+
+    def _signal(self, number: int) -> int:
+        """Sends a signal to everything play() started: how many there were."""
+        with self._lock:
+            if self._process is None or self._ended.is_set():
+                return 0
+            pids = _session_processes(self._process.pid)
+            for pid in pids:
+                try:
+                    os.kill(pid, number)
+                except OSError:
+                    pass  # it has just gone
+            return len(pids)
+
+
 def play(
     command: list,
     file_path: Path,
@@ -286,11 +413,14 @@ def play(
     control_socket: Optional[Path] = None,
     title: Optional[str] = None,
     watch_later_dir: Optional[Path] = None,
+    start_cancel: Optional[StartCancel] = None,
 ) -> dict:
     """Run mpv until it exits. The server passes the keep_awake setting
     (on by default in settings.json); it is off here so a direct call never
     takes a system lock by surprise. capture_dir, control_socket, title,
-    watch_later_dir: see build_command."""
+    watch_later_dir: see build_command. start_cancel stops it early, which
+    is not an error."""
+    start_cancel = start_cancel or StartCancel()
     extra_args = list(extra_args)
     args = build_command(
         command, file_path, extra_args, resume, capture_dir, control_socket, title, watch_later_dir,
@@ -315,9 +445,13 @@ def play(
     else:
         header.append(f"kettle-video: keep_awake = on ({awake.LOCK_TOOL}, {awake.WHAT})")
 
+    if start_cancel.asked:
+        return {"ok": True}
     try:
+        # In a session of its own, for StartCancel.
         result = subprocess.Popen(
             args,
+            start_new_session=True,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -345,14 +479,18 @@ def play(
         sleep_watch = sleep_pause.SleepPause(control_socket, log.write).start()
     try:
         with result:
-            _copy_output_to_log(result.stdout, log)
+            start_cancel.started(result, control_socket)
+            try:
+                _copy_output_to_log(result.stdout, log)
+            finally:
+                start_cancel.ended()
     finally:
         if sleep_watch is not None:
             sleep_watch.stop()
         stop_diagnostics.set()  # Step 0, temporary
         log.close()
 
-    if result.returncode == 0:
+    if result.returncode == 0 or start_cancel.asked:
         return {"ok": True, "log": str(log_path)}
 
     # One hint for system and Flatpak mpv alike: the mpv Flatpak can already
