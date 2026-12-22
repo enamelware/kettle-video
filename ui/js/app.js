@@ -3,6 +3,7 @@
 
 import * as api from "./api.js";
 import { actionButton, addSpan } from "./dom.js";
+import { dragToScroll } from "./drag_scroll.js";
 import { showPlace, tabsAtTop } from "./home_scroll.js";
 import { createKeyboardController, pickerOpen, showPresses } from "./keyboard.js";
 import { menuRows, plural, scanProgressText, scanResultText, SCAN_FAILED } from "./home_menu.js";
@@ -13,6 +14,7 @@ import { createShelf } from "./shelf.js";
 import { keepScreenOn } from "./screen_awake.js";
 import { STILL_WORKING_MS } from "./still_working.js";
 import { measureSizes } from "./size_readout.js";
+import { reportTouches } from "./touch_report.js";
 
 const loadingEl = document.getElementById("loading");
 const libraryEl = document.getElementById("library");
@@ -1348,7 +1350,10 @@ function continueToFolders(keyboard) {
 
 async function main() {
   showPresses();
-  followPointer();
+  // A finger that arrives as a mouse scrolls too, and the launch log says what
+  // the first presses arrived as (the second touch look).
+  dragToScroll(followPointer());
+  reportTouches(api.reportTouch);
   // Keys work from the start, so q quits while the loading screen shows.
   // Until the list arrives there are no rows, so only quit does anything.
   const keyboard = createKeyboardController({
@@ -1423,6 +1428,11 @@ async function main() {
     // Enamel 0.8.0's rows are taller).
     dialog.addEventListener("focusin", (event) => {
       if (event.target.matches(".en-picker__row")) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    // A tap outside the picker's panel, on the layer around it, is Cancel,
+    // as B is (the second touch look). A drag there sends no click.
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog && pickerOpen()) window.EnamelUI.picker.cancel();
     });
   }
   menuEl.addEventListener("en-select", (event) => handleMenuChoice(keyboard, event.detail.value));

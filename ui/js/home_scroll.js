@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Mario Carabotta
 
+import { DRAG_SCROLL } from "./drag_scroll.js";
 import { movement } from "./motion.js";
 
 // Where Home's page stands for what has the focus (the moving shelf work),
@@ -191,4 +192,4 @@ export function showPlace() {
 
 window.addEventListener("scroll", showPlace, { passive: true });
 // A finger or a wheel takes the page over.
-for (const type of ["touchstart", "wheel"]) window.addEventListener(type, stop, { capture: true, passive: true });
+for (const type of ["touchstart", "wheel", DRAG_SCROLL]) window.addEventListener(type, stop, { capture: true, passive: true });

@@ -281,10 +281,11 @@ write_profile_prefs() {
 # Looked up before the backend starts, so a missing Firefox is said on
 # screen at once (the start-up problem screen).
 FIREFOX_KIND=""
+FLATPAK_FIREFOX_INFO=""
 if command -v firefox >/dev/null 2>&1; then
   FIREFOX_KIND="system"
   log "found system firefox"
-elif flatpak info org.mozilla.firefox >/dev/null 2>&1; then
+elif FLATPAK_FIREFOX_INFO="$(flatpak info org.mozilla.firefox 2>/dev/null)"; then
   FIREFOX_KIND="flatpak"
   log "found flatpak firefox"
 fi
@@ -354,6 +355,40 @@ log_firefox_end() {
   fi
 }
 
+# One line saying which Firefox is started and how (the second look at Nova
+# touch): where it is and its version, the touch switch, and the settings that
+# decide whether it draws through X11 or Wayland and whether it knows it is in
+# Gaming Mode. Only read, so Firefox starts exactly as before.
+log_firefox_start() {
+  local which version="" arch="" dir
+  if [ "$FIREFOX_KIND" = "system" ]; then
+    which="$(readlink -f "$(command -v firefox)")"
+    [ "$(head -c 2 "$which" 2>/dev/null)" = "#!" ] && which="$which (a script)"
+    dir="$(dirname "${which% (a script)}")"
+    # A script, as in a distribution's own package, starts the Firefox in lib.
+    for dir in "$dir" "$dir/../lib64/firefox" "$dir/../lib/firefox"; do
+      [ -f "$dir/application.ini" ] || continue
+      version="$(awk -F= '$1 == "Version" { print $2; exit }' "$dir/application.ini")"
+      break
+    done
+  else
+    which="flatpak org.mozilla.firefox"
+    version="$(awk '$1 == "Version:" { print $2; exit }' <<<"$FLATPAK_FIREFOX_INFO")"
+    arch="$(awk '$1 == "Arch:" { print $2; exit }' <<<"$FLATPAK_FIREFOX_INFO")"
+  fi
+  local settings="" name
+  for name in XDG_CURRENT_DESKTOP XDG_SESSION_TYPE DISPLAY WAYLAND_DISPLAY GDK_BACKEND MOZ_ENABLE_WAYLAND; do
+    settings="$settings, $name=${!name-unset}"
+  done
+  # The two Firefox settings touch needs, where this profile sets them.
+  local value
+  for name in dom.w3c_touch_events.enabled layers.async-pan-zoom.enabled; do
+    value="$(sed -n "s/^user_pref(\"$name\", \([a-z0-9]*\));.*/\1/p" "$PROFILE_DIR/prefs.js" 2>/dev/null | tail -n 1)"
+    settings="$settings, $name=${value:-unset}"
+  done
+  log "starting firefox: $FIREFOX_KIND, $which, version ${version:-unknown}${arch:+, $arch}; MOZ_USE_XINPUT2=1${settings}"
+}
+
 # Open the kiosk window on a page (the app, or the start-up problem).
 # MOZ_USE_XINPUT2=1 (the Nova touch fix): under X11, as in Gaming Mode,
 # Firefox only reads touches as touches with it; without it a finger drag
@@ -364,6 +399,7 @@ start_firefox() {
   local url="$1"
   PROFILE_DIR="$PROFILE_HOME/$PROFILE_NAME"
   use_firefox_settings
+  log_firefox_start
   if [ "$FIREFOX_KIND" = "system" ]; then
     write_profile_prefs "$PROFILE_DIR"
     MOZ_USE_XINPUT2=1 firefox --no-remote --new-instance -profile "$PROFILE_DIR" -kiosk "$url" >>"$FIREFOX_LOG" 2>&1 9>&- &

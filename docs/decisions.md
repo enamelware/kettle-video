@@ -1576,6 +1576,51 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 
 - **Tests:** `tests/tab_buttons_check.py`, `tests/test_design_system_frame.py`.
 
+## 2026-12-18 — Finger drag on the Nova, a second look: the launch log says which Firefox starts and how (the second Nova touch look)
+
+**Decision:** the launch log gets one line, just before Firefox starts, saying which Firefox it is (system or Flatpak, where it is, whether that is a script, its version, and the Flatpak's processor type), the touch switch, and the settings that decide how Firefox draws and whether it knows it is in Gaming Mode (`XDG_CURRENT_DESKTOP`, `XDG_SESSION_TYPE`, `DISPLAY`, `WAYLAND_DISPLAY`, `GDK_BACKEND`, `MOZ_ENABLE_WAYLAND`). Firefox is started exactly as before; nothing changes on any device.
+
+**What is known so far (cause not found yet):**
+
+- With 1.3.0, which starts Firefox with `MOZ_USE_XINPUT2=1` (the Nova touch fix), a finger drag on the Nova in Gaming Mode still scrolls nothing and the arrow shows.
+- gamescope's touch mode is not the whole answer: with Steam Input's "Touchscreen Native Support" command pressed once in the app's controller layout, a drag on the Nova still scrolls nothing (the designer's check). gamescope only passes a finger on as a finger in that mode; in every other mode it turns it into a mouse (checked against gamescope's source).
+- On the Firefox side, the switch is only one of the conditions. Recent Firefox turns XInput2 on by itself inside gamescope (when `XDG_CURRENT_DESKTOP` names it) or with GTK 3.24.49 or newer, and the switch forces it on everywhere. A finger then becomes a finger only if the X server hands Firefox touch events, and Firefox asks for them only when its scrolling runs off the main thread and `dom.w3c_touch_events.enabled` is not 0 (the default is 2). Under Wayland the switch does nothing at all. Checked against Firefox's source: `toolkit/xre/nsAppRunner.cpp`, `widget/gtk/WidgetUtilsGtk.cpp`, `widget/gtk/nsWindow.cpp`, `widget/nsIWidget.cpp` and `dom/events/TouchEvent.cpp`.
+
+**Reason:** the Nova can't be reached from here, and the Firefox side has several suspects whose fixes differ: an old Firefox, a wrapper script that changes its settings, Firefox drawing through Wayland instead of X11, or Firefox not knowing it is in Gaming Mode. The launch log of one Gaming Mode run on the Nova tells them apart; guessing a fix could change how the Steam Deck behaves for nothing. A line in the log changes nothing anyone sees.
+
+- **Tests:** `tests/test_touch_launch.py` (the real launcher with a stand-in system Firefox and a stand-in Flatpak: one line names each, its version and the settings, and each is still started with the switch).
+
+## 2026-12-21 — A drag that arrives as a mouse scrolls, and the launch log says what each press arrived as (the second Nova touch look)
+
+**What the launch log line ruled out:** all four Firefox launch suspects. The Nova runs Firefox 159.0.1 through its distribution's standard launcher script, under X11, told it is in Gaming Mode, with the touch switch on. The cause is still not found.
+
+**Decision, two parts:**
+
+- **The app scrolls for a drag that arrives as a mouse**, whatever the reason it does. A press-and-drag with the mouse button moves what is under it, never counts as a tap, leaves the focus where it was and keeps the arrow hidden. A finger that arrives as a finger is left to Firefox, as before.
+- **The touch report:** one line in the launch log for each of the first few presses, on every device and always on, like the screen wake lock's lines. The line that says how Firefox starts now also finds the version of a Firefox started through a distribution's script, and says whether the app's profile sets the two Firefox settings touch needs (`dom.w3c_touch_events.enabled`, `layers.async-pan-zoom.enabled`).
+
+**How to read the report, to record the cause:**
+
+- Arrived as a mouse, 0 touch points: the X display the app runs on has no touchscreen, so Firefox can't get a finger as a finger. Firefox takes the number from the X server's own list of direct touch devices (`widget/gtk/nsWindow.cpp`). The place to look is gamescope or Armada's set-up of it.
+- Arrived as a mouse, 1 or more touch points: Firefox sees the touchscreen, but this press was made a mouse on the way. gamescope's touch mode on the same line says whether gamescope did it (any mode but 4, native touch).
+- Arrived as a touch, with moves, and nothing scrolled: Firefox's own scrolling is at fault.
+- A movement with no press: the finger only moves the pointer, and the app's scrolling can't help there.
+
+**Reason:** each round costs a try on the Nova, which can't be reached from here, so this one both gives the lists their scrolling if the finger arrives as a pressed mouse and collects what is needed to name the cause. A press held while the pointer moves is what gamescope sends for a finger in its click and trackpad modes (`src/wlserver.cpp`), and what an X server sends when it stands in for touch, so it is the likely case: a tap already works on the Nova. The scrolling is in the page, not in a device setting, so nothing changes in Steam or on the device.
+
+**What it costs:** a real mouse's drag scrolls too, except on text that can be copied (a folder's path), which it still selects. The list doesn't glide on after the finger lifts, as it does where Firefox scrolls. A finger is told from a mouse by one jump to where it presses; if a system sends more moves before the press, the arrow can show until the finger moves.
+
+- **Not proven on the Nova yet:** the designer's try says whether the lists scroll, and the report's lines go on the issue.
+- **Tests:** `tests/drag_scroll_check.py`, `tests/test_touch_report.py`, `tests/test_touch_launch.py`, with `tests/touch_check.py`, `tests/enamel_check.py` and `tests/startup_error_check.py` unchanged.
+
+## 2026-12-22 — A tap outside a picker is Cancel (the second Nova touch look)
+
+**Decision:** with a picker open, a tap on its layer outside the panel closes it as Cancel and B do. The app calls Enamel's own `picker.cancel()` for it, as Enamel's guide says an app should for presses it reads itself; nothing is styled and Enamel's files are untouched. A tap on the layer or on a picker's title no longer gives the layer the focus.
+
+**Reason:** the designer's try on the Nova: a tap outside a picker left it open and drew a blue line just above the hint bar. The line was the browser's focus ring on the picker's layer, which reaches down to the hint bar: the app's own handling of a press that arrives as a mouse put the focus where the press was, and the layer can take it. Behaviour, not looks, so it is no gap in Enamel; Enamel could later do the same itself for every app.
+
+- **Tests:** `tests/drag_scroll_check.py`.
+
 ## 2026-12-21 — B while a video is starting cancels the start (the cancelled start fix)
 
 **Decision:** until mpv's window opens, B stops the mpv being started and goes back to the item chosen; it no longer quits the app. The hint bar says Cancel meanwhile. How it works is in `docs/spec.md`, "B while a video is starting".
