@@ -1613,6 +1613,14 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **Not proven on the Nova yet:** the designer's try says whether the lists scroll, and the report's lines go on the issue.
 - **Tests:** `tests/drag_scroll_check.py`, `tests/test_touch_report.py`, `tests/test_touch_launch.py`, with `tests/touch_check.py`, `tests/enamel_check.py` and `tests/startup_error_check.py` unchanged.
 
+## 2026-12-22 — A tap outside a picker is Cancel (the second Nova touch look)
+
+**Decision:** with a picker open, a tap on its layer outside the panel closes it as Cancel and B do. The app calls Enamel's own `picker.cancel()` for it, as Enamel's guide says an app should for presses it reads itself; nothing is styled and Enamel's files are untouched. A tap on the layer or on a picker's title no longer gives the layer the focus.
+
+**Reason:** the designer's try on the Nova: a tap outside a picker left it open and drew a blue line just above the hint bar. The line was the browser's focus ring on the picker's layer, which reaches down to the hint bar: the app's own handling of a press that arrives as a mouse put the focus where the press was, and the layer can take it. Behaviour, not looks, so it is no gap in Enamel; Enamel could later do the same itself for every app.
+
+- **Tests:** `tests/drag_scroll_check.py`.
+
 ## 2026-12-21 — B while a video is starting cancels the start (the cancelled start fix)
 
 **Decision:** until mpv's window opens, B stops the mpv being started and goes back to the item chosen; it no longer quits the app. The hint bar says Cancel meanwhile. How it works is in `docs/spec.md`, "B while a video is starting".

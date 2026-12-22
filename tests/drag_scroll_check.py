@@ -143,24 +143,31 @@ MENU_OPEN_JS = "return document.querySelector('#home-menu').open && window.Ename
 OUTSIDE_JS = """
 const dialog = document.querySelector('#home-menu');
 const r = dialog.getBoundingClientRect();
-const x = Math.round(r.left + 4), y = Math.round(r.top + 4);
+const x = Math.round(r.left + 4), y = Math.round(r.top + r.height / 2);
 return document.elementFromPoint(x, y) === dialog ? [x, y] : null;
 """
 # A place on the panel's own edge, around its rows.
 PANEL_EDGE_JS = """
 const panel = document.querySelector('#home-menu .en-picker');
 const r = panel.getBoundingClientRect();
-const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + 1);
-return document.elementFromPoint(x, y) === panel ? [x, y] : null;
+const x = Math.round(r.left + r.width / 2);
+for (let y = Math.ceil(r.top); y < r.bottom; y++) {
+  if (document.elementFromPoint(x, y) === panel) return [x, y];
+}
+return null;
 """
+# Enamel itself moves the focus through the layer as it opens and closes a
+# picker; only the layer taking it while the picker is open counts.
 WATCH_FOCUS_JS = """
-window.dialogFocused = 0;
 if (!window.watchingDialogFocus) {
   window.watchingDialogFocus = true;
-  document.addEventListener('focusin', e => { if (e.target.matches('dialog')) window.dialogFocused += 1; }, true);
+  document.addEventListener('focusin', e => {
+    if (e.target.matches('dialog') && window.EnamelUI.picker.isOpen()) window.dialogFocused += 1;
+  }, true);
 }
 window.focusBefore = document.activeElement;
 """
+ZERO_JS = "window.dialogFocused = 0;"
 FOCUS_BACK_JS = "return [document.activeElement === window.focusBefore, window.dialogFocused];"
 
 
@@ -168,6 +175,7 @@ def open_menu(m):
     js(m, WATCH_FOCUS_JS)
     m.press("m")
     time.sleep(0.4)
+    js(m, ZERO_JS)
 
 
 def check_picker_outside(m, played, check):
@@ -181,9 +189,10 @@ def check_picker_outside(m, played, check):
     finger_drag(m, outside, 0, -80)
     check("a drag outside the menu closes nothing", js(m, MENU_OPEN_JS))
     edge = js(m, PANEL_EDGE_JS)
-    if edge:
-        finger_tap(m, edge)
-        check("a tap on the menu's own edge closes nothing", js(m, MENU_OPEN_JS))
+    check("there is a place on the menu's panel between its rows", edge is not None)
+    finger_tap(m, edge)
+    check("a tap on the menu's panel closes nothing", js(m, MENU_OPEN_JS))
+    check("and gives the menu's layer no focus", js(m, "return window.dialogFocused;") == 0)
     finger_tap(m, outside)
     time.sleep(0.4)
     check("a tap outside the menu closes it, as Cancel does", not js(m, MENU_OPEN_JS))
