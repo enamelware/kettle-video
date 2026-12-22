@@ -17,6 +17,10 @@ presses, as such a finger does:
   - a tap still plays a film and opens a show, also just after a drag and with
     a little slide
   - after a drag, Down lands on a film on screen, without scrolling back
+  - a tap outside an open picker (Home's menu) is Cancel, by such a finger and
+    by a real touch, and the picker's layer never takes the focus (which drew
+    the browser's ring); a drag outside it, or a tap on its panel, closes
+    nothing
   - the touch report: one line for each press, saying whether it arrived as a
     mouse or a touch, and one for a pointer that moves with no press
 
@@ -35,7 +39,7 @@ from backend import server, touch_report  # noqa: E402
 from tests.parsed_view_check import STATE_JS as VIEW_JS  # noqa: E402
 from tests.saved_library_check import ENTER, main, wait_state  # noqa: E402
 from tests.touch_check import (  # noqa: E402
-    DOWN, FILMS, POINTER_JS, SHELF_CENTRE_JS, SHOWS, TAB_CENTRE_JS, App, actions, drag, js, place)
+    DOWN, FILMS, POINTER_JS, SHELF_CENTRE_JS, SHOWS, TAB_CENTRE_JS, App, actions, drag, js, place, tap)
 from tests.window_sizes import WINDOW, set_window  # noqa: E402
 
 # Short enough that Settings and Home's menu scroll.
@@ -132,6 +136,68 @@ def check_home(m, played, check):
     m.press("q")
     time.sleep(0.4)
     finger_tap(m, js(m, TAB_CENTRE_JS, "movies"))
+
+
+MENU_OPEN_JS = "return document.querySelector('#home-menu').open && window.EnamelUI.picker.isOpen();"
+# A place on Home's menu's layer, outside its panel.
+OUTSIDE_JS = """
+const dialog = document.querySelector('#home-menu');
+const r = dialog.getBoundingClientRect();
+const x = Math.round(r.left + 4), y = Math.round(r.top + 4);
+return document.elementFromPoint(x, y) === dialog ? [x, y] : null;
+"""
+# A place on the panel's own edge, around its rows.
+PANEL_EDGE_JS = """
+const panel = document.querySelector('#home-menu .en-picker');
+const r = panel.getBoundingClientRect();
+const x = Math.round(r.left + r.width / 2), y = Math.round(r.top + 1);
+return document.elementFromPoint(x, y) === panel ? [x, y] : null;
+"""
+WATCH_FOCUS_JS = """
+window.dialogFocused = 0;
+if (!window.watchingDialogFocus) {
+  window.watchingDialogFocus = true;
+  document.addEventListener('focusin', e => { if (e.target.matches('dialog')) window.dialogFocused += 1; }, true);
+}
+window.focusBefore = document.activeElement;
+"""
+FOCUS_BACK_JS = "return [document.activeElement === window.focusBefore, window.dialogFocused];"
+
+
+def open_menu(m):
+    js(m, WATCH_FOCUS_JS)
+    m.press("m")
+    time.sleep(0.4)
+
+
+def check_picker_outside(m, played, check):
+    """A tap outside an open picker is Cancel, and the picker's layer never
+    takes the focus, which drew the browser's ring along its bottom edge."""
+    count = len(played)
+    open_menu(m)
+    check("the menu opens", js(m, MENU_OPEN_JS))
+    outside = js(m, OUTSIDE_JS)
+    check("there is a place outside the menu's panel", outside is not None)
+    finger_drag(m, outside, 0, -80)
+    check("a drag outside the menu closes nothing", js(m, MENU_OPEN_JS))
+    edge = js(m, PANEL_EDGE_JS)
+    if edge:
+        finger_tap(m, edge)
+        check("a tap on the menu's own edge closes nothing", js(m, MENU_OPEN_JS))
+    finger_tap(m, outside)
+    time.sleep(0.4)
+    check("a tap outside the menu closes it, as Cancel does", not js(m, MENU_OPEN_JS))
+    check("the focus goes back where the menu was opened from, and the menu's layer never took it",
+          js(m, FOCUS_BACK_JS) == [True, 0], js(m, "return [window.dialogFocused, document.activeElement.outerHTML.slice(0, 120)];"))
+    check("no arrow after a tap outside the menu", js(m, POINTER_JS) == "hidden")
+
+    open_menu(m)
+    tap(m, *js(m, OUTSIDE_JS))
+    time.sleep(0.6)
+    check("a real touch's tap outside the menu closes it too", not js(m, MENU_OPEN_JS))
+    check("and the focus goes back where it was", js(m, FOCUS_BACK_JS)[0],
+          js(m, "return document.activeElement.outerHTML.slice(0, 120);"))
+    check("a tap outside the menu plays nothing", len(played) == count, played[count:])
 
 
 def check_settings(m, check):
@@ -246,6 +312,7 @@ def run(m, tmp, shots_dir, check):
             wait_state(m, lambda s: s["library"] and not s["loading"], 30)
             open_app(app)
             check_home(m, played, check)
+            check_picker_outside(m, played, check)
             check_settings(m, check)
             set_window(m, *WINDOW)
             open_app(app)

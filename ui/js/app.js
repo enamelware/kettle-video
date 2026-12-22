@@ -1429,6 +1429,11 @@ async function main() {
     dialog.addEventListener("focusin", (event) => {
       if (event.target.matches(".en-picker__row")) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
     });
+    // A tap outside the picker's panel, on the layer around it, is Cancel,
+    // as B is (the second touch look). A drag there sends no click.
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog && pickerOpen()) window.EnamelUI.picker.cancel();
+    });
   }
   menuEl.addEventListener("en-select", (event) => handleMenuChoice(keyboard, event.detail.value));
   actionBarEl.addEventListener("focusin", markBarFocus);

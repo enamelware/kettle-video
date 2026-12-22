@@ -45,10 +45,13 @@ export function dragToScroll(likeFinger) {
   // The focus waits for the tap, as with a finger: taking it on the press can
   // move the page (Settings), under a drag that has just started. After every
   // other listener, so a press that must not take the focus still doesn't.
+  // A picker's layer, around its panel or under its title, never takes it:
+  // focused from here it would draw the browser's ring along its edge.
   window.addEventListener("mousedown", (event) => {
     if (!press || event.defaultPrevented) return;
     event.preventDefault();
-    press.focus = press.target.closest("button, [tabindex]");
+    const focus = press.target.closest("button, [tabindex]");
+    press.focus = focus && !focus.matches("dialog") ? focus : null;
   });
 
   window.addEventListener("pointermove", (event) => {
