@@ -30,8 +30,8 @@ from backend.server import close_server, make_handler
 
 UI_DIR = Path(__file__).resolve().parent.parent / "ui"
 
-# Listens on --input-ipc-server like mpv; quits on {"command": ["quit"]}
-# unless started with IGNORE in its arguments (then it ends 3 s later).
+# Listens on --input-ipc-server like an mpv with the film loaded: answers the
+# app's question about the position, and quits on {"command": ["quit"]} unless started with IGNORE in its arguments (then it ends 3 s later).
 FAKE_MPV = """#!{python}
 import json, socket, sys, time
 path = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--input-ipc-server="))
@@ -41,9 +41,14 @@ srv.bind(path)
 srv.listen(1)
 srv.settimeout(20)
 try:
-    conn, _ = srv.accept()
-    line = conn.makefile().readline()
-    if json.loads(line)["command"] == ["quit"] and not ignore:
+    while True:
+        conn, _ = srv.accept()
+        request = json.loads(conn.makefile().readline())
+        if request["command"] == ["quit"]:
+            break
+        conn.sendall(json.dumps(
+            {{"request_id": request["request_id"], "error": "success", "data": 1800}}).encode() + b"\\n")
+    if not ignore:
         print("asked to quit", flush=True)
         sys.exit(0)
     time.sleep(3)
@@ -234,11 +239,16 @@ srv = socket.socket(socket.AF_UNIX)
 srv.bind(path)
 srv.listen(1)
 srv.settimeout(20)
-conn, _ = srv.accept()
-if json.loads(conn.makefile().readline())["command"] == ["quit"]:
-    (pathlib.Path(out) / "frame.jpg").write_bytes(b"\\xff\\xd8 full frame")
-    (pathlib.Path(out) / "record.json").write_text(json.dumps(
-        {{"position": 1800, "duration": 7200, "finished": False, "frame_saved": True}}))
+while True:
+    conn, _ = srv.accept()
+    request = json.loads(conn.makefile().readline())
+    if request["command"] == ["quit"]:
+        break
+    conn.sendall(json.dumps(
+        {{"request_id": request["request_id"], "error": "success", "data": 1800}}).encode() + b"\\n")
+(pathlib.Path(out) / "frame.jpg").write_bytes(b"\\xff\\xd8 full frame")
+(pathlib.Path(out) / "record.json").write_text(json.dumps(
+    {{"position": 1800, "duration": 7200, "finished": False, "frame_saved": True}}))
 """
 
 
@@ -298,6 +308,53 @@ class StopKeptWhenClosingTest(ServerMixin, unittest.TestCase):
         self.assertEqual((resp.status, resp.read()), (200, b"\xff\xd8 full frame"))
         conn.close()
         self.close()
+
+    def close_while_preparing(self, module, name):
+        """Close the app while a play request waits inside module.name: the
+        film must never start, and nothing of the request may stay."""
+        self.start()
+        self.scan()
+        shared = self.root / "shared"
+        shared.mkdir()
+        reached, go_on = threading.Event(), threading.Event()
+        self.addCleanup(go_on.set)
+        real = getattr(module, name)
+
+        def held(*args, **kwargs):
+            reached.set()
+            go_on.wait(10)
+            return real(*args, **kwargs)
+
+        answers = []
+        body = {"source": "movies", "path": self.film_rel}
+        asking = threading.Thread(target=lambda: answers.append(self.request("POST", "/api/play", body)))
+        with mock.patch.object(mpv, "SHARED_TMP", shared), \
+                mock.patch.object(mpv, "play", return_value={"ok": True}) as play, \
+                contextlib.redirect_stdout(self.out):
+            with mock.patch.object(module, name, held):
+                asking.start()
+                self.assertTrue(reached.wait(5), "the play request never got there")
+                # The server itself stays up, as it does for a moment when the
+                # app closes, so its state can be asked for afterwards.
+                self.ref["finish_playback"]()
+                go_on.set()
+                asking.join(5)
+            time.sleep(0.2)  # room for a start that shouldn't happen
+            play.assert_not_called()
+        self.assertEqual(answers, [{"error": "closing"}])
+        self.assertEqual(list(shared.iterdir()), [])
+        status = self.request("GET", "/api/status")
+        self.assertEqual((status["state"], status["last_result"]), ("idle", None))
+        self.close()
+
+    def test_closing_during_the_mpv_check_starts_no_film(self):
+        self.close_while_preparing(mpv, "detect")
+
+    def test_closing_just_after_the_request_is_accepted_starts_no_film(self):
+        self.close_while_preparing(server.resume_positions, "folder_for_play")
+
+    def test_closing_with_the_folders_already_made_starts_no_film(self):
+        self.close_while_preparing(mpv, "StartCancel")
 
 
 class StopSignalTest(unittest.TestCase):
