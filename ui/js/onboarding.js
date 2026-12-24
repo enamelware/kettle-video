@@ -553,8 +553,18 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     let index = rows.findIndex((row) => row.dataset.id === id || row.dataset.kind === id);
     if (index < 0) index = 0;
     if (index === 0) window.scrollTo(0, 0);
-    keyboard.focusAt(index);
+    placing = true;
+    try {
+      keyboard.focusAt(index);
+    } finally {
+      placing = false;
+    }
   }
+
+  // True while a screen places its focus as it opens: the row shows from its
+  // start (with the words above it on the first row), and a reason at its end
+  // is brought into view only once the focus is moved.
+  let placing = false;
 
   // Screens with their buttons at the end, where Up and Down scroll the words.
   function scrollsPage() {
@@ -803,7 +813,7 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
       // A folder that can't be chosen says why as soon as it is focused: once
       // the row has been scrolled into view, its reason is too (in a short
       // window a tall row can't be wholly on screen).
-      if (row.dataset.problem) {
+      if (row.dataset.problem && !placing) {
         queueMicrotask(() => {
           if (document.activeElement === row) row.querySelector(".en-row__message").scrollIntoView({ block: "nearest" });
         });

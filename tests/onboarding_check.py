@@ -183,7 +183,7 @@ return {
     const box = m.getBoundingClientRect(), row = r.getBoundingClientRect();
     return {i, text: m.textContent, icon: !!m.querySelector('.en-icon'), colour: getComputedStyle(m).color,
             rowFill: getComputedStyle(r).backgroundColor, inRow: box.top >= row.top && box.bottom <= row.bottom
-            && box.left >= row.left && box.right <= row.right, inView: rowInView(box), height: box.height,
+            && box.left >= row.left && box.right <= row.right, inView: rowInView(box), height: box.height, top: Math.round(box.top), bottom: Math.round(box.bottom), hintTop: Math.round(hintTop),
             trailing: m.matches('.en-row__message--trailing'), mark: !!m.querySelector('.en-icon')}; }).filter(Boolean),
   // The darker band work: "Use this folder" (Enamel's button in the row's
   // actions) shows on the focused row only, drawn focused with it; a row that
@@ -343,6 +343,12 @@ def wait(m, predicate, timeout=10, js=STATE_JS):
         time.sleep(0.1)
         s = m.js(js)
     return s
+
+
+def focused_message(s):
+    """The message in the focused row, or {}: the one on the row just left
+    can still be fading out over Enamel's fast motion (the darker band work)."""
+    return next((x for x in s["messages"] if x["i"] == s["at"]), {})
 
 
 class Run:
@@ -550,8 +556,8 @@ class Run:
         tap(m, *m.send("WebDriver:ExecuteScript", {"script": TAP_JS, "args": [whole]})["value"])
         # The tap changes the hint bar's words; the page brings the message
         # back into view once the bar has its new height.
-        s = wait(m, lambda s: s["messages"] and s["messages"][0]["inView"])
-        msg = s["messages"][0] if s["messages"] else {}
+        s = wait(m, lambda s: focused_message(s).get("inView"))
+        msg = focused_message(s)
         check(f"{where}: a tap chooses its row: the card holds the Movies folder", s["at"] == whole
               and msg.get("text") == onboarding.HOLDS_MOVIES and msg.get("inView"), s)
         before = (snapshot(str(self.places["sd"])), snapshot(str(self.places["internal"])))
@@ -781,8 +787,8 @@ class Run:
         rows = s["rows"]
         dialog.answer(outside)
         m.press(ENTER)
-        s = wait(m, lambda s: s["messages"] and s["messages"][0]["inView"])
-        msg = s["messages"][0] if s["messages"] else {}
+        s = wait(m, lambda s: focused_message(s).get("inView"))
+        msg = focused_message(s)
         check(f"{where}: the Movies folder again shows the same message in its row, with no second row",
               s["id"] == picked_id and msg.get("text") == "Folders can only be used once" and msg.get("inView")
               and s["rows"] == rows, s)
@@ -804,8 +810,8 @@ class Run:
         dialog.answer("", 3)
         m.press(ENTER)
         # The page scrolls the row's new message into view after it shows.
-        s = wait(m, lambda s: s["messages"] and s["messages"][0]["inView"])
-        msg = s["messages"][0] if s["messages"] else {}
+        s = wait(m, lambda s: focused_message(s).get("inView"))
+        msg = focused_message(s)
         check(f"{where}: a dialog that fails says so in the row", s["kind"] == "browse"
               and msg.get("text") == folder_dialog.OPEN_FAILED and msg.get("inView"), s)
         # A good choice is saved, and only then.
