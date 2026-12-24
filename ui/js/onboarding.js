@@ -173,12 +173,24 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
   // The message inside a row. On a folder row it takes the place of the
   // "Use this folder" button, at the row's end (Enamel's message at the end).
   function showMessage(row, text) {
-    const message = row.querySelector(".en-row__message");
     if (row.dataset.kind === "folder") showRowEnd(row, text);
-    else setError(message, text);
-    // The row may have grown: the message itself is brought into view (in a
-    // short window a tall row can't be wholly on screen).
-    message.scrollIntoView({ block: "nearest" });
+    else setError(row.querySelector(".en-row__message"), text);
+    revealMessage(row);
+  }
+
+  // The row may have grown: the message itself is brought into view (in a
+  // short window a tall row can't be wholly on screen), now and again once
+  // the page has been laid out, after whatever else the same key or tap
+  // moved.
+  function revealMessage(row) {
+    const reveal = () => {
+      const message = row.querySelector(".en-row__message");
+      if (message && message.textContent) message.scrollIntoView({ block: "nearest" });
+    };
+    reveal();
+    requestAnimationFrame(() => {
+      if (document.activeElement === row) reveal();
+    });
   }
 
   // A folder row's end: its button, or, with text, the message in its place.
@@ -697,9 +709,11 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     picks.push({ folder: result.folder, kind: result.place_kind });
     render();
     focusRow(result.folder.id);
-    // A row that can't be chosen already says why while focused.
+    // A row that can't be chosen already says why while focused: picked just
+    // now, its reason is brought into view too.
     const picked = document.activeElement;
-    if (result.message && !picked.dataset.problem) showMessage(picked, result.message);
+    if (picked.dataset.problem) revealMessage(picked);
+    else if (result.message) showMessage(picked, result.message);
   }
 
   async function choose(row) {
@@ -814,9 +828,7 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
       // the row has been scrolled into view, its reason is too (in a short
       // window a tall row can't be wholly on screen).
       if (row.dataset.problem && !placing) {
-        queueMicrotask(() => {
-          if (document.activeElement === row) row.querySelector(".en-row__message").scrollIntoView({ block: "nearest" });
-        });
+        queueMicrotask(() => revealMessage(row));
       }
     },
     onLeave: (row) => {

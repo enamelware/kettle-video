@@ -1247,8 +1247,8 @@ class Run:
             m.press(ENTER)
             # The row grows as its message appears and is then scrolled into
             # view: wait for that, not just the message (a flake seen in the Enamel 0.11.0 upgrade).
-            s = wait(m, lambda s: s["messages"] and s["kind"] == "folder" and s["messages"][0]["inView"])
-            msg = s["messages"][0] if s["messages"] else {}
+            s = wait(m, lambda s: s["kind"] == "folder" and focused_message(s).get("inView"))
+            msg = focused_message(s)
             check(f"{where}: a folder that can't be read says so in its row, never that it is empty",
                   msg.get("text") == ff.CANT_BE_READ and msg.get("inView") and "Couldn't be read" in s["meta"]
                   and "No videos found" not in s["meta"], s)
@@ -1263,8 +1263,8 @@ class Run:
             s = self.press_until(DOWN, lambda s: s["kind"] == "browse")
             dialog.answer(settings_file.parent)
             m.press(ENTER)
-            s = wait(m, lambda s: s["messages"] and s["kind"] == "folder")
-            msg = s["messages"][0] if s["messages"] else {}
+            s = wait(m, lambda s: s["kind"] == "folder" and focused_message(s).get("inView"))
+            msg = focused_message(s)
             check(f"{where}: a folder holding Kettle's own files says so in its row, wholly on screen",
                   msg.get("text") == onboarding.OWN_FILES_PICKED and msg.get("inView") and msg.get("inRow"), s)
             self.layout(s, where)
@@ -1474,8 +1474,8 @@ class Run:
         quits = self.quits
         with mock.patch.object(server.onboarding, "save_folders", side_effect=onboarding.SaveError("invented")):
             m.press(ENTER)
-            s = wait(m, lambda s: s["messages"], 10)
-            msg = s["messages"][0] if s["messages"] else {}
+            s = wait(m, lambda s: focused_message(s), 10)
+            msg = focused_message(s)
             check("a failed save: the message in its row, still on screen 2", s["open"] and s["step"] == "2"
                   and s["at"] == row and msg.get("text") == onboarding.SAVE_FAILED
                   and settings_file.read_bytes() == before, s)
