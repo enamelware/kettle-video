@@ -1630,3 +1630,11 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 - **mpv runs in a session of its own**, and a cancel stops every process in it. A stop signal to the process the app started isn't enough: the stay-awake tool puts Flatpak and mpv in another process group, and a starting Flatpak mpv was seen to live through the signal and play the film anyway. `flatpak kill` would close every mpv on the device, not only the app's.
 - **Closing the app during a start** cancels it the same way, since a signal sent to the app's own processes may no longer reach mpv.
 - **Tests:** `tests/test_cancel_start.py`, `tests/cancel_start_check.py`, `tests/continue_watching_mpv_check.py`.
+
+## 2026-12-24 — Update Enamel to 0.26.0, and section headers for onboarding's places (the Enamel 0.26.0 upgrade)
+
+**Decision:** the app takes Enamel 0.26.0 as it is, through the update tool. Enamel 0.23.0 removes the group band, so each place in onboarding's folder list is now headed by Enamel's section header: its icon (the drive or the card), its name in plain capitals, and its folder count as the detail at the right. The outlined kind for removable storage goes; the icon and the name tell the places apart. The heading's own class becomes `folder-heading`, so no hook still says "band". Buttons take Enamel's new see-through fills by themselves. The other new parts (a tab's icon and second line, the Top bar, the content column, the section band, a row's buttons and message at its end) wait for the work that needs them.
+
+**Reason:** taking the update on its own, with only the change the removal forces, keeps it small and easy to compare before and after. The upgrade notes in `docs/spec.md` still name the group band where they say what was there before; everything that describes today's screens says section header.
+
+- **Tests:** `tests/test_enamel_section_header.py`, `tests/test_enamel_onboarding_parts.py`, `tests/onboarding_check.py`, `tests/design_system_check.py`.

@@ -1,5 +1,5 @@
 /*
- * Enamel design tokens, version 0.20.0.
+ * Enamel design tokens, version 0.26.0.
  * Copyright (c) 2026 Mario Carabotta
  * SPDX-License-Identifier: MIT
  * One :root block in four groups. Apps use Group C (semantic) and Group D
@@ -54,6 +54,7 @@
   --en-radius-panel: 12px; /* corners of panels, pickers and toasts */
   --en-cream: #F2EBDA; /* Enamel's white; a neutral, not a second accent */
   --en-cream-pressed: #E6DDC8; /* cream while it is pressed */
+  --en-grey-8: #0B0F12; /* one step under the ramp, darker than the page: the section band */
   --en-satin-light: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 60%); /* the very faint light along a raised surface's top */
   --en-satin-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 #05080B; /* a raised surface's 1px soft rim, the light on its top edge, and its 1px dark lip */
   --en-satin-shadow: 0 4px 8px rgba(0, 0, 0, 0.22); /* a raised surface's short soft shadow */
@@ -73,6 +74,7 @@
   --en-surface-raised: var(--en-grey-6);
   --en-surface-control: var(--en-grey-5);
   --en-surface-bar: #000000;
+  --en-surface-sunken: var(--en-grey-8); /* the section band: a step darker than the page */
   --en-text-strong: #FFFFFF;
   --en-text: var(--en-grey-1);
   --en-text-soft: var(--en-grey-2);
@@ -95,6 +97,7 @@
   --en-text-caps: clamp(1.0625rem, 0.70833rem + 0.35417vw, 1.275rem); /* steam baseline: grows by at most a fifth on pages wider than 100rem */
   --en-caps-tracking: 0.06em;
   --en-weight-regular: 400; /* regular text */
+  --en-weight-semibold: 600; /* the name of a section header */
   --en-weight-bold: 700; /* bold text */
   --en-weight-heavy: 800; /* button letters in the hint bar and the numbers of numbered steps */
   --en-line-height-tight: 1; /* the same letters and numbers, which sit alone in a small shape */
@@ -109,6 +112,7 @@
   --en-size-target: 44px; /* steam baseline: a floor in px, never smaller with the text */
   --en-size-button: 3.75rem; /* steam baseline: a button's height, a minimum, never below the touch target */
   --en-size-tile-portrait: 12.5rem; /* steam baseline: a portrait cover's width; its height is one and a half times it */
+  --en-size-column: 66.667%; /* the content column: two thirds of the space it sits in */
   --en-root-size: 100%; /* the interface size: set it on <html> to scale everything, pixels included, through zoom; at 100% it does nothing */
 
   /* Group D: Motion */

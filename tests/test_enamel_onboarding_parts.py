@@ -5,8 +5,9 @@
 
 Checks: the vendored copy is at least 0.9.0 (the pin and the copies
 agreeing is tests/test_enamel.py); its stylesheet and DESIGN.md hold the
-five new parts the folder choice screens and the No videos found screen will use (step label, group band, badge,
-message in a row, numbered steps); docs/spec.md names the vendored
+parts the folder choice screens and the No videos found screen use (step label, section header, which
+replaced 0.9.0's own heading in the Enamel 0.26.0 upgrade, badge, message in a row, numbered steps);
+docs/spec.md names the vendored
 version; the "(BETA)" tab label stays the app's own and doesn't move to
 Enamel's badge in this issue.
 
@@ -23,10 +24,10 @@ ROOT = Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "vendor" / "enamel"
 UI = ROOT / "ui"
 
-# The classes 0.9.0 adds, by the part DESIGN.md describes them under.
+# The classes onboarding uses, by the part DESIGN.md describes them under.
 NEW_PARTS = {
     "Step label": ["en-steplabel"],
-    "Group band": ["en-band", "en-band--outline", "en-band__name", "en-band__count"],
+    "Section header": ["en-sectionheader", "en-sectionheader__name", "en-sectionheader__detail"],
     "Badge": ["en-badge"],
     "Message in a row": ["en-row__message"],
     "Numbered steps": ["en-steps"],

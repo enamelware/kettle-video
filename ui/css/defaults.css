@@ -249,9 +249,10 @@ body[data-show-paths] .row-path {
 }
 
 /* Onboarding (the folder choice screens): screens built from Enamel 0.9.0's parts
-   (the step label, group bands, rows with a badge and a message in the
-   row). The rules below only lay them out with Enamel's tokens: the title
-   at Enamel's title size, the intro in soft text, room between groups, and
+   (the step label, rows with a badge and a message in the row; section
+   headers since the Enamel 0.26.0 upgrade, which bring their own room above
+   and under). The rules below only lay them out with Enamel's tokens: the
+   title at Enamel's title size, the intro in soft text, room between lists, and
    each folder row's lines stacked, as the library's rows are. Focus is
    Enamel's own, on data-focused (set by the app). */
 .onboarding h1,
@@ -271,7 +272,6 @@ body[data-show-paths] .row-path {
   margin-block: var(--en-space-inset);
 }
 
-.onboarding-groups .folder-list + .folder-band,
 .onboarding-groups .folder-list + .folder-list,
 .onboarding-groups .status + .folder-list {
   margin-top: var(--en-space-inset);

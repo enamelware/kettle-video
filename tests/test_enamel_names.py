@@ -76,7 +76,7 @@ def used_names():
 
 
 def script_api():
-    """{"picker": {...}, "toast": {...}} as window.EnamelUI sets them."""
+    """{"picker": {...}, "toast": {...}, "tabs": {...}} as window.EnamelUI sets them."""
     js = SCRIPT.read_text(encoding="utf-8")
     block = js[js.index("window.EnamelUI = {"):]
     block = block[:block.index("\n  };")]
@@ -127,7 +127,9 @@ class NamesFromMigrationTest(unittest.TestCase):
 class ScriptFunctionsTest(unittest.TestCase):
     def test_the_script_sets_window_enamelui(self):
         api = script_api()
-        self.assertEqual(set(api), {"picker", "toast"})
+        # Enamel 0.24.0 added "tabs" for its Top bar (the Enamel 0.26.0 upgrade);
+        # the app doesn't call it yet.
+        self.assertEqual(set(api), {"picker", "toast", "tabs"})
         # The only global it sets is EnamelUI (spelled without the old name,
         # which tests/test_design_system_name.py keeps out of the repo).
         self.assertEqual(re.findall(r"window\.(\w+)\s*=", SCRIPT.read_text(encoding="utf-8")), ["EnamelUI"])
