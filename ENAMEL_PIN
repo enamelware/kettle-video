@@ -2,5 +2,5 @@
 # the tag points to. The copy in vendor/enamel/ holds that commit's files,
 # and this is the only place the version is recorded.
 # Changed only by tools/update_enamel.py, in an "Update Enamel to <version>" issue.
-v0.26.0
-3d232d406c495a3b8170a9acb33235eda64c34fd
+v0.27.0
+1045e2f2e5fb1e7a5f18f826a63ba817065ad384

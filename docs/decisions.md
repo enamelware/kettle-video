@@ -1654,3 +1654,11 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** the issue asks for the same layout from Settings, and this keeps the two screens saying the same thing about the same folder. "Use this folder" fits the hint bar in Enamel's smallest supported box, where the longer "This is my TV shows folder" did not.
 
 - **Tests:** `tests/onboarding_check.py`, `tests/settings_check.py`.
+
+## 2026-12-24 — Update Enamel to 0.27.0, solid buttons again (the Enamel 0.27.0 upgrade)
+
+**Decision:** the app takes Enamel 0.27.0 as it is, through the update tool, with no change of its own. A resting button is solid again; the buttons in a row's actions, such as "Use this folder" on a folder row, take Button's see-through "On row" variant by themselves, so the app sets no class for it.
+
+**Reason:** the release holds only this fix, and the app's own styles never set a button's fill, so every button follows Enamel by itself.
+
+- **Tests:** `tests/test_enamel_on_row.py`, `tests/onboarding_check.py`, `tests/hero_check.py`.
