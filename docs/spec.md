@@ -128,7 +128,7 @@ Later, not now: Flatpak packaging, then a Decky companion built by a developer o
 
 ## Brand v0.1 (the Brand v0.1 work)
 
-The Brand v0.1 work brought the Mustard & Sage palette into the app; the Home shell work moved it onto slate greys. **Since the last design system step the app takes every colour, type size, spacing and radius from Enamel** (vendored at 0.26.0 since the Enamel 0.26.0 upgrade, 0.20.0 from the Enamel 0.20.0 upgrade, 0.15.0 from the Enamel 0.15.0 upgrade, 0.14.0 from the Enamel 0.14.0 upgrade, 0.13.1 from the Enamel 0.13.1 upgrade, 0.12.0 from the Enamel 0.12.0 upgrade, 0.11.1 from the Enamel 0.11.1 upgrade, 0.11.0 from the Enamel 0.11.0 upgrade, 0.10.0 from the Enamel 0.10.0 upgrade, 0.9.0 from the Enamel 0.9.0 upgrade, 0.8.0 from the Enamel 0.8.0 upgrade, 0.7.0 from the Enamel rename, 0.6.0 from the Enamel 0.6.0 upgrade, 0.5.0 from the Enamel 0.5.0 upgrade; see "Design system: the switch finished"), and the Mustard & Sage palette and its role tokens are gone. What is left of the brand:
+The Brand v0.1 work brought the Mustard & Sage palette into the app; the Home shell work moved it onto slate greys. **Since the last design system step the app takes every colour, type size, spacing and radius from Enamel** (vendored at 0.27.0 since the Enamel 0.27.0 upgrade, 0.26.0 from the Enamel 0.26.0 upgrade, 0.20.0 from the Enamel 0.20.0 upgrade, 0.15.0 from the Enamel 0.15.0 upgrade, 0.14.0 from the Enamel 0.14.0 upgrade, 0.13.1 from the Enamel 0.13.1 upgrade, 0.12.0 from the Enamel 0.12.0 upgrade, 0.11.1 from the Enamel 0.11.1 upgrade, 0.11.0 from the Enamel 0.11.0 upgrade, 0.10.0 from the Enamel 0.10.0 upgrade, 0.9.0 from the Enamel 0.9.0 upgrade, 0.8.0 from the Enamel 0.8.0 upgrade, 0.7.0 from the Enamel rename, 0.6.0 from the Enamel 0.6.0 upgrade, 0.5.0 from the Enamel 0.5.0 upgrade; see "Design system: the switch finished"), and the Mustard & Sage palette and its role tokens are gone. What is left of the brand:
 
 - **The wordmark:** KETTLE on the loading screen keeps Rubik Mono One and Mustard (`--color-wordmark`, #E4A83A), the one brand colour left in the app (the designer's choice on the Brand v0.1 work; Enamel has no brand tokens).
 - **The single accent:** focus rings and progress bars use Enamel's one accent (`--en-accent`, coral by default), replacing the Sage ring and the Mustard progress bar.
@@ -761,6 +761,14 @@ The vendored copy moves to **0.26.0** (`python3 tools/update_enamel.py v0.26.0`)
 - **Not used yet:** a tab's icon and second line (0.22.0), the Top bar (0.24.0), the content column and the section band (0.25.0), and a list row's buttons and message at its end (0.26.0) wait for the work that needs them.
 - **What looks different:** the place headings and the buttons' fill.
 - **Hooks:** the place heading `h2.folder-band.en-band` (with `.en-band--outline`, `.en-band__name` and `.en-band__count`) becomes `h2.folder-heading.en-sectionheader`, with `.en-sectionheader__name` and `.en-sectionheader__detail` (see "Theming hooks").
+
+## Design system: Enamel 0.27.0, solid buttons again (the Enamel 0.27.0 upgrade)
+
+The vendored copy moves to **0.27.0** (`python3 tools/update_enamel.py v0.27.0`). It holds one change, and nothing is renamed or removed.
+
+- **Buttons:** a resting button is filled with the solid control grey again, as before 0.21.0: on the page, in the action bar, in Settings, the episodes and onboarding, and Home's Menu button over the hero picture. The see-through white becomes Button's "On row" variant, which the buttons in a row's actions take by themselves: "Use this folder" on a focused folder row keeps it, a step lighter than the row. Focused, pressed and disabled buttons look as before. Kettle Video's own styles don't set a button's fill, so nothing in the app changes.
+- **What looks different:** every resting button outside a row is solid, and the picture no longer shows through Home's Menu button.
+- **Hooks:** none change.
 
 ## Responsive layout (the responsive layout work)
 

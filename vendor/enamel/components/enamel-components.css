@@ -1,5 +1,5 @@
 /*
- * Enamel components, version 0.26.0.
+ * Enamel components, version 0.27.0.
  * Copyright (c) 2026 Mario Carabotta
  * SPDX-License-Identifier: MIT
  * Plain CSS. Link tokens/enamel.css first, then this file.
@@ -54,7 +54,7 @@
   --en-c-shelf-room: calc((var(--en-focus-ring-offset) + var(--en-focus-ring-start)) * var(--en-focus-scale)
                      + (var(--en-focus-scale) - 1) * var(--en-c-tile-large-max) / 2); /* room around a shelf's tiles for the ring at its thickest and the growth */
   --en-c-button-padding: 36px;      /* side padding inside a button */
-  --en-c-button-fill: color-mix(in srgb, var(--en-text-strong) 15%, transparent); /* a button at rest: see-through white, a step lighter than whatever is behind it */
+  --en-c-button-fill: color-mix(in srgb, var(--en-text-strong) 15%, transparent); /* an On row button at rest: see-through white, a step lighter than the row behind it */
   --en-c-button-fill-disabled: color-mix(in srgb, var(--en-surface-bar) 20%, transparent); /* a disabled button: see-through black, a step darker than what is behind it */
   --en-c-toggle-width: 3.75rem;        /* toggle track */
   --en-c-toggle-height: 2.25rem;       /* toggle track */
@@ -535,8 +535,11 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 }
 
 /* e) Button. At least --en-size-button tall, and never below the touch target.
-   At rest its fill is see-through white, so it shows on any row, focused or
-   not; disabled, it is see-through black.
+   At rest its fill is the solid control grey; disabled, it is see-through
+   black. On row, the variant for a row's buttons, is see-through white at
+   rest, so it stays a step lighter than the row, focused or not: a row's
+   actions take it with no class of their own. Focused, pressed and disabled,
+   it looks like any other button.
    Focus: the face rises --en-lift over --en-motion-medium as its accent underside
    appears, in cream with dark text, and settles back over --en-motion-fast.
    Pressed: it drops onto its underside over --en-motion-fast and darkens; release
@@ -550,7 +553,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   min-height: max(var(--en-size-target), var(--en-size-button));
   padding: 0 var(--en-c-button-padding);
   border-radius: var(--en-radius-face);
-  background-color: var(--en-c-button-fill);
+  background-color: var(--en-surface-control);
   background-image: var(--en-satin-light);
   box-shadow: var(--en-satin-edge), var(--en-c-satin-shadow);
   color: var(--en-text);
@@ -558,6 +561,8 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   transition: transform var(--en-motion-fast) var(--en-ease-standard),
               box-shadow var(--en-motion-fast) var(--en-ease-standard);
 }
+.en-button--on-row { background-color: var(--en-c-button-fill); }
+.en-row__actions .en-button { background-color: var(--en-c-button-fill); } /* the row picks On row */
 .en-button--primary:not(:disabled) {
   background-color: var(--en-accent);
   color: var(--en-accent-ink);
