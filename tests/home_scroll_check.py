@@ -16,7 +16,8 @@ at every window width in tests/window_sizes.py and in short windows:
   - page    Down to the tabs takes the hero and the shelf away, over a long,
             a short and an empty list; Up brings them back on the same tile
             and item; switching tabs never moves the tabs; they stay at the
-            top far down the list, as a bar only once the list has scrolled;
+            top far down the list, in Enamel's top bar's stages (at rest,
+            pinned, over the list once it has scrolled; the Home top bar work);
             no focused row is ever under them or under the hint bar; the
             letters show only with the tabs at the top; the margins above the
             Menu button and under the last row
@@ -70,9 +71,9 @@ const rows = [...document.querySelectorAll('.source:not([hidden]) .file-row, #ep
 const hint = document.getElementById('hint-bar').getBoundingClientRect().top;
 const css = getComputedStyle(strip);
 const probe = document.createElement('div');
-probe.style.cssText = 'width: var(--en-space-gutter); color: var(--en-surface-raised); margin-left: var(--en-c-shelf-gap)';
+probe.style.cssText = 'width: var(--en-space-gutter); margin-left: var(--en-c-shelf-gap)';
 document.body.appendChild(probe);
-const gutter = probe.getBoundingClientRect().width, raised = getComputedStyle(probe).color, gap = parseFloat(getComputedStyle(probe).marginLeft);
+const gutter = probe.getBoundingClientRect().width, gap = parseFloat(getComputedStyle(probe).marginLeft);
 probe.remove();
 const hero = document.getElementById('hero');
 // A tile as laid out, where the row stands: Enamel's growth and a glide left out.
@@ -80,7 +81,7 @@ const place = (t) => ({left: t.offsetLeft - shelf.scrollLeft, width: t.offsetWid
 return {
   loading: !document.getElementById('loading').hidden, library: shown(document.getElementById('library')),
   episodes: !document.getElementById('episodes').hidden, picker: !!document.querySelector('dialog[open]:not([data-closing])'),
-  y: window.scrollY, width: root.clientWidth, height: window.innerHeight, hint, gutter, gap, raised,
+  y: window.scrollY, width: root.clientWidth, height: window.innerHeight, hint, gutter, gap,
   end: root.scrollHeight - window.innerHeight, overflowX: root.scrollWidth > root.clientWidth,
   shelfShown: shown(document.getElementById('continue-watching')),
   ids: tiles.map(t => t.dataset.id), places: tiles.map(place),
@@ -96,8 +97,9 @@ return {
   hero: shown(hero), heroId: (hero.querySelector('.hero-item[data-current]') || {dataset: {}}).dataset.id || null,
   heroBottom: hero.getBoundingClientRect().bottom, shelfBottom: Math.max(0, ...tiles.map(t => t.querySelector('.continue-caption').getBoundingClientRect().bottom)),
   strip: box(strip), tabs: [...strip.querySelectorAll('.tab')].map(t => box(t).left),
-  pinned: css.position === 'sticky', bar: css.backgroundColor === raised, flat: css.backgroundColor === 'rgba(0, 0, 0, 0)',
-  shadow: css.boxShadow !== 'none',
+  // Enamel's top bar (the Home top bar work): its stage, and its look.
+  pinned: css.position === 'sticky', stage: strip.dataset.stage || null, flat: css.backgroundColor === 'rgba(0, 0, 0, 0)',
+  shadow: css.boxShadow !== 'none', listTop: box(document.getElementById('library')).top,
   letters: shown(document.querySelector('.letter-strip')), menu: box(document.querySelector('[data-kind="menu"]')),
   // Where things are on the page, for "nothing moves".
   page: [box(document.getElementById('tabs-place')).top + window.scrollY, shelf.getBoundingClientRect().top + window.scrollY,
@@ -142,7 +144,16 @@ def state(m):
     """Home once everything has stopped moving."""
     m.settle()
     time.sleep(0.05)
+    frames(m)
     return m.js(STATE_JS)
+
+
+def frames(m):
+    """Two frames drawn: Enamel's script follows a top bar's stage once a
+    frame (the Home top bar work)."""
+    m.send("WebDriver:ExecuteAsyncScript", {
+        "script": "const done = arguments[arguments.length - 1]; requestAnimationFrame(() => requestAnimationFrame(() => done(true)));",
+        "args": []})
 
 
 def wait(m, predicate, timeout=5):
@@ -231,6 +242,28 @@ def at_tabs(s):
     return abs(s["strip"]["top"]) <= 1 and s["heroBottom"] <= 0.5 and s["shelfBottom"] <= 0.5
 
 
+def at_rest(s):
+    """Enamel's top bar at rest (the Home top bar work): no stage, plain."""
+    return s["stage"] is None and s["flat"] and not s["shadow"]
+
+
+def pinned_bar(s):
+    """Pinned at the top with nothing under it yet: Enamel's see-through bar."""
+    return s["stage"] == "pinned" and not s["flat"] and s["shadow"]
+
+
+def list_under(s):
+    """The list scrolled under it: Enamel's bar over content, with its shadow."""
+    return s["stage"] == "under" and not s["flat"] and s["shadow"]
+
+
+def bar_follows(s):
+    """Pinned, the bar is over content exactly while the list is under it."""
+    if not s["pinned"] or s["strip"]["top"] > 1:
+        return at_rest(s)
+    return list_under(s) if s["listTop"] < s["strip"]["bottom"] - 1 else pinned_bar(s)
+
+
 def row_clear(s):
     under = max(s["strip"]["bottom"], 0)
     tall = s["focus"]["height"] > s["hint"] - under
@@ -272,10 +305,11 @@ def check_shelf(m, check, shots_dir, size):
 def check_page(m, check, shots_dir, size):
     press(m, RIGHT, 2)
     home = state(m)
-    check(f"{size}: on the shelf: no letters, no bar", not home["letters"] and home["flat"] and not home["shadow"], home)
+    check(f"{size}: on the shelf: no letters, no bar (Enamel's top bar at rest)", not home["letters"] and at_rest(home), home)
     s = press(m, DOWN)
     check(f"{size}: Down: the tabs at the top, the hero and the shelf gone", s["tab"] == "movies" and at_tabs(s), s)
-    check(f"{size}: the list is at its top: the letters, and no bar yet", s["letters"] and s["flat"] and not s["shadow"], s)
+    check(f"{size}: the list is at its top: the letters, and nothing under the bar yet (Enamel's pinned stage, or at rest where it scrolls with the page)",
+          s["letters"] and bar_follows(s) and not list_under(s), s)
     shot(m, shots_dir, f"tabs-{size}")
     tv = press(m, RIGHT)
     check(f"{size}: TV Shows, a short list: the tabs haven't moved, no letters",
@@ -292,14 +326,17 @@ def check_page(m, check, shots_dir, size):
     bad = []
     for i in range(1, s["rowCount"]):
         s = press(m, DOWN) if i in (1, 2, 3, s["rowCount"] - 1) else (m.press(DOWN), m.js(STATE_JS))[1]
-        barred = s["bar"] and s["shadow"]
-        top = 0 <= s["strip"]["top"] < 1 and barred == (s["y"] - s["page"][0] > 1) if s["pinned"] else not barred and not s["shadow"]
-        if not (s["row"] == i and row_clear(s) and top and s["letters"]):
+        if not bar_follows(s):
+            # Enamel's script follows the scrolling once a frame: give it one.
+            frames(m)
+            s = m.js(STATE_JS)
+        top = 0 <= s["strip"]["top"] < 1 if s["pinned"] else True
+        if not (s["row"] == i and row_clear(s) and top and bar_follows(s) and s["letters"]):
             bad.append([i, s])
         if i == 10:
             shot(m, shots_dir, f"list-{size}")
-    check(f"{size}: every row down the list is clear of the tabs and the hint bar, the tabs a bar once it scrolls",
-          not bad and (s["bar"] or not s["pinned"]), bad[:1])
+    check(f"{size}: every row down the list is clear of the tabs and the hint bar, the tabs a bar over the list once it scrolls",
+          not bad and (list_under(s) or not s["pinned"]), bad[:1])
     check(f"{size}: the last row keeps the page's margin above the hint bar ({s['hint'] - s['last']['bottom']:.1f} px)",
           close(s["hint"] - s["last"]["bottom"], s["gutter"]), s)
     shot(m, shots_dir, f"list-end-{size}")
@@ -311,7 +348,7 @@ def check_page(m, check, shots_dir, size):
             bad.append([i, s])
     check(f"{size}: and every row back up", not bad, bad[:1])
     s = press(m, UP)
-    check(f"{size}: the tabs again, the list at its top", s["tab"] == "movies" and at_tabs(s) and not s["bar"], s)
+    check(f"{size}: the tabs again, the list at its top", s["tab"] == "movies" and at_tabs(s) and bar_follows(s) and not list_under(s), s)
     s = press(m, UP, 2)
     check(f"{size}: the Menu button: the page's top, the page's side margin above it ({s['menu']['top']:.1f} px)",
           s["kind"] == "menu" and s["y"] == 0 and close(s["menu"]["top"], s["gutter"], 4.5), s)
@@ -502,11 +539,11 @@ def check_by_hand(m, app, check):
     time.sleep(0.2)
     s = m.js(STATE_JS)
     check("the page dragged into the list: the bar and the letters, as with the controller",
-          s["strip"]["top"] == 0 and s["bar"] and s["shadow"] and s["letters"], s)
+          s["strip"]["top"] == 0 and list_under(s) and s["letters"], s)
     m.js(f"window.scrollTo(0, {s['page'][0]} - 60); return true;")
     time.sleep(0.2)
     s = m.js(STATE_JS)
-    check("dragged back a little: neither", s["flat"] and not s["shadow"] and not s["letters"], s)
+    check("dragged back a little: neither", at_rest(s) and not s["letters"], s)
     s = press(m, RIGHT)
     check("the next key: the next tile, the page's top", shelf_right(s, 1) and s["y"] == 0, s)
     m.js("window.scrollTo(0, 0); return true;")
@@ -529,7 +566,7 @@ def check_nothing(m, check, size):
     s = state(m)
     check(f"{size}, nothing to continue: no hero, no shelf, the page's top with the tabs under the Menu button",
           not s["hero"] and not s["shelfShown"] and s["tab"] == "movies" and at_top(s)
-          and s["strip"]["top"] > s["menu"]["bottom"] and s["letters"] and s["flat"], s)
+          and s["strip"]["top"] > s["menu"]["bottom"] and s["letters"] and at_rest(s), s)
     press(m, RIGHT)
     s = press(m, DOWN, 3)
     check(f"{size}, nothing to continue: the list", s["row"] >= 0 and row_clear(s), s)
@@ -597,7 +634,7 @@ def run(m, tmp, shots_dir, check):
                 check(f"{size}: on the shelf: the page's top, the tabs under it and the top of the list peeking in",
                       at_home(s) and s["strip"]["bottom"] <= s["hint"] and s["first"]["top"] + 16 <= s["hint"], s)
             s = press(m, DOWN)
-            check(f"{size}, two films: the tabs still reach the top", s["tab"] == "movies" and at_tabs(s) and s["flat"], s)
+            check(f"{size}, two films: the tabs still reach the top", s["tab"] == "movies" and at_tabs(s) and bar_follows(s) and not list_under(s), s)
             empty = press(m, RIGHT)
             check(f"{size}, no shows at all: the tabs stay there",
                   empty["tab"] == "tv" and at_tabs(empty) and empty["rowCount"] == 0 and empty["y"] == s["y"], empty)
