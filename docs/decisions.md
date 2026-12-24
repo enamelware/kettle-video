@@ -1638,3 +1638,11 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** taking the update on its own, with only the change the removal forces, keeps it small and easy to compare before and after. The upgrade notes in `docs/spec.md` still name the group band where they say what was there before; everything that describes today's screens says section header.
 
 - **Tests:** `tests/test_enamel_section_header.py`, `tests/test_enamel_onboarding_parts.py`, `tests/onboarding_check.py`, `tests/design_system_check.py`.
+
+## 2026-12-24 — The folder steps on a darker band, and folders used once (the darker band work)
+
+**Decision:** on the folder screen Settings opens for one kind, the other kind's folder also says "Folders can only be used once" at the row's end when focused (with its "Used for movies" or "Used for TV shows" badge), and A does nothing there, as on onboarding's TV shows step. The A hint on both folder steps reads "Use this folder", matching the button on the focused row (the designer's choice). How it looks is in `docs/spec.md`, "The layout of both folder steps".
+
+**Reason:** the issue asks for the same layout from Settings, and this keeps the two screens saying the same thing about the same folder. "Use this folder" fits the hint bar in Enamel's smallest supported box, where the longer "This is my TV shows folder" did not.
+
+- **Tests:** `tests/onboarding_check.py`, `tests/settings_check.py`.
