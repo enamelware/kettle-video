@@ -399,13 +399,10 @@ class Run:
 
     def layout(self, s, where):
         self.check(f"{where}: nothing cut off, no sideways scroll", not s["overflowX"] and not s["cutOff"], s["cutOff"])
-        # Enamel's hints never wrap inside themselves, so in its smallest
-        # supported box the long A hint is wider than the bar: a gap
-        # recorded for Enamel (the folder choice screens). Wider than that, every hint fits.
-        if not where.endswith("w320"):
-            self.check(f"{where}: every hint wholly on screen", not s["hintsCut"], s["hintsCut"])
-        else:
-            print(f"note {where}: hints wider than the bar (Enamel gap): {s['hintsCut']}")
+        # Enamel's hints never wrap inside themselves, so A's hint is the short
+        # "Use this folder" (the darker band work): every hint fits in full at
+        # every width, down to Enamel's smallest supported box.
+        self.check(f"{where}: every hint wholly on screen", not s["hintsCut"], s["hintsCut"])
         self.check(f"{where}: one row marked focused, the focused one", s["marked"] == [s["at"]], s["marked"])
         # A button fades in and out with the focus, over Enamel's fast motion.
         s = wait(self.m, lambda t: set(t["buttons"]) <= {t["at"]} and t["buttonsMarked"] == t["buttons"], 2)
@@ -468,7 +465,7 @@ class Run:
               and s["names"][-1] == "I don't have movies" and s["rows"] == 14, s["names"])
         check(f"{where}: Browse somewhere else just above the last row",
               s["names"][-2] == "Browse somewhere else", s["names"])
-        check(f"{where}: hints", s["hints"] == ["A This is my movies folder", "B Quit", "Y Look again"], s["hints"])
+        check(f"{where}: hints", s["hints"] == ["A Use this folder", "B Quit", "Y Look again"], s["hints"])
         self.layout(s, where)
         self.shot("step1", size)
         # Down to the end: the list scrolls, the focused row always in view.
@@ -504,7 +501,7 @@ class Run:
               s["badges"])
         check(f"{where}: the intro says the folder must be a different one", s["intro"]
               == "Pick a different folder from your movies. Inside it, each show should have its own folder.", s["intro"])
-        check(f"{where}: hints", s["hints"] == ["A This is my TV shows folder", "B Back", "Y Look again"], s["hints"])
+        check(f"{where}: hints", s["hints"] == ["A Use this folder", "B Back", "Y Look again"], s["hints"])
         check(f"{where}: the last row, with Browse somewhere else just above it",
               s["names"][-2:] == ["Browse somewhere else", "I don't have TV shows"], s["names"])
         check(f"{where}: the Movies folder has no button, every other folder has one",
@@ -687,7 +684,7 @@ class Run:
               and s["names"][-1] == "I don't have movies", s)
         check(f"{where}: screen 1's own words are back", s["stepLabel"] == "Step 1 of 3"
               and s["title"].endswith("Which folder has your movies?")
-              and s["hints"] == ["A This is my movies folder", "B Quit", "Y Look again"], s)
+              and s["hints"] == ["A Use this folder", "B Quit", "Y Look again"], s)
         self.layout(s, f"screen 1 after no videos at {size}")
         check(f"{where}: nothing written to the settings or the saved data", self.saved(settings_file) == before)
         self.nowhere.clear()
@@ -910,7 +907,7 @@ class Run:
         s = wait(m, lambda s: s["step"] == "1" and s["text"] == "Internal storage › Picked")
         check(f"{where}: a picked folder shows screen 1, focused on its row, ready to choose", s["step"] == "1"
               and s["text"] == "Internal storage › Picked" and s["focusedInView"]
-              and s["hints"][0] == "A This is my movies folder"
+              and s["hints"][0] == "A Use this folder"
               and s["names"][-2:] == ["Browse somewhere else", "I don't have movies"], s)
         self.layout(s, where)
         self.nowhere.clear()

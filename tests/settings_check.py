@@ -323,10 +323,10 @@ def check_folders(m, shots_dir, check, app):
     shoot(m, shots_dir, "settings-movies-folder")
     check("A on Movies opens the folder screen for movies only, no step label",
           s["onboarding"] and not s["settings"] and s["change"] == "movies" and s["step"] == "", s)
-    check("the current folder is focused, with its badge", "Films" in s["activeText"] and "Movies" in s["activeText"], s)
+    check("the current folder is focused, with its badge", "Films" in s["activeText"] and "Used for movies" in s["activeText"], s)
     check("Stop using a movies folder is last", s["folderRows"][-1].startswith("Stop using a movies folder"), s["folderRows"])
-    check("the hint bar says This is my movies folder, Back and Look again",
-          "THIS IS MY MOVIES FOLDER" in s["hint"] and "B BACK" in s["hint"] and "Y LOOK AGAIN" in s["hint"], s["hint"])
+    check("the hint bar says Use this folder, Back and Look again",
+          "A USE THIS FOLDER" in s["hint"] and "B BACK" in s["hint"] and "Y LOOK AGAIN" in s["hint"], s["hint"])
     check_base(m, check, "the movies folder screen", [])
     s = m.js(STATE_JS)
     s = focus_folder(m, "Shows")

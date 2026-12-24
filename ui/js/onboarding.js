@@ -69,6 +69,11 @@ const READY = {
 const NOTHING_FOUND = { step: STEP_3, title: "Nothing found in these folders", intro: "", back: "Back" };
 const SCAN_TROUBLE = { step: STEP_3, title: "Couldn't read your folders", intro: "", back: "Back" };
 
+// A folder row's button, shown on the focused row only, and A's hint on both
+// folder steps, so the hint matches the button and fits the hint bar at every
+// width (the darker band work).
+const USE_FOLDER = "Use this folder";
+
 // The two folder steps (the darker band work): the kind in the title is
 // highlighted in the accent colour, and the step label, title and intro sit
 // on Enamel's section band, the list in its content column.
@@ -79,7 +84,7 @@ const SCREENS = {
     kind: "movies",
     intro: "Folders with videos, grouped by where they are. Kettle only reads them: it never moves, renames or creates anything.",
     skip: "I don't have movies",
-    select: "This is my movies folder",
+    select: USE_FOLDER,
     back: "Quit",
   },
   2: {
@@ -88,14 +93,13 @@ const SCREENS = {
     kind: "TV shows",
     intro: "Pick a different folder from your movies. Inside it, each show should have its own folder.",
     skip: "I don't have TV shows",
-    select: "This is my TV shows folder",
+    select: USE_FOLDER,
     back: "Back",
   },
 };
 
-// A folder row's button, shown on the focused row only, and the reason in
-// its place on a folder already used for the other kind.
-const USE_FOLDER = "Use this folder";
+// The reason in a folder row's button's place, on a folder already used for
+// the other kind, and that folder's badge.
 const USED_ONCE = "Folders can only be used once";
 const USED_FOR = { movies: "Used for movies", tv: "Used for TV shows" };
 
