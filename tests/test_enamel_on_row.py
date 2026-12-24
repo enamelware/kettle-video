@@ -2,8 +2,8 @@
 # Copyright (C) 2026 Mario Carabotta
 
 """Enamel 0.27.0 comes in: a resting button is solid again, and a row's
-buttons take the see-through "On row" variant by themselves (issue 93, the
-Enamel 0.27.0 upgrade).
+buttons take the see-through "On row" variant by themselves (the Enamel 0.27.0
+upgrade).
 
 Checks: the vendored copy is at least 0.27.0 (the pin and the copies agreeing
 is tests/test_enamel.py); in it, a resting Default button is filled with the
