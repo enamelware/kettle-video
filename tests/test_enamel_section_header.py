@@ -10,9 +10,9 @@ onboarding builds each place's heading from the section header's classes, the
 drive or the card first and the folder count as its detail; nothing in the
 app, its tests or the docs that describe today's screens names the group band;
 "Theming hooks" in docs/spec.md lists the new classes; the app's own styles
-never set a button's fill, so buttons follow Enamel's; the parts that wait for
-later work (the Top bar, the column, the section band, a row's buttons and
-message at its end) aren't used yet. How it looks is tests/onboarding_check.py.
+never set a button's fill, so buttons follow Enamel's; the Top bar, which waits for
+later work, isn't used yet (the column, the section band and a row's
+buttons and message at its end are, since the darker band work). How it looks is tests/onboarding_check.py.
 
 Run from the repo root:  python3 -m unittest tests.test_enamel_section_header -v
 """
@@ -96,7 +96,9 @@ class SectionHeaderTest(unittest.TestCase):
     def test_the_parts_for_later_work_are_not_used_yet(self):
         for path in ui_sources():
             source = read(path)
-            for name in ("en-topbar", "en-column", "en-sectionband", "en-row__actions", "en-row__message--trailing"):
+            # The column, the section band and a row's end are used since the
+            # darker band work.
+            for name in ("en-topbar",):
                 with self.subTest(path=path.name, name=name):
                     self.assertNotIn(name, source)
 

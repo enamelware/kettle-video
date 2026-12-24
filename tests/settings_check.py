@@ -21,7 +21,8 @@ opens; its own temporary settings.json. Checks:
     width; B goes back to its row; mpv's row shows its note and link;
   - A on Movies opens onboarding's folder screen for movies only: no step
     label, the current folder focused with its badge, Stop using a movies
-    folder last; the TV shows folder refused with its sentence in the row;
+    folder last; the TV shows folder refused with "Folders can only be
+    used once" in the row;
     Cinema chosen: back on the Movies row, which now says Internal storage ›
     Cinema, and the toast shows the rescan and its result;
   - Stop using TV shows: TV shows says Not set; then stopping movies too is
@@ -331,8 +332,9 @@ def check_folders(m, shots_dir, check, app):
     s = m.js(STATE_JS)
     s = focus_folder(m, "Shows")
     s = press(m, SPACE, lambda s: s["message"])
-    check("the TV shows folder is refused with its sentence in the row",
-          s["message"] == settings_screen.SAME_TV and s["onboarding"], s)
+    # The other kind's folder says why at the row's end (the darker band work).
+    check("the TV shows folder is refused with Folders can only be used once in the row",
+          s["message"] == "Folders can only be used once" and s["onboarding"], s)
     s = focus_folder(m, "Cinema")
     s = press(m, SPACE, lambda s: s["settings"] and s["activeIndex"] == 0, 10)
     check("Cinema chosen: back on the Movies row, which now says Internal storage › Cinema",
