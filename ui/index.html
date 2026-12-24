@@ -112,14 +112,22 @@
   <!-- Takes no space: where the tabs stand on the page, which the page scrolls
        to (the moving shelf work). Pinned, the tabs themselves can't say. -->
   <div id="tabs-place"></div>
-  <!-- The L1 and R1 work: Enamel's shoulder glyphs at the two ends of the tabs'
-       bar, shown while those buttons switch tabs. Signs only, never focusable. -->
-  <nav id="tab-strip" class="tab-strip en-tabs" role="tablist" hidden>
-    <span class="tab-glyph en-glyph en-glyph--shoulder" data-side="previous" aria-hidden="true">L1</span>
-    <div class="tab en-tab" role="tab" tabindex="-1" data-tab="movies" aria-selected="true">Movies <span class="tab-count en-tab__count" data-role="count"></span></div>
-    <div class="tab en-tab" role="tab" tabindex="-1" data-tab="tv" aria-selected="false" aria-label="TV shows, beta">TV Shows&nbsp;(beta) <span class="tab-count en-tab__count" data-role="count"></span></div>
-    <span class="tab-glyph en-glyph en-glyph--shoulder" data-side="next" aria-hidden="true">R1</span>
-  </nav>
+  <!-- The tabs in Enamel's top bar (the Home top bar work), with no title strip:
+       Enamel's script follows its stage (at rest, pinned, content under it)
+       and whether L1 and R1 fit, and keeps the page's top scroll padding at
+       its height. The L1 and R1 work: Enamel's shoulder glyphs at the two
+       ends of its tab row, shown while those buttons switch tabs. Signs only,
+       never focusable. -->
+  <header id="tab-strip" class="tab-strip en-topbar" hidden>
+    <div class="en-topbar__tabs">
+      <span class="tab-glyph en-glyph en-glyph--shoulder" aria-hidden="true">L1</span>
+      <nav class="en-tabs" role="tablist">
+        <div class="tab en-tab" role="tab" tabindex="-1" data-tab="movies" aria-selected="true">Movies <span class="tab-count en-tab__count" data-role="count"></span></div>
+        <div class="tab en-tab" role="tab" tabindex="-1" data-tab="tv" aria-selected="false" aria-label="TV shows, beta">TV Shows&nbsp;(beta) <span class="tab-count en-tab__count" data-role="count"></span></div>
+      </nav>
+      <span class="tab-glyph en-glyph en-glyph--shoulder" aria-hidden="true">R1</span>
+    </div>
+  </header>
 
   <main id="library" hidden>
     <section class="source" data-source="movies">

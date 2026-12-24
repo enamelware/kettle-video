@@ -20,7 +20,9 @@
    Since the Enamel 0.6.0 upgrade (Enamel 0.6.0) the hint bar is Enamel's own height,
    --en-c-hintbar-height, which Enamel's script keeps at the bar's real
    height (on its parent, body); since the folder choice screens the app also keeps it at the
-   bar's real height at the root, where the scroll room is set. */
+   bar's real height at the root, where the scroll room is set.
+   Since the Home top bar work Enamel's script keeps the top padding at the
+   tab bar's real height while it is pinned, over this one. */
 html {
   scroll-padding-top: var(--tab-strip-height);
   scroll-padding-bottom: var(--en-c-hintbar-height);
@@ -433,38 +435,16 @@ body[data-show-paths] .row-path {
 }
 
 .action-bar[hidden],
-.continue-watching[hidden],
-.tab-strip[hidden] {
+.continue-watching[hidden] {
   display: none;
 }
 
+/* The tabs are Enamel's top bar (the Home top bar work): it pins them, draws
+   its stages, places L1 and R1 and leaves them out where they don't fit.
+   The app only places the bar on the page: across the whole window, out of
+   the page's side margin, with the page's space under it. */
 .tab-strip {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  align-items: center;
-  /* Wider than Enamel's gap, so a focused tab's ring never runs under
-     its neighbour. Room for a ring, which should be px, but Enamel has no
-     px token for it: it stays on the gap token until Enamel has one (the Enamel 0.11.0 upgrade). */
-  gap: var(--en-space-gap);
-  /* One line of tabs; taller when they wrap onto another line (Enamel's
-     tabs wrap), and the app keeps --tab-strip-height at its real height. */
-  min-height: calc(var(--en-size-target) + 2 * var(--en-space-gap));
   margin: 0 calc(-1 * var(--en-space-gutter)) var(--en-space-inset);
-  /* The tabs are centred, so the side padding only matters in a narrow
-     space. Since Enamel 0.8.0 (the Enamel 0.8.0 upgrade) it is the gap rather than the gutter,
-     so with 0.8.0's larger tab text the beta tab still fits on one line in
-     the smallest supported box, keeping "(BETA)" beside "SHOWS" (the TV beta label).
-     Side padding like this should be px, so larger text isn't squeezed by
-     it; Enamel has no px token for it yet (asked on the Enamel 0.11.0 upgrade). */
-  padding: var(--en-space-gap);
-}
-
-/* Once the list passes under the tabs they are a bar (the moving shelf work):
-   the raised surface, full width, with a soft shadow on its bottom edge. */
-.tab-strip[data-over-list] {
-  background-color: var(--en-surface-raised);
-  box-shadow: var(--en-shadow-3);
 }
 
 .tab {
@@ -475,29 +455,23 @@ body[data-show-paths] .row-path {
   font-variant-numeric: tabular-nums;
 }
 
-/* L1 and R1 at the two ends of the bar (the L1 and R1 work): Enamel's shoulder
-   glyph at its own size, out of the tabs' layout so it never moves them. They
-   show while the two buttons switch tabs: with the tabs at the top of the
-   window or, with no shelf, unless the Menu button has the focus. The app
-   leaves them out where they don't fit beside the tabs. */
+/* L1 and R1 at the two ends of the bar (the L1 and R1 work): Enamel's, placed
+   and left out where they don't fit by Enamel's top bar. They show while the
+   two buttons switch tabs, which the app decides: with the tabs at the top of
+   the window or, with no shelf, unless the Menu button has the focus. So with
+   no shelf they show at rest too, and in a short window where the bar
+   scrolls with the page; and never while the buttons do nothing. */
 .tab-glyph {
-  position: absolute;
-  inset-block: 0;
-  margin-block: auto;
-  visibility: hidden;
   cursor: default;
 }
 
-.tab-glyph[data-side="previous"] {
-  left: var(--en-space-gutter);
+.continue-watching:not([hidden]) ~ .tab-strip:not([data-at-top]) .tab-glyph,
+.continue-watching[hidden] ~ .tab-strip[data-menu-focused] .tab-glyph {
+  visibility: hidden;
 }
 
-.tab-glyph[data-side="next"] {
-  right: var(--en-space-gutter);
-}
-
-.continue-watching:not([hidden]) ~ .tab-strip[data-glyphs-fit][data-at-top] .tab-glyph,
-.continue-watching[hidden] ~ .tab-strip[data-glyphs-fit]:not([data-menu-focused]) .tab-glyph {
+.continue-watching:not([hidden]) ~ .tab-strip[data-at-top]:not([data-glyphs-fit="false"]) .tab-glyph,
+.continue-watching[hidden] ~ .tab-strip:not([data-glyphs-fit="false"], [data-menu-focused]) .tab-glyph {
   visibility: visible;
 }
 
@@ -566,8 +540,8 @@ body[data-show-paths] .row-path {
 /* The letter strip: touch only, down the right edge between the tab strip
    and the hint bar. Only letters that have films; the current one is bold
    with a bar beside it, never colour alone.
-   Since the letter strip fix it is level with the tab strip and comes later in the page,
-   so it is drawn in front. Only the letters are drawn, with nothing behind
+   Since the letter strip fix it is drawn in front of the tab strip: stacked
+   no lower (Enamel's top bar since the Home top bar work) and later in the page. Only the letters are drawn, with nothing behind
    them, and in a narrow window only the empty end of the unselected TV Shows
    tab can reach them. When every
    letter can't fit at a readable size the strip scrolls by touch, and the
@@ -952,15 +926,11 @@ body[data-show-paths] .row-path {
     scroll-padding-top: 0;
   }
 
-  /* Not static: the L1 and R1 glyphs stand at its ends. */
+  /* Enamel's way to let its top bar scroll with the page (the Home top bar
+     work): it then stays at rest, never a bar, and Enamel's script clears
+     the scroll padding it keeps. */
   .tab-strip {
     position: relative;
-  }
-
-  /* Nothing passes under them, so they are never a bar. */
-  .tab-strip[data-over-list] {
-    background-color: transparent;
-    box-shadow: none;
   }
 
   /* The letter strip runs from the top of the window, so its letters fit

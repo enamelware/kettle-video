@@ -93,14 +93,9 @@ class SectionHeaderTest(unittest.TestCase):
                     with self.subTest(path=path.name, selector=selector.strip()):
                         self.assertNotRegex(body, r"background")
 
-    def test_the_parts_for_later_work_are_not_used_yet(self):
-        for path in ui_sources():
-            source = read(path)
-            # The column, the section band and a row's end are used since the
-            # darker band work.
-            for name in ("en-topbar",):
-                with self.subTest(path=path.name, name=name):
-                    self.assertNotIn(name, source)
+    # Every part Enamel 0.26.0 added is now in use: the top bar since the Home
+    # top bar work (tests/test_home_top_bar.py), the column, the section band
+    # and a row's end since the darker band work (tests/onboarding_check.py).
 
 
 if __name__ == "__main__":

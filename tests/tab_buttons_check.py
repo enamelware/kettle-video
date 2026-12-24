@@ -59,7 +59,7 @@ return {
   boxes: glyphs.map(box), size: [size.width, size.height], strip: box(strip), width: document.documentElement.clientWidth,
   tabs: [...strip.querySelectorAll('.tab')].map(box),
   letters: [...document.querySelectorAll('.source:not([hidden]) .letter-strip:not([hidden])')].map(box),
-  gap: parseFloat(getComputedStyle(strip).columnGap),
+  gap: parseFloat(getComputedStyle(strip.querySelector('.en-tabs')).columnGap),
   quiet: glyphs.every(g => g.getAttribute('aria-hidden') === 'true' && g.tabIndex < 0),
   overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
 };

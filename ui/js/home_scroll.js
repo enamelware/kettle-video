@@ -181,12 +181,11 @@ function sayNameUnderTile(under) {
   continueEl.toggleAttribute("data-name-under-tile", under);
 }
 
-// The tabs' bar and the Movies list's letters follow the page, however it was
-// moved. The tile's name waits for the end of a movement.
+// The Movies list's letters and the L1 and R1 glyphs follow the page, however
+// it was moved (the bar's own look is Enamel's, which follows it too). The
+// tile's name waits for the end of a movement.
 export function showPlace() {
-  const past = window.scrollY - tabsTop();
-  stripEl.toggleAttribute("data-at-top", past >= -1);
-  stripEl.toggleAttribute("data-over-list", past > 1);
+  stripEl.toggleAttribute("data-at-top", window.scrollY - tabsTop() >= -1);
   if (!moving) sayNameUnderTile(nameUnderTile(window.scrollY));
 }
 

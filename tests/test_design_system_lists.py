@@ -31,7 +31,6 @@ LIST_SELECTORS = {
     "h2",
     "h3.group-heading",
     "#library",
-    ".tab-strip[data-over-list]",
     ".file-row.en-row",
     ".file-row.en-row:focus",
     ".file-row.en-row:focus .row-label",
