@@ -4,8 +4,8 @@
 // Onboarding (the folder choice screens): on first launch, choose the Movies folder (screen
 // 1), then the TV Shows folder (screen 2), from the folders the backend
 // found with videos (the folder finder). When no folder is found anywhere, "No videos
-// found yet" shows in place of screen 1 (the No videos found screen). Built only from Enamel
-// 0.9.0's parts: the step label, group bands, list rows with their meta line,
+// found yet" shows in place of screen 1 (the No videos found screen). Built only from Enamel's
+// parts: the step label, section headers (since the Enamel 0.26.0 upgrade), list rows with their meta line,
 // the badge, the message in a row, numbered steps and the button. The page
 // only ever sees ids, names and counts; the backend checks the choice and
 // saves it in settings.json.
@@ -222,15 +222,16 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     if (!failed) setError(problemEl, "");
   }
 
-  function band(place) {
+  function placeHeading(place) {
     const heading = document.createElement("h2");
-    // Filled with a drive for storage on the device; outlined with a card
-    // for a card or a drive you can take out.
+    // Enamel's section header: a drive for storage on the device, a card for
+    // a card or a drive you can take out, so the icon and the name tell them
+    // apart; the folder count is its detail.
     const removable = place.kind !== "internal";
-    heading.className = removable ? "folder-band en-band en-band--outline" : "folder-band en-band";
-    const name = addSpan(heading, "en-band__name", "");
+    heading.className = "folder-heading en-sectionheader";
+    const name = addSpan(heading, "en-sectionheader__name", "");
     name.append(icon(removable ? CARD_ICON : DRIVE_ICON), document.createTextNode(place.name));
-    addSpan(heading, "en-band__count", folders(place.folders.length));
+    addSpan(heading, "en-sectionheader__detail", folders(place.folders.length));
     return heading;
   }
 
@@ -431,7 +432,7 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
         list.appendChild(row);
         rows.push(row);
       }
-      parts.push(band(place), list);
+      parts.push(placeHeading(place), list);
     }
     if (answer && places.length === 0) {
       const none = document.createElement("p");

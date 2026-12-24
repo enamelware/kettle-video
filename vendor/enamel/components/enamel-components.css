@@ -1,17 +1,19 @@
 /*
- * Enamel components, version 0.20.0.
+ * Enamel components, version 0.26.0.
  * Copyright (c) 2026 Mario Carabotta
  * SPDX-License-Identifier: MIT
  * Plain CSS. Link tokens/enamel.css first, then this file.
  * Colour, type, spacing and radius come from --en- tokens only. Sizes that
- * have no token are component variables (--en-c-), declared once below.
+ * have no token are component variables (--en-c-), declared once below, and so
+ * are a button's two see-through fills, mixed from tokens.
  * Which unit, by one question: should this grow when the user makes text
  * bigger? Yes is rem. No is px: lines, the focus ring, corners, shadows, the
  * lift, and side padding that would squeeze text if it grew. Enamel never sets
  * the root font size. Every component is sized by its
  * content and the space it is given, never by the screen: text wraps, rows
  * of hints, tabs and buttons wrap, heights are minimums, and tiles take
- * their width from their shelf (a size container).
+ * their width from their shelf (a size container). The one text that is cut
+ * short instead of wrapping is a tab's second line.
  * State comes from standard attributes: aria-selected, aria-pressed,
  * aria-current, disabled, open, hidden, plus data-en-selectable on text that
  * stays selectable, data-en-pointer="hidden" on <html> to hide the pointer
@@ -28,11 +30,13 @@
  * <html> or any element is the lighter fallback, for devices that stutter.
  * data-en-look="baseline" on <html> or any element is the baseline look; its
  * values are in tokens/enamel.css.
- * The picker dialog and the toast also have a small behaviour script,
- * components/enamel-components.js. These styles do not need it: a picker or
- * toast written by hand in HTML looks right without it, stopping one minimum
- * hint bar height (--en-size-bar) above the bottom. With it, they stop at the
- * real hint bar's top however tall the bar has grown.
+ * The picker dialog, the toast and the top bar also have a small behaviour
+ * script, components/enamel-components.js. These styles do not need it: a
+ * picker or toast written by hand in HTML looks right without it, stopping one
+ * minimum hint bar height (--en-size-bar) above the bottom. With it, they stop
+ * at the real hint bar's top however tall the bar has grown. A top bar without
+ * it stays at rest, or pinned with a title strip; the script follows its
+ * stages (data-stage) and whether its glyphs fit (data-glyphs-fit).
  */
 :root {
   --en-c-hint-gap: 1.75rem;            /* space between hints in the hint bar */
@@ -50,6 +54,8 @@
   --en-c-shelf-room: calc((var(--en-focus-ring-offset) + var(--en-focus-ring-start)) * var(--en-focus-scale)
                      + (var(--en-focus-scale) - 1) * var(--en-c-tile-large-max) / 2); /* room around a shelf's tiles for the ring at its thickest and the growth */
   --en-c-button-padding: 36px;      /* side padding inside a button */
+  --en-c-button-fill: color-mix(in srgb, var(--en-text-strong) 15%, transparent); /* a button at rest: see-through white, a step lighter than whatever is behind it */
+  --en-c-button-fill-disabled: color-mix(in srgb, var(--en-surface-bar) 20%, transparent); /* a disabled button: see-through black, a step darker than what is behind it */
   --en-c-toggle-width: 3.75rem;        /* toggle track */
   --en-c-toggle-height: 2.25rem;       /* toggle track */
   --en-c-toggle-padding: 0.25rem;      /* between toggle track and thumb */
@@ -69,6 +75,8 @@
   --en-c-text-detail: var(--en-text-small); /* picker row description and toast text (measured: the same as the small text) */
   --en-c-backdrop-strength: 85%;       /* how dark the page goes behind a dialog (Steam's value) */
   --en-c-backdrop-blur: 3px;           /* how blurred it goes (Steam's value) */
+  --en-c-topbar-strength: 60%;         /* how dark the top bar's see-through black is, once pinned (Gaming Mode's, measured) */
+  --en-c-topbar-blur: 8px;             /* how blurred the content under the top bar goes */
   --en-c-toast-width: 28rem;           /* widest toast; a shorter message makes it narrower (measured) */
   --en-c-hintbar-height: var(--en-size-bar); /* where the picker's layer and the toast stop above the hint bar; the behaviour script keeps it at the real bar's height, which grows when its hints wrap */
   --en-c-statpanel-min: 18rem;         /* the narrowest a stat panel sits beside another; below it a pair stacks */
@@ -81,6 +89,9 @@
   --en-c-satin-shadow: var(--en-satin-shadow); /* these three soft shadows are dropped by the lighter fallback */
   --en-c-lift-shadow: var(--en-lift-shadow);
   --en-c-press-shadow: var(--en-press-shadow);
+  --en-c-column-min: 30rem;            /* the narrowest the content column is at two thirds: room for a row's title and a button side by side */
+  --en-c-column-width: max(var(--en-size-column), min(100% - 2 * var(--en-space-gutter),
+                       (var(--en-c-column-min) - var(--en-size-column)) * 10000)); /* two thirds of the space; where that would be narrower than --en-c-column-min, the space less a gutter at each side */
 }
 
 /* The baseline look. Its values are tokens (tokens/enamel.css); these five
@@ -263,6 +274,33 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 .en-tab:focus-visible { box-shadow: none; }
 .en-tab__count { color: var(--en-text-muted); }
 .en-tab[aria-selected="true"] .en-tab__count { color: var(--en-text-soft); }
+/* A tab can start with an icon, a plain .en-icon in the label's colour, and
+   can have a second line under its label. The label and the second line then
+   share one plain element, and the count, dot or badge comes after it. The
+   tab is as wide as its longest line. A second line too long for its space is
+   cut short with an ellipsis and never makes the tab wider than its space;
+   the label still wraps. With one line of each, the tab is as tall as a list
+   row and --en-space-tight above and below. */
+.en-tab:has(.en-tab__meta) {
+  min-height: max(var(--en-size-target), calc(var(--en-size-row) + 2 * var(--en-space-tight)));
+  padding-block: var(--en-space-tight);
+}
+.en-tab > :has(> .en-tab__meta) {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+  min-width: 0;
+}
+.en-tab:has(> .en-icon), .en-tab:has(.en-tab__meta) { text-align: left; }
+.en-tab__meta {
+  overflow: hidden;
+  color: var(--en-text-muted);
+  font-weight: var(--en-weight-regular);
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+.en-tab[aria-selected="true"] .en-tab__meta { color: var(--en-text-soft); }
 .en-dot {
   display: inline-block;
   flex: none;
@@ -274,7 +312,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 }
 
 /* c) List row. At least --en-size-row tall, and --en-size-row-control with a
-   toggle or a button at its end; a long title wraps. */
+   toggle, a button or actions at its end; a long title wraps. */
 .en-rows {
   display: flex;
   flex-direction: column;
@@ -341,6 +379,69 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 .en-row__message .en-icon {
   color: var(--en-danger);
   stroke: var(--en-focus-fill-ink);
+}
+
+/* Actions and a message at a row's end. The row's text (its title, any badge
+   and its meta) is one plain element, then the actions: buttons side by side,
+   centred on the row's height. The text keeps at least half the row, and wraps
+   before the buttons; when the buttons don't fit in the other half they go on
+   a line of their own under the text, still at the right. A row with a message
+   at its end has no buttons: the message comes after the text, at the row's
+   right end and centred on its height, or, when it doesn't fit in the other
+   half, on a line of its own under the text, starting where the text starts.
+   Both are laid out on every row that has them and shown only on the focused
+   row, so nothing moves when they appear. Hidden, they are out of reach for
+   screen readers, taps and the focus alike. A row with actions looks focused
+   while one of its buttons has the focus, a tap's included, so a shown button
+   stays shown while it is pressed. */
+.en-row:has(> .en-row__actions) {
+  flex-wrap: wrap;
+  min-height: var(--en-size-row-control);
+  padding-block: var(--en-space-gap);
+}
+.en-row:has(> .en-row__actions :is(:focus-visible, [data-focused="true"])),
+.en-row:has(> .en-row__actions :focus) {
+  outline: none;
+  background-color: var(--en-surface-control);
+  color: var(--en-text-strong);
+}
+.en-row:has(> .en-row__actions :is(:focus-visible, [data-focused="true"])) .en-row__meta,
+.en-row:has(> .en-row__actions :focus) .en-row__meta { color: var(--en-text-soft); }
+.en-row:has(> .en-row__actions :is(:focus-visible, [data-focused="true"])) .en-badge,
+.en-row:has(> .en-row__actions :focus) .en-badge { background: var(--en-surface-page); }
+.en-row > :has(~ :is(.en-row__actions, .en-row__message--trailing)) {
+  display: flex;
+  flex: 1 1 50%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--en-space-gap);
+  min-width: 0;
+}
+.en-row__actions {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--en-space-gap);
+  min-width: 0;
+  margin-left: auto;
+}
+.en-row__actions,
+.en-row__message--trailing {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--en-motion-fast) var(--en-ease-standard),
+              visibility var(--en-motion-fast);
+}
+.en-row__message--trailing {
+  flex: 0 1 auto;
+  animation: none;
+}
+.en-row:is(:focus-visible, [data-focused="true"]) > :is(.en-row__actions, .en-row__message--trailing),
+.en-row:has(> .en-row__actions :is(:focus-visible, [data-focused="true"])) > .en-row__actions,
+.en-row:has(> .en-row__actions :focus) > .en-row__actions {
+  visibility: visible;
+  opacity: 1;
 }
 
 /* d) Tile. The ring is drawn by ::after, which spans the frame and track.
@@ -434,6 +535,8 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 }
 
 /* e) Button. At least --en-size-button tall, and never below the touch target.
+   At rest its fill is see-through white, so it shows on any row, focused or
+   not; disabled, it is see-through black.
    Focus: the face rises --en-lift over --en-motion-medium as its accent underside
    appears, in cream with dark text, and settles back over --en-motion-fast.
    Pressed: it drops onto its underside over --en-motion-fast and darkens; release
@@ -447,7 +550,7 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   min-height: max(var(--en-size-target), var(--en-size-button));
   padding: 0 var(--en-c-button-padding);
   border-radius: var(--en-radius-face);
-  background-color: var(--en-surface-control);
+  background-color: var(--en-c-button-fill);
   background-image: var(--en-satin-light);
   box-shadow: var(--en-satin-edge), var(--en-c-satin-shadow);
   color: var(--en-text);
@@ -484,7 +587,10 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   transform: translateY(0);
   transition-duration: var(--en-motion-fast);
 }
-.en-button:disabled { color: var(--en-text-muted); }
+.en-button:disabled {
+  background-color: var(--en-c-button-fill-disabled);
+  color: var(--en-text-muted);
+}
 
 /* f) Toggle: a button with aria-pressed. The thumb is ::before. */
 .en-toggle {
@@ -871,35 +977,29 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   font-weight: var(--en-weight-regular);
 }
 
-/* m) Group band: the header of a group of list rows, with an icon, a name in
-   capitals and a count on the right. The icon sits inside the name, so the
-   two stay together. It never takes focus. The two kinds
-   differ by fill and by icon, not by colour alone: the default band is
-   filled, the outlined one is drawn with a line as thick as its icon's. When
-   the name and count don't fit side by side, the count moves onto a line of
-   its own, still on the right. */
-.en-band {
+/* m) Section header: the heading above a group of list rows, in plain
+   capitals as large as a row's title, with no fill, outline or shadow in any
+   look. An optional icon sits inside the name, so the two stay together, and
+   an optional detail sits at the right end, ending where a row's text ends.
+   It never takes focus. When the name and the detail don't fit side by side,
+   the detail moves onto a line of its own, still on the right. After other
+   content it has more space above it than below, so it stays with its own
+   rows. */
+.en-sectionheader {
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--en-space-tight) var(--en-space-icon);
   margin: 0 0 var(--en-space-gap);
-  padding: var(--en-space-gap) var(--en-space-inset);
-  border-radius: var(--en-radius-face);
-  background-color: var(--en-surface-control);
-  background-image: var(--en-satin-light);
-  box-shadow: var(--en-satin-edge), var(--en-c-satin-shadow);
+  padding: 0 var(--en-space-inset) 0 0;
   color: var(--en-text-strong);
-  font-size: var(--en-text-caps);
-  font-weight: var(--en-weight-bold);
+  font-size: var(--en-text-body);
+  font-weight: var(--en-weight-semibold);
   overflow-wrap: anywhere;
 }
-.en-band--outline {
-  background: none;
-  box-shadow: inset 0 0 0 var(--en-c-icon-stroke) var(--en-text-muted);
-}
-.en-band__name {
+.en-sectionheader:not(:first-child) { margin-top: var(--en-space-inset); }
+.en-sectionheader__name {
   display: inline-flex;
   align-items: center;
   gap: var(--en-space-icon);
@@ -907,9 +1007,10 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   text-transform: uppercase;
   letter-spacing: var(--en-caps-tracking);
 }
-.en-band__count {
+.en-sectionheader__detail {
   margin-left: auto;
-  color: var(--en-text-soft);
+  text-align: right;
+  color: var(--en-text-muted);
   font-size: var(--en-text-small);
   font-weight: var(--en-weight-regular);
 }
@@ -946,6 +1047,19 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   justify-content: center;
   row-gap: var(--en-space-tight);
   padding-block: var(--en-space-tight);
+}
+/* With an icon too, the icon keeps its place at the start of the tab, so only
+   the badge moves under the label, never the label under its icon. */
+.en-tab:has(> .en-icon):has(> .en-badge) {
+  position: relative;
+  justify-content: flex-start;
+  padding-left: calc(var(--en-c-tab-padding) + var(--en-c-icon-size) + var(--en-space-gap));
+}
+.en-tab:has(> .en-badge) > .en-icon {
+  position: absolute;
+  inset-block: 0;
+  left: var(--en-c-tab-padding);
+  margin-block: auto;
 }
 
 /* o) Numbered steps: an ordered list of two to five short steps. Each number
@@ -1098,6 +1212,114 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   stroke: var(--en-focus-fill-ink);
 }
 
+/* t) Top bar: a full-width bar pinned to the top of what scrolls, made of
+   tabs (b) and the hint bar's L1 and R1 glyphs (a), with an optional title
+   strip above its tab row. The tabs are centred; L1 is at the left gutter
+   and R1 at the right, centred on the tab row and out of its layout, so they
+   never move a tab. Three stages, which the behaviour script keeps in
+   data-stage: at rest (no attribute; the bar sits in the page) it has no
+   background, no shadow and no glyphs; pinned ("pinned": at the top, nothing
+   under it yet) it is see-through black with a light shadow, and shows L1 and
+   R1; with content under it ("under") the same black blurs that content, the
+   shadow is heavier and the bar's own text turns white. A bar with a title
+   strip is pinned from the start. data-glyphs-fit="false", also from the
+   script, leaves out glyphs the tabs leave no room for. With the lighter
+   fallback there is no blur and no shadow: the bar is solid, the near black
+   it is when pinned over the page. It has no motion of its own. */
+.en-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.en-topbar__title {
+  margin: 0;
+  padding: var(--en-space-gap) var(--en-space-gutter);
+  color: var(--en-text-strong);
+  font-size: var(--en-text-heading);
+  font-weight: var(--en-weight-bold);
+  overflow-wrap: anywhere;
+}
+.en-topbar__tabs {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--en-size-target) + 2 * var(--en-space-gap));
+  padding: var(--en-space-gap);
+}
+/* Wider than a set of tabs' own gap, so a ring never runs under a neighbour. */
+.en-topbar__tabs > .en-tabs { gap: var(--en-space-gap); }
+.en-topbar__tabs > .en-glyph {
+  position: absolute;
+  inset-block: 0;
+  margin-block: auto;
+  visibility: hidden;
+}
+.en-topbar__tabs > .en-glyph:first-child { left: var(--en-space-gutter); }
+.en-topbar__tabs > .en-glyph:last-child { right: var(--en-space-gutter); }
+.en-topbar:is([data-stage="pinned"], [data-stage="under"], :has(> .en-topbar__title)) {
+  background-color: color-mix(in srgb, var(--en-surface-bar) var(--en-c-topbar-strength), transparent);
+  box-shadow: var(--en-shadow-2);
+}
+.en-topbar:is([data-stage="pinned"], [data-stage="under"], :has(> .en-topbar__title)):not([data-glyphs-fit="false"]) > .en-topbar__tabs > .en-glyph {
+  visibility: visible;
+}
+.en-topbar[data-stage="under"] {
+  backdrop-filter: blur(var(--en-c-topbar-blur));
+  box-shadow: var(--en-shadow-3);
+}
+/* With content under it, what is drawn straight on the bar turns white, the
+   one colour that keeps its contrast over the brightest content seen through
+   the bar: an unselected tab's label, icon, count and second line, its new
+   dot, and a keyboard focus ring. The selected tab keeps its own pill and
+   colours, and the solid bar of the lighter fallback keeps them all. */
+.en-topbar[data-stage="under"]:not([data-en-lighter="true"], [data-en-lighter="true"] *) .en-tab:not([aria-selected="true"]),
+.en-topbar[data-stage="under"]:not([data-en-lighter="true"], [data-en-lighter="true"] *) .en-tab:not([aria-selected="true"]) :is(.en-tab__count, .en-tab__meta) {
+  color: var(--en-text-strong);
+}
+.en-topbar[data-stage="under"]:not([data-en-lighter="true"], [data-en-lighter="true"] *) .en-tab:not([aria-selected="true"]) .en-dot {
+  background: var(--en-text-strong);
+}
+/* Tabs show keyboard focus only (b), so this names :focus-visible alone. */
+.en-tab:focus-visible:is(.en-topbar[data-stage="under"]:not([data-en-lighter="true"], [data-en-lighter="true"] *) *) {
+  outline-color: var(--en-text-strong);
+}
+:is([data-en-lighter="true"] .en-topbar, .en-topbar[data-en-lighter="true"]):is([data-stage="pinned"], [data-stage="under"], :has(> .en-topbar__title)) {
+  background-color: color-mix(in srgb, var(--en-surface-bar) var(--en-c-topbar-strength), var(--en-surface-page));
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* Layout: two parts a screen is laid out with, above the components. Bars,
+   such as the hint bar and the action bar, run the full width and never use
+   either.
+   u) Content column: content centred in two thirds of the space it sits in,
+   with room on both sides, as Gaming Mode's browser of controller layouts
+   does. Where two thirds would be narrower than --en-c-column-min, it fills
+   the space less a gutter at each side. It follows its own space, never the
+   screen. */
+.en-column {
+  box-sizing: border-box;
+  width: var(--en-c-column-width);
+  margin-inline: auto;
+}
+
+/* v) Section band: the top part of a screen, which says what it is for, on a
+   surface a step darker than the page, across the full width of its space.
+   Its content stays in the content column, with the inset above and below
+   (its first and last child's own outer margins are taken away, so the inset
+   is all there is); it grows with its content. A plain surface: no edge,
+   shadow or satin, the same in both looks and with the lighter fallback. */
+.en-sectionband {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--en-space-inset) calc((100% - var(--en-c-column-width)) / 2);
+  background: var(--en-surface-sunken);
+}
+.en-sectionband > :first-child { margin-top: 0; }
+.en-sectionband > :last-child { margin-bottom: 0; }
+
 /*
  * Reduced motion. No pulse, no scale, no sliding or growing: those changes
  * are instant. A face never rises or drops: focus switches to cream at once and
@@ -1141,6 +1363,8 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
   :root:not([data-en-motion="full"]) .en-dialog .en-picker { animation: none; }
   :root:not([data-en-motion="full"]) .en-toast { animation: none; }
   :root:not([data-en-motion="full"]) .en-row__message { animation: none; }
+  :root:not([data-en-motion="full"]) .en-row__actions { transition: none; }
+  :root:not([data-en-motion="full"]) .en-row__message--trailing { transition: none; }
 }
 [data-en-motion="reduced"] .en-tile { transform: none; }
 [data-en-motion="reduced"] .en-tile::after { animation: none; }
@@ -1176,3 +1400,5 @@ input, textarea, [contenteditable]:not([contenteditable="false"]), [data-en-sele
 [data-en-motion="reduced"] .en-dialog .en-picker { animation: none; }
 [data-en-motion="reduced"] .en-toast { animation: none; }
 [data-en-motion="reduced"] .en-row__message { animation: none; }
+[data-en-motion="reduced"] .en-row__actions { transition: none; }
+[data-en-motion="reduced"] .en-row__message--trailing { transition: none; }

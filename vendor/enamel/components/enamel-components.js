@@ -1,5 +1,5 @@
 /*
- * Enamel components behaviour, version 0.20.0.
+ * Enamel components behaviour, version 0.26.0.
  * Copyright (c) 2026 Mario Carabotta
  * SPDX-License-Identifier: MIT
  * Plain JavaScript, no dependencies, no build step. Load it after the two
@@ -8,13 +8,18 @@
  * and returns focus to where it came from; shows and updates a toast, hides
  * it three seconds after its last update, one at a time; and keeps the
  * picker's layer and the toast clear of the hint bar, however tall it is;
+ * follows each top bar's stage and whether its L1 and R1 fit, keeps a
+ * focused row from being left under it, and selects the previous or the next
+ * tab when the app asks;
  * and stops the browser's long-press menu on a touchscreen outside text
  * fields and text marked data-en-selectable. It knows nothing about controllers. It answers Up, Down, Enter and Escape
  * and taps, and the same actions are plain functions on window.EnamelUI for
  * apps that handle their own input. It only sets state attributes
- * (data-focused, open, hidden, data-closing) and one measurement, the hint
- * bar's height (--en-c-hintbar-height); it never sets colours, sizes or
- * timings. Leaving animations last as long as the motion tokens say.
+ * (data-focused, open, hidden, data-closing, data-stage, data-glyphs-fit,
+ * aria-selected) and two measurements, the hint bar's height
+ * (--en-c-hintbar-height) and a top bar's height as the scroll padding of
+ * what it is pinned in; it never sets colours or timings. Leaving animations
+ * last as long as the motion tokens say.
  * The styles work without this file.
  */
 (function () {
@@ -287,6 +292,156 @@
     }).observe(root, { childList: true, subtree: true });
   }
 
+  // ---- Top bar --------------------------------------------------------------
+
+  // A top bar is pinned (position: sticky) to the top of what scrolls: the
+  // nearest box around it that scrolls, or the page. For each bar this keeps
+  // three things up to date, however it got there (a finger, a wheel, a key,
+  // the app's own scrolling, a window made smaller):
+  //   - data-stage: none at rest, while the bar sits lower in the page;
+  //     "pinned" once it has reached the top, with nothing under it yet; and
+  //     "under" once the content after it has scrolled under its bottom edge.
+  //     A bar with a title strip is never at rest. A bar that isn't pinned
+  //     to anything (the app has made it scroll with the page) stays at rest.
+  //   - data-glyphs-fit: "false" when a tab comes closer to L1 or R1 than the
+  //     tabs are to each other, so the glyphs are left out; else "true".
+  //   - the scroll padding at the top of what it is pinned in, at the bar's
+  //     height, so a row that gets the focus is never left under it.
+  var padded = []; // { bar, target }: where each bar's scroll padding is set
+  var barsDue = false;
+
+  function zoomOf(el) {
+    return el.currentCSSZoom || 1;
+  }
+  function scrollerOf(bar) {
+    for (var p = bar.parentElement; p && p !== document.body && p !== root; p = p.parentElement) {
+      var o = getComputedStyle(p);
+      if (o.overflowY !== "visible" && o.overflowY !== "clip") return p;
+    }
+    return null;
+  }
+  // The first thing after the bar that takes up room, in what holds it or
+  // further out up to what it is pinned in: what scrolls under it.
+  function contentAfter(bar, scroller) {
+    for (var at = bar; at && at !== scroller && at !== document.body; at = at.parentElement) {
+      for (var n = at.nextElementSibling; n; n = n.nextElementSibling) {
+        if (n.getBoundingClientRect().height > 0) return n;
+      }
+    }
+    return null;
+  }
+  function setAttr(el, name, value) {
+    if (value === null) { if (el.hasAttribute(name)) el.removeAttribute(name); }
+    else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  }
+  // Sets (target) or clears (null) the scroll padding a bar keeps.
+  function setPadding(bar, target, height) {
+    padded = padded.filter(function (p) {
+      if (p.bar !== bar) return true;
+      if (p.target !== target) p.target.style.removeProperty("scroll-padding-top");
+      return false;
+    });
+    if (!target) return;
+    padded.push({ bar: bar, target: target });
+    // Measured after zoom (--en-root-size), written in the page's own units.
+    var value = height / zoomOf(target) + "px";
+    if (target.style.getPropertyValue("scroll-padding-top") !== value) target.style.setProperty("scroll-padding-top", value);
+  }
+
+  function measureTopbar(bar) {
+    var box = bar.getBoundingClientRect();
+    var cs = getComputedStyle(bar);
+    var shown = bar.isConnected && bar.getClientRects().length > 0;
+    var stuck = shown && (cs.position === "sticky" || cs.position === "fixed");
+    var stage = null;
+    if (stuck) {
+      var scroller = scrollerOf(bar);
+      // The top of what it is pinned in, inside any border and padding there.
+      var top = scroller ? scroller.getBoundingClientRect().top +
+        (scroller.clientTop + (parseFloat(getComputedStyle(scroller).paddingTop) || 0)) * zoomOf(scroller) : 0;
+      var pinned = box.top <= top + (parseFloat(cs.top) || 0) * zoomOf(bar) + 1;
+      var after = pinned ? contentAfter(bar, scroller) : null;
+      if (after && after.getBoundingClientRect().top < box.bottom - 1) stage = "under";
+      else if (pinned) stage = "pinned";
+      setPadding(bar, scroller || root, box.height);
+    } else {
+      setPadding(bar, null, 0);
+    }
+    if (!stage && shown && bar.querySelector(":scope > .en-topbar__title")) stage = "pinned";
+    setAttr(bar, "data-stage", stage);
+
+    var row = bar.querySelector(":scope > .en-topbar__tabs");
+    var set = row && row.querySelector(":scope > .en-tabs");
+    if (!set || !shown) return;
+    var glyphs = Array.prototype.slice.call(row.querySelectorAll(":scope > .en-glyph"));
+    var gap = (parseFloat(getComputedStyle(set).columnGap) || 0) * zoomOf(set);
+    var left = glyphs.filter(function (g) { return g === row.firstElementChild; })[0];
+    var right = glyphs.filter(function (g) { return g === row.lastElementChild; })[0];
+    var fit = Array.prototype.every.call(set.querySelectorAll(".en-tab"), function (tab) {
+      var t = tab.getBoundingClientRect();
+      return (!left || t.left - gap >= left.getBoundingClientRect().right - 0.5) &&
+             (!right || t.right + gap <= right.getBoundingClientRect().left + 0.5);
+    });
+    setAttr(bar, "data-glyphs-fit", glyphs.length ? String(fit) : null);
+  }
+  function measureTopbars() {
+    barsDue = false;
+    // A bar taken off the page leaves no scroll padding behind.
+    padded.slice().forEach(function (p) { if (!p.bar.isConnected) setPadding(p.bar, null, 0); });
+    Array.prototype.forEach.call(document.querySelectorAll(".en-topbar"), measureTopbar);
+  }
+  // Once per frame at most, before it is drawn.
+  function topbarsSoon() {
+    if (barsDue) return;
+    barsDue = true;
+    requestAnimationFrame(measureTopbars);
+  }
+  var topbarSizes = typeof ResizeObserver === "function" ? new ResizeObserver(topbarsSoon) : null;
+  function watchTopbars(node) {
+    if (node.nodeType !== 1) return;
+    var bar = node.closest(".en-topbar");
+    var bars = bar ? [bar] : Array.prototype.slice.call(node.querySelectorAll(".en-topbar"));
+    if (!bars.length) return;
+    if (topbarSizes) bars.forEach(function (b) {
+      [b].concat(Array.prototype.slice.call(b.querySelectorAll(".en-tabs, .en-tab, .en-glyph"))).forEach(function (el) {
+        topbarSizes.observe(el);
+      });
+    });
+    topbarsSoon();
+  }
+  watchTopbars(root);
+  // Scrolling anywhere (scroll events don't bubble, but they pass the document
+  // on their way), a new window size, and bars or tabs added later.
+  document.addEventListener("scroll", topbarsSoon, { capture: true, passive: true });
+  window.addEventListener("resize", topbarsSoon);
+  if (typeof MutationObserver === "function") {
+    new MutationObserver(function (records) {
+      records.forEach(function (rec) {
+        Array.prototype.forEach.call(rec.addedNodes, watchTopbars);
+        if (rec.removedNodes.length) topbarsSoon();
+      });
+    }).observe(root, { childList: true, subtree: true });
+  }
+
+  // The previous or the next tab, going round at the ends: selects it
+  // (aria-selected) and returns it, for the app to show its list. scope is a
+  // top bar or a set of tabs; without it, the page's first top bar, or else
+  // its first set of tabs. press is the key event that asked, if any: a held
+  // key's repeats are left alone, so a held button makes one switch. Returns
+  // null when nothing changed.
+  function turnTab(step, scope, press) {
+    if (press && press.repeat) return null;
+    scope = scope || document.querySelector(".en-topbar") || document.querySelector(".en-tabs");
+    var list = scope ? Array.prototype.slice.call(scope.querySelectorAll(".en-tab")) : [];
+    if (!list.length) return null;
+    var at = -1;
+    list.forEach(function (t, i) { if (at < 0 && t.getAttribute("aria-selected") === "true") at = i; });
+    var tab = list[at < 0 ? (step > 0 ? 0 : list.length - 1) : (at + step + list.length) % list.length];
+    if (at >= 0 && tab === list[at]) return null;
+    list.forEach(function (t) { setAttr(t, "aria-selected", String(t === tab)); });
+    return tab;
+  }
+
   // ---- Base: no long-press menu ---------------------------------------------
 
   // A long press on a touchscreen opens no browser menu, except in a text
@@ -313,6 +468,10 @@
       cancel: cancel,
       isOpen: function () { return !!picker; }
     },
-    toast: { show: showToast, update: updateToast, hide: hideToast }
+    toast: { show: showToast, update: updateToast, hide: hideToast },
+    tabs: {
+      previous: function (scope, press) { return turnTab(-1, scope, press); },
+      next: function (scope, press) { return turnTab(1, scope, press); }
+    }
   };
 })();

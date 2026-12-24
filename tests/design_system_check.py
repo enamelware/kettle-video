@@ -74,8 +74,9 @@ const focusers = [...new Set([...document.querySelectorAll(':focus, [data-focuse
 const parts = [...document.querySelectorAll('#action-bar, #action-bar .en-button, #tab-strip .tab, #hint-bar .hint, #hint-bar .en-glyph, '
   + '#mpv-missing, #error-banner, #playing-status, #scan-toast, '
   + '.status[data-state="error"], #loading p, '
-  // Home's menu, and onboarding's titles, bands, rows and their messages (the Enamel 0.11.0 upgrade).
-  + '.en-picker__row, #onboarding h1, #onboarding .onboarding-intro, #onboarding .en-band, .folder-row, '
+  // Home's menu, and onboarding's titles, rows and their messages (the Enamel 0.11.0 upgrade),
+  // and its place headings, Enamel's section headers since the Enamel 0.26.0 upgrade.
+  + '.en-picker__row, #onboarding h1, #onboarding .onboarding-intro, #onboarding .en-sectionheader, .folder-row, '
   + '#onboarding .en-row__message')].filter(el => shown(el) && !el.closest('[hidden]'));
 // Rows grow taller rather than cut their text (the Enamel 0.11.0 upgrade): nothing that holds text
 // in a row, a button or a menu row runs out of its bottom.

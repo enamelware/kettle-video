@@ -11,8 +11,10 @@ own settings.json is never read or written.
 
 At every window width in tests/window_sizes.py, from Enamel's smallest
 supported box to very wide: screen 1 shows Enamel's step label, the title,
-two group bands (filled with an icon for internal storage, outlined for the
-card), and the focus on the first folder; Down scrolls the list with the
+two section headers (since the Enamel 0.26.0 upgrade: plain capitals, the
+drive for internal storage and the card for the card, each with its folder
+count beside or under its name, never overlapping), and the focus on the
+first folder; Down scrolls the list with the
 focused row always wholly on screen; A on a folder goes to screen 2 with
 the focus on its first folder and the Movies badge on the folder chosen;
 B goes back with the focus on that choice; A on the Movies folder shows the
@@ -125,7 +127,7 @@ const rowInView = (r) => inView(r) || (r.height > hintTop && r.top >= -0.5 && r.
   && r.left >= -0.5 && r.right <= innerWidth + 0.5);
 const looking = el.querySelector('[data-role="looking"]');
 const problem = el.querySelector('[data-role="problem"]');
-const boxes = [...el.querySelectorAll('h1, .onboarding-intro, .en-message, .en-band, .folder-row, .en-badge, .en-row__message')];
+const boxes = [...el.querySelectorAll('h1, .onboarding-intro, .en-message, .en-sectionheader, .en-sectionheader__name, .en-sectionheader__detail, .folder-row, .en-badge, .en-row__message')];
 return {
   // Enamel's error message (the Enamel 0.20.0 upgrade): its words and its mark,
   // null while it says nothing, when it must take no space.
@@ -179,9 +181,21 @@ return {
     return {i, text: m.textContent, icon: !!m.querySelector('.en-icon'), colour: getComputedStyle(m).color,
             rowFill: getComputedStyle(r).backgroundColor, inRow: box.top >= row.top && box.bottom <= row.bottom
             && box.left >= row.left && box.right <= row.right, inView: rowInView(box), height: box.height}; }).filter(Boolean),
-  bands: [...el.querySelectorAll('.en-band')].map((b) => ({text: b.innerText.replace(/\\s+/g, ' ').trim(),
-    outline: b.classList.contains('en-band--outline'), icon: !!b.querySelector('.en-band__name .en-icon'),
-    fill: getComputedStyle(b).backgroundColor})),
+  // Each place's heading, Enamel's section header (the Enamel 0.26.0 upgrade):
+  // the icon (drive or card) and name, the count as its detail, and no face.
+  headings: [...el.querySelectorAll('.folder-heading')].map((h) => {
+    const name = h.querySelector('.en-sectionheader__name'), detail = h.querySelector('.en-sectionheader__detail');
+    const svg = name && name.querySelector('.en-icon');
+    const look = getComputedStyle(h), nb = name.getBoundingClientRect(), db = detail.getBoundingClientRect();
+    return {tag: h.tagName, enamels: h.matches('.en-sectionheader'), name: name.innerText.trim(),
+      detail: detail.textContent, icon: svg ? (svg.querySelector('rect') ? 'drive' : 'card') : null,
+      caps: getComputedStyle(name).textTransform === 'uppercase',
+      plain: look.backgroundColor === 'rgba(0, 0, 0, 0)' && look.backgroundImage === 'none'
+        && look.boxShadow === 'none' && parseFloat(look.borderTopWidth) === 0 && parseFloat(look.borderLeftWidth) === 0,
+      apart: nb.right <= db.left + 0.5 || nb.bottom <= db.top + 0.5,
+      inside: db.right <= h.getBoundingClientRect().right + 0.5 && nb.left >= h.getBoundingClientRect().left - 0.5};
+  }),
+  oldBands: el.querySelectorAll('[class*="en-band"]').length,
   hints: [...document.querySelectorAll('#hint-bar .en-hint')].filter(visible).map((h) => h.textContent.replace(/\\s+/g, ' ').trim()),
   overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
   hintsCut: [...document.querySelectorAll('#hint-bar .en-hint')].filter(visible).filter((h) => { const r = h.getBoundingClientRect();
@@ -368,11 +382,18 @@ class Run:
             return
         check(f"{where}: step label and title", s["stepLabel"] == "Step 1 of 3"
               and s["title"].endswith("Which folder has your movies?"), s["title"])
-        bands = s["bands"]
-        check(f"{where}: a filled band with an icon for internal storage, an outlined one for the card",
-              len(bands) == 2 and not bands[0]["outline"] and bands[1]["outline"] and all(b["icon"] for b in bands)
-              and bands[0]["text"].endswith("10 folders") and bands[1]["text"].endswith("2 folders")
-              and bands[0]["fill"] != bands[1]["fill"], bands)
+        heads = s["headings"]
+        check(f"{where}: each place headed by Enamel's section header, the drive for internal storage, "
+              "the card for the card, the folder count as its detail",
+              len(heads) == 2 and all(h["tag"] == "H2" and h["enamels"] for h in heads)
+              and [h["icon"] for h in heads] == ["drive", "card"]
+              and heads[0]["name"].upper() == "INTERNAL STORAGE" and heads[1]["name"].upper() != "INTERNAL STORAGE"
+              and [h["detail"] for h in heads] == ["10 folders", "2 folders"], heads)
+        check(f"{where}: the headings are plain capitals, with no fill or outline",
+              all(h["caps"] and h["plain"] for h in heads), heads)
+        check(f"{where}: in each heading the name and the count never overlap and stay inside it",
+              all(h["apart"] and h["inside"] for h in heads), heads)
+        check(f"{where}: no group band left", s["oldBands"] == 0, s["oldBands"])
         check(f"{where}: rows as paths with counts, the last one to skip",
               s["names"][0] == "Internal storage › Videos › Collection 01"
               and s["names"][-1] == "I don't have movies" and s["rows"] == 14, s["names"])
@@ -640,7 +661,7 @@ class Run:
         s = wait(m, lambda s: s["kind"] == "browse")
         check(f"{where}: a cancel returns the focus and changes nothing", s["kind"] == "browse" and s["rows"] == rows
               and s["marked"] == [s["at"]] and settings_file.read_bytes() == before, s)
-        # A folder in no place: its own band and row, focused.
+        # A folder in no place: its own heading and row, focused.
         outside = self.tmp / "private-parent" / "Outside"
         if not outside.exists():
             make(str(outside), ["Zeta/z.mkv", "Eta/e.mkv"])
@@ -649,9 +670,9 @@ class Run:
         s = wait(m, lambda s: s["text"] == "Somewhere else › Outside")
         check(f"{where}: a picked folder gets a row with its place, focused", s["text"] == "Somewhere else › Outside"
               and s["kind"] == "folder" and s["rows"] == rows + 1 and s["focusedInView"], s)
-        check(f"{where}: and a band, and the page is told only its own name",
-              any(b["text"].upper().startswith("SOMEWHERE ELSE") for b in s["bands"])
-              and not any("private-parent" in n for n in s["names"]), s["bands"])
+        check(f"{where}: and a heading, and the page is told only its own name",
+              any(h["name"].upper() == "SOMEWHERE ELSE" and h["detail"] == "1 folder" for h in s["headings"])
+              and not any("private-parent" in n for n in s["names"]), s["headings"])
         self.layout(s, where)
         self.shot("browse-picked", size)
         picked_id = s["id"]
@@ -1104,7 +1125,7 @@ class Run:
         # The card turns up: the line goes, with the focus kept.
         make(str(card), ["Shows/Gamma/e1.mkv", "Shows/Delta/e1.mkv"])
         m.press("a")
-        s = wait(m, lambda s: s["looking"] is None and len(s["bands"]) == 2)
+        s = wait(m, lambda s: s["looking"] is None and len(s["headings"]) == 2)
         check(f"{where}: Look again with the card there: the line goes", s["looking"] is None and s["at"] == 0, s)
         self.nowhere.clear()
 
