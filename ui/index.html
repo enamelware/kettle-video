@@ -56,15 +56,22 @@
        message in a row (Enamel 0.9.0, the Enamel 0.9.0 upgrade; section
        headers since the Enamel 0.26.0 upgrade). Then screen 3 (the first scan screen), the first
        scan and what it found: Enamel's progress, stat pair and notes. Also
-       opened by the page address ending in #onboarding. -->
+       opened by the page address ending in #onboarding. The two folder
+       steps (and the folder screen Settings opens) put the top part on
+       Enamel's section band and the rest in its content column: the page
+       adds those classes to the two boxes below while one shows. -->
   <main id="onboarding" class="onboarding" hidden>
-    <h1 class="onboarding-title"><span class="en-steplabel" data-role="step"></span> <span data-role="title"></span></h1>
-    <p class="onboarding-intro" data-role="intro"></p>
-    <!-- Enamel's error message (Enamel 0.20.0, the Enamel 0.20.0 upgrade): always on
-         the page, empty until something goes wrong, so screen readers announce it. -->
-    <p class="en-message en-message--error" data-role="problem" role="status" aria-live="polite"></p>
-    <p class="status" data-role="looking" role="status" hidden></p>
-    <div class="onboarding-groups" data-role="groups"></div>
+    <div class="onboarding-top" data-role="top">
+      <h1 class="onboarding-title"><span class="en-steplabel" data-role="step"></span> <span data-role="title"></span></h1>
+      <p class="onboarding-intro" data-role="intro"></p>
+    </div>
+    <div class="onboarding-body" data-role="body">
+      <!-- Enamel's error message (Enamel 0.20.0, the Enamel 0.20.0 upgrade): always on
+           the page, empty until something goes wrong, so screen readers announce it. -->
+      <p class="en-message en-message--error" data-role="problem" role="status" aria-live="polite"></p>
+      <p class="status" data-role="looking" role="status" hidden></p>
+      <div class="onboarding-groups" data-role="groups"></div>
+    </div>
   </main>
 
   <!-- Settings (issue 100), from Home's menu: Enamel's rows, their meta

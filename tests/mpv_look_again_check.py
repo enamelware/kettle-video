@@ -325,7 +325,7 @@ class World:
         s = self.on_folders()
         check(f"{where}: on to screen 1, focused on its first folder", s["step"] == "1" and s["firstFolder"], s)
         check(f"{where}: the mpv screen has gone", not s["shown"], s)
-        check(f"{where}: the hint bar is onboarding's", s["hints"][0] == "A This is my movies folder" and "B Quit" in s["hints"], s["hints"])
+        check(f"{where}: the hint bar is onboarding's", s["hints"][0] == "A Use this folder" and "B Quit" in s["hints"], s["hints"])
         check(f"{where}: nothing was saved", json.loads(app.file.read_text())["movies_path"] == "", app.file.read_text())
 
     def mpv_installed(self, on):

@@ -21,7 +21,8 @@ opens; its own temporary settings.json. Checks:
     width; B goes back to its row; mpv's row shows its note and link;
   - A on Movies opens onboarding's folder screen for movies only: no step
     label, the current folder focused with its badge, Stop using a movies
-    folder last; the TV shows folder refused with its sentence in the row;
+    folder last; the TV shows folder refused with "Folders can only be
+    used once" in the row;
     Cinema chosen: back on the Movies row, which now says Internal storage ›
     Cinema, and the toast shows the rescan and its result;
   - Stop using TV shows: TV shows says Not set; then stopping movies too is
@@ -323,16 +324,17 @@ def check_folders(m, shots_dir, check, app):
     shoot(m, shots_dir, "settings-movies-folder")
     check("A on Movies opens the folder screen for movies only, no step label",
           s["onboarding"] and not s["settings"] and s["change"] == "movies" and s["step"] == "", s)
-    check("the current folder is focused, with its badge", "Films" in s["activeText"] and "Movies" in s["activeText"], s)
+    check("the current folder is focused, with its badge", "Films" in s["activeText"] and "Used for movies" in s["activeText"], s)
     check("Stop using a movies folder is last", s["folderRows"][-1].startswith("Stop using a movies folder"), s["folderRows"])
-    check("the hint bar says This is my movies folder, Back and Look again",
-          "THIS IS MY MOVIES FOLDER" in s["hint"] and "B BACK" in s["hint"] and "Y LOOK AGAIN" in s["hint"], s["hint"])
+    check("the hint bar says Use this folder, Back and Look again",
+          "A USE THIS FOLDER" in s["hint"] and "B BACK" in s["hint"] and "Y LOOK AGAIN" in s["hint"], s["hint"])
     check_base(m, check, "the movies folder screen", [])
     s = m.js(STATE_JS)
     s = focus_folder(m, "Shows")
     s = press(m, SPACE, lambda s: s["message"])
-    check("the TV shows folder is refused with its sentence in the row",
-          s["message"] == settings_screen.SAME_TV and s["onboarding"], s)
+    # The other kind's folder says why at the row's end (the darker band work).
+    check("the TV shows folder is refused with Folders can only be used once in the row",
+          s["message"] == "Folders can only be used once" and s["onboarding"], s)
     s = focus_folder(m, "Cinema")
     s = press(m, SPACE, lambda s: s["settings"] and s["activeIndex"] == 0, 10)
     check("Cinema chosen: back on the Movies row, which now says Internal storage › Cinema",

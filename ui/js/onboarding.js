@@ -69,24 +69,39 @@ const READY = {
 const NOTHING_FOUND = { step: STEP_3, title: "Nothing found in these folders", intro: "", back: "Back" };
 const SCAN_TROUBLE = { step: STEP_3, title: "Couldn't read your folders", intro: "", back: "Back" };
 
+// A folder row's button, shown on the focused row only, and A's hint on both
+// folder steps, so the hint matches the button and fits the hint bar at every
+// width (the darker band work).
+const USE_FOLDER = "Use this folder";
+
+// The two folder steps (the darker band work): the kind in the title is
+// highlighted in the accent colour, and the step label, title and intro sit
+// on Enamel's section band, the list in its content column.
 const SCREENS = {
   1: {
     step: "Step 1 of 3",
     title: "Which folder has your movies?",
+    kind: "movies",
     intro: "Folders with videos, grouped by where they are. Kettle only reads them: it never moves, renames or creates anything.",
     skip: "I don't have movies",
-    select: "This is my movies folder",
+    select: USE_FOLDER,
     back: "Quit",
   },
   2: {
     step: "Step 2 of 3",
     title: "Which folder has your TV shows?",
-    intro: "It can be in a different place from your movies. Inside it, each show should have its own folder.",
+    kind: "TV shows",
+    intro: "Pick a different folder from your movies. Inside it, each show should have its own folder.",
     skip: "I don't have TV shows",
-    select: "This is my TV shows folder",
+    select: USE_FOLDER,
     back: "Back",
   },
 };
+
+// The reason in a folder row's button's place, on a folder already used for
+// the other kind, and that folder's badge.
+const USED_ONCE = "Folders can only be used once";
+const USED_FOR = { movies: "Used for movies", tv: "Used for TV shows" };
 
 // Settings (issue 100): one kind's folder screen, reused from screens 1 and
 // 2 with no step label, "Stop using ..." in place of "I don't have ...", and
@@ -112,7 +127,7 @@ function icon(markup) {
 }
 
 function folders(n) {
-  return `${n} folder${n === 1 ? "" : "s"}`;
+  return `${n} suggested folder${n === 1 ? "" : "s"}`;
 }
 
 // keyboard: the app's keyboard controller (rows, focus, busy). scan runs the
@@ -121,6 +136,8 @@ function folders(n) {
 // hint bar's words change.
 export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints }) {
   const el = document.getElementById("onboarding");
+  const topEl = el.querySelector('[data-role="top"]');
+  const bodyEl = el.querySelector('[data-role="body"]');
   const stepEl = el.querySelector('[data-role="step"]');
   const titleEl = el.querySelector('[data-role="title"]');
   const introEl = el.querySelector('[data-role="intro"]');
@@ -153,13 +170,51 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     else message.replaceChildren();
   }
 
-  // The message inside a row.
+  // The message inside a row. On a folder row it takes the place of the
+  // "Use this folder" button, at the row's end (Enamel's message at the end).
   function showMessage(row, text) {
-    const message = row.querySelector(".en-row__message");
+    if (row.dataset.kind === "folder") showRowEnd(row, text);
+    else setError(row.querySelector(".en-row__message"), text);
+    revealMessage(row);
+  }
+
+  // The row may have grown: the message itself is brought into view (in a
+  // short window a tall row can't be wholly on screen), now and again once
+  // the page has been laid out, after whatever else the same key or tap
+  // moved.
+  function revealMessage(row) {
+    const reveal = () => {
+      const message = row.querySelector(".en-row__message");
+      if (message && message.textContent) message.scrollIntoView({ block: "nearest" });
+    };
+    reveal();
+    requestAnimationFrame(() => {
+      if (document.activeElement === row) reveal();
+    });
+  }
+
+  // A folder row's end: its button, or, with text, the message in its place.
+  // Enamel's row holds one or the other, so the one not in use waits outside
+  // it; the row's description names what pressing it does.
+  const rowEnds = new WeakMap();
+
+  function showRowEnd(row, text) {
+    const { actions, message } = rowEnds.get(row);
     setError(message, text);
-    // The row grew: the message itself is brought into view (in a short
-    // window a tall row can't be wholly on screen).
-    message.scrollIntoView({ block: "nearest" });
+    const shown = text ? message : actions;
+    const other = text ? actions : message;
+    if (other.parentElement === row) other.replaceWith(shown);
+    else if (shown.parentElement !== row) row.appendChild(shown);
+    row.setAttribute("aria-describedby", (text ? message : actions.firstElementChild).id);
+  }
+
+  let rowIds = 0;
+
+  // The other kind's folder can't be chosen again: it says so on its row
+  // (the darker band work). From Settings, the kind not being changed.
+  function usedByOther(folder) {
+    if (change) return folder.id === change.ids[change.kind === "movies" ? "tv" : "movies"];
+    return step === 2 && folder.id === movies;
   }
 
   function folderRow(folder) {
@@ -168,9 +223,14 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     row.tabIndex = -1;
     row.dataset.kind = "folder";
     row.dataset.id = folder.id;
-    // Why it can't be chosen, from the backend (the first onboarding review fixes): A says it in the row.
-    if (folder.problem) row.dataset.problem = folder.problem;
-    const line = addSpan(row, "row-line", "");
+    // Why it can't be chosen (the first onboarding review fixes, and the
+    // darker band work): the row says it at its end while focused, and A
+    // does nothing.
+    const problem = usedByOther(folder) ? USED_ONCE : folder.problem;
+    if (problem) row.dataset.problem = problem;
+    // The row's words in one plain box, then its end (Enamel's list row).
+    const words = addSpan(row, "folder-words", "");
+    const line = addSpan(words, "row-line", "");
     // "SD card › Media › Films", the folder's own name in bold.
     const trail = [folder.place, ...folder.trail];
     const path = addSpan(line, "folder-path", "");
@@ -180,20 +240,46 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     name.textContent = trail[trail.length - 1];
     path.appendChild(name);
     if (change) {
-      // From Settings: each kind's folder as it is now, either may be chosen.
-      if (folder.id === change.ids.movies) addSpan(line, "en-badge", "Movies");
-      if (folder.id === change.ids.tv) addSpan(line, "en-badge", "TV shows");
-    } else if (step === 2 && folder.id === movies) addSpan(line, "en-badge", "Movies");
+      // From Settings: each kind's folder as it is now.
+      if (folder.id === change.ids.movies) addSpan(line, "en-badge", USED_FOR.movies);
+      if (folder.id === change.ids.tv) addSpan(line, "en-badge", USED_FOR.tv);
+    } else if (step === 2 && folder.id === movies) addSpan(line, "en-badge", USED_FOR.movies);
     const meta = [folder.count_text, folder.examples.join(", ")].filter(Boolean).join(" · ");
-    addSpan(row, "en-row__meta", meta);
-    addMessage(row);
+    addSpan(words, "en-row__meta", meta);
+    const actions = document.createElement("span");
+    actions.className = "folder-actions en-row__actions";
+    const button = actionButton("folder-use", "use", USE_FOLDER, false);
+    rowIds += 1;
+    button.id = `folder-use-${rowIds}`;
+    actions.appendChild(button);
+    const message = newMessage();
+    message.classList.add("en-row__message--trailing");
+    message.id = `folder-message-${rowIds}`;
+    rowEnds.set(row, { actions, message });
+    showRowEnd(row, problem || "");
     return row;
   }
 
-  function addMessage(row) {
-    const message = addSpan(row, "en-row__message", "");
+  // The button is drawn focused with its row: the row is the one stop for
+  // the focus, and A on it presses the button.
+  function markButton(row, focused) {
+    const ends = rowEnds.get(row);
+    if (!ends) return;
+    const button = ends.actions.firstElementChild;
+    if (focused) button.dataset.focused = "true";
+    else delete button.dataset.focused;
+  }
+
+  function newMessage() {
+    const message = document.createElement("span");
+    message.className = "en-row__message";
     message.setAttribute("role", "status");
     message.setAttribute("aria-live", "polite");
+    return message;
+  }
+
+  function addMessage(row) {
+    row.appendChild(newMessage());
   }
 
   // "I don't have ..." or "Browse somewhere else".
@@ -392,6 +478,20 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     onHints();
   }
 
+  // The title, with the folder steps' kind in the accent colour, at the same
+  // size and weight as the rest (the darker band work).
+  function showTitle(screen) {
+    const at = screen.kind ? screen.title.indexOf(screen.kind) : -1;
+    if (at < 0) {
+      titleEl.textContent = screen.title;
+      return;
+    }
+    const kind = document.createElement("span");
+    kind.className = "onboarding-kind";
+    kind.textContent = screen.kind;
+    titleEl.replaceChildren(screen.title.slice(0, at), kind, screen.title.slice(at + screen.kind.length));
+  }
+
   function render() {
     const screen = currentScreen();
     el.dataset.step = screen === NO_VIDEOS ? "no-videos" : String(step);
@@ -399,7 +499,13 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     else delete el.dataset.result;
     stepEl.textContent = screen.step;
     stepEl.hidden = !screen.step;
-    titleEl.textContent = screen.title;
+    showTitle(screen);
+    // The folder steps: the top part on Enamel's section band, the rest in
+    // its content column (the darker band work).
+    const banded = Boolean(screen.kind);
+    el.classList.toggle("onboarding--banded", banded);
+    topEl.classList.toggle("en-sectionband", banded);
+    bodyEl.classList.toggle("en-column", banded);
     titleEl.parentElement.hidden = !screen.title;
     introEl.textContent = screen === NO_VIDEOS ? `${answer.looked} ${screen.intro}` : screen.intro;
     introEl.hidden = !screen.intro;
@@ -459,8 +565,18 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     let index = rows.findIndex((row) => row.dataset.id === id || row.dataset.kind === id);
     if (index < 0) index = 0;
     if (index === 0) window.scrollTo(0, 0);
-    keyboard.focusAt(index);
+    placing = true;
+    try {
+      keyboard.focusAt(index);
+    } finally {
+      placing = false;
+    }
   }
+
+  // True while a screen places its focus as it opens: the row shows from its
+  // start (with the words above it on the first row), and a reason at its end
+  // is brought into view only once the focus is moved.
+  let placing = false;
 
   // Screens with their buttons at the end, where Up and Down scroll the words.
   function scrollsPage() {
@@ -593,7 +709,11 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
     picks.push({ folder: result.folder, kind: result.place_kind });
     render();
     focusRow(result.folder.id);
-    if (result.message) showMessage(document.activeElement, result.message);
+    // A row that can't be chosen already says why while focused: picked just
+    // now, its reason is brought into view too.
+    const picked = document.activeElement;
+    if (picked.dataset.problem) revealMessage(picked);
+    else if (result.message) showMessage(picked, result.message);
   }
 
   async function choose(row) {
@@ -702,9 +822,24 @@ export function createOnboarding({ keyboard, scan, scanWords, onDone, onHints })
   // The focus mark Enamel styles a row on, and a tap choosing the row as A
   // does (dom.js). A row's message goes away when the focus leaves it.
   markFocusAndTaps(groupsEl, CHOICES, {
+    onFocus: (row) => {
+      markButton(row, true);
+      // A folder that can't be chosen says why as soon as it is focused: once
+      // the row has been scrolled into view, its reason is too (in a short
+      // window a tall row can't be wholly on screen).
+      if (row.dataset.problem && !placing) {
+        queueMicrotask(() => revealMessage(row));
+      }
+    },
     onLeave: (row) => {
-      const message = row.querySelector(".en-row__message");
-      if (message) message.replaceChildren();
+      markButton(row, false);
+      // A folder that can't be chosen keeps its reason, shown only while
+      // focused; a refusal from the backend goes, and the button comes back.
+      if (row.dataset.kind === "folder") showRowEnd(row, row.dataset.problem || "");
+      else {
+        const message = row.querySelector(".en-row__message");
+        if (message) message.replaceChildren();
+      }
       clearBrowseProblem();
     },
     canTap: () => open && !keyboard.isBusy(),

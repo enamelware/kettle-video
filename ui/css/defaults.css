@@ -279,6 +279,37 @@ body[data-show-paths] .row-path {
   margin-top: var(--en-space-inset);
 }
 
+/* The two folder steps, and the folder screen Settings opens (the darker
+   band work): the step label, title and intro on Enamel's section band, the
+   list in its content column. Both are laid out straight in the screen, so
+   the screen gives back the page's side margin; the list keeps the inset
+   below the band. The kind in the title is the accent colour, at the title's
+   own size and weight. */
+.onboarding--banded {
+  margin-inline: calc(-1 * var(--en-space-gutter));
+}
+
+.onboarding--banded .onboarding-body {
+  padding-top: var(--en-space-inset);
+}
+
+.onboarding-kind {
+  color: var(--en-accent);
+}
+
+/* A folder row: its words in one box (the path and any badge, the meta
+   under them), then Enamel's button or message at its end. */
+.folder-row[data-kind="folder"] {
+  flex-direction: row;
+  align-items: center;
+}
+
+.folder-row > .folder-words {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--en-space-tight);
+}
+
 /* "No videos found yet" (the No videos found screen): Enamel's numbered steps and primary
    button, with room above the button. No step label on this screen. "Browse
    somewhere else" (the Browse somewhere else work) is a second button, on a line of its own under

@@ -1646,3 +1646,11 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** the glyphs show while L1 and R1 work, and when they work is the app's decision, not the bar's. The bar's new look (see-through black when pinned, blurring the list once it scrolls under it) is Enamel's, listed on the issue for the designer to accept or file as a gap in Enamel.
 
 - **Tests:** `tests/test_home_top_bar.py`, `tests/tab_buttons_check.py`, `tests/home_scroll_check.py`.
+
+## 2026-12-24 — The folder steps on a darker band, and folders used once (the darker band work)
+
+**Decision:** on the folder screen Settings opens for one kind, the other kind's folder also says "Folders can only be used once" at the row's end when focused (with its "Used for movies" or "Used for TV shows" badge), and A does nothing there, as on onboarding's TV shows step. The A hint on both folder steps reads "Use this folder", matching the button on the focused row (the designer's choice). How it looks is in `docs/spec.md`, "The layout of both folder steps".
+
+**Reason:** the issue asks for the same layout from Settings, and this keeps the two screens saying the same thing about the same folder. "Use this folder" fits the hint bar in Enamel's smallest supported box, where the longer "This is my TV shows folder" did not.
+
+- **Tests:** `tests/onboarding_check.py`, `tests/settings_check.py`.

@@ -68,8 +68,12 @@ const uncovered = (el) => { const r = el.getBoundingClientRect();
   return [r.height / 2, Math.min(r.height / 2, 12)].some(dy => {
     const hit = document.elementFromPoint(Math.min(Math.max(r.left + r.width / 2, 0), W - 1), Math.min(Math.max(r.top + dy, 0), H - 1));
     return !!hit && (hit === el || el.contains(hit)); }); };
+// A button at a focused row's end is drawn focused with its row (Enamel's
+// list row's buttons, the darker band work): the row stays the one stop, so
+// the two count as one.
 const focusers = [...new Set([...document.querySelectorAll(':focus, [data-focused="true"]')])]
-  .filter(el => el !== document.body && shown(el) && uncovered(el));
+  .filter(el => el !== document.body && shown(el) && uncovered(el))
+  .filter(el => !el.closest('.en-row__actions')?.parentElement?.matches('[data-focused="true"], :focus'));
 // Bits of the frame and messages that must never be cut off.
 const parts = [...document.querySelectorAll('#action-bar, #action-bar .en-button, #tab-strip .tab, #hint-bar .hint, #hint-bar .en-glyph, '
   + '#mpv-missing, #error-banner, #playing-status, #scan-toast, '
