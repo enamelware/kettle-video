@@ -143,6 +143,7 @@ return {
   step: el.dataset.step || null,
   stepLabel: el.querySelector('.en-steplabel').textContent,
   title: el.querySelector('h1').innerText,
+  intro: el.querySelector('.onboarding-intro').textContent,
   looking: visible(looking) ? looking.textContent : null,
   // The quiet line keeps its look (the Enamel 0.20.0 upgrade): muted text on
   // the page itself, with no face, bar or mark of an error.
@@ -175,12 +176,56 @@ return {
   ids: rows.map((r) => r.dataset.id || null),
   names: rows.map((r) => r.querySelector('.row-line').innerText),
   badges: [...el.querySelectorAll('.en-badge')].map((b) => [rows.indexOf(b.closest('.folder-row')), b.textContent]),
+  // The messages showing: on a folder row the one at its end shows only
+  // while the row is focused (the darker band work).
   messages: rows.map((r, i) => { const m = r.querySelector('.en-row__message');
-    if (!m.textContent) return null;
+    if (!m || !m.textContent || getComputedStyle(m).visibility !== 'visible') return null;
     const box = m.getBoundingClientRect(), row = r.getBoundingClientRect();
     return {i, text: m.textContent, icon: !!m.querySelector('.en-icon'), colour: getComputedStyle(m).color,
             rowFill: getComputedStyle(r).backgroundColor, inRow: box.top >= row.top && box.bottom <= row.bottom
-            && box.left >= row.left && box.right <= row.right, inView: rowInView(box), height: box.height}; }).filter(Boolean),
+            && box.left >= row.left && box.right <= row.right, inView: rowInView(box), height: box.height,
+            trailing: m.matches('.en-row__message--trailing'), mark: !!m.querySelector('.en-icon')}; }).filter(Boolean),
+  // The darker band work: "Use this folder" (Enamel's button in the row's
+  // actions) shows on the focused row only, drawn focused with it; a row that
+  // can't be chosen keeps its reason in the button's place. Rows never change
+  // height as the focus moves.
+  buttons: rows.filter((r) => { const b = r.querySelector('.en-row__actions > .en-button');
+    return b && getComputedStyle(b.parentElement).visibility === 'visible'; }).map((r) => rows.indexOf(r)),
+  buttonWords: [...new Set(rows.map((r) => r.querySelector('.en-row__actions > .en-button')).filter(Boolean).map((b) => b.textContent))],
+  buttonsMarked: rows.filter((r) => r.querySelector('.en-row__actions > .en-button[data-focused="true"]')).map((r) => rows.indexOf(r)),
+  buttonInRow: at >= 0 && (() => { const b = f.querySelector('.en-row__actions > .en-button');
+    if (!b) return null; const br = b.getBoundingClientRect(), rr = f.getBoundingClientRect();
+    return br.top >= rr.top - 0.5 && br.bottom <= rr.bottom + 0.5 && br.left >= rr.left - 0.5 && br.right <= rr.right + 0.5; })(),
+  withoutButton: rows.filter((r) => r.dataset.kind === 'folder' && !r.querySelector('.en-row__actions')).map((r) => rows.indexOf(r)),
+  rowHeights: rows.map((r) => Math.round(r.getBoundingClientRect().height)),
+  // The top part on Enamel's section band across the whole width, the rest
+  // in its content column, centred, with the band's words on the column's
+  // left edge; the kind in the title in the accent colour.
+  band: (() => {
+    const top = el.querySelector('[data-role="top"]'), body = el.querySelector('[data-role="body"]');
+    const tr = top.getBoundingClientRect(), br = body.getBoundingClientRect();
+    const h1r = el.querySelector('h1').getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const probe = el.appendChild(document.createElement('span'));
+    probe.style.color = 'var(--en-accent)';
+    probe.style.backgroundColor = 'var(--en-surface-sunken)';
+    const accent = getComputedStyle(probe).color, sunken = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    const kind = el.querySelector('h1 .onboarding-kind');
+    const heads = [...el.querySelectorAll('.folder-heading, .folder-list')].map((h) => h.getBoundingClientRect());
+    return {
+      enamels: top.matches('.en-sectionband') && body.matches('.en-column'),
+      full: Math.abs(tr.left) < 1 && Math.abs(tr.right - width) < 1,
+      fill: getComputedStyle(top).backgroundColor === sunken,
+      centred: Math.abs(br.left - (width - br.right)) < 1.5,
+      share: Math.round((br.width / width) * 100),
+      aligned: Math.abs(h1r.left - br.left) < 1.5,
+      kind: kind ? kind.textContent : null,
+      kindAccent: !!kind && getComputedStyle(kind).color === accent,
+      kindSameType: !!kind && ['fontSize', 'fontWeight'].every((p) => getComputedStyle(kind)[p] === getComputedStyle(el.querySelector('h1 [data-role="title"]'))[p]),
+      inColumn: heads.every((h) => h.left >= br.left - 0.5 && h.right <= br.right + 0.5),
+    };
+  })(),
   // Each place's heading, Enamel's section header (the Enamel 0.26.0 upgrade):
   // the icon (drive or card) and name, the count as its detail, and no face.
   headings: [...el.querySelectorAll('.folder-heading')].map((h) => {
@@ -220,7 +265,9 @@ return {menu: row ? row.textContent.trim() : null, settings: !!settings && !sett
 
 TAP_JS = """
 const row = document.querySelectorAll('#onboarding .folder-row')[arguments[0]];
-row.scrollIntoView({block: 'center'});
+// From its start: in the smallest box a row with its button under its words
+// is taller than the room above the hint bar.
+row.scrollIntoView({block: row.getBoundingClientRect().height * 2 > innerHeight ? 'start' : 'center'});
 const r = row.getBoundingClientRect();
 return [Math.round(r.left + r.width / 2), Math.round(r.top + Math.min(r.height / 2, 12))];
 """
@@ -360,6 +407,23 @@ class Run:
         else:
             print(f"note {where}: hints wider than the bar (Enamel gap): {s['hintsCut']}")
         self.check(f"{where}: one row marked focused, the focused one", s["marked"] == [s["at"]], s["marked"])
+        # A button fades in and out with the focus, over Enamel's fast motion.
+        s = wait(self.m, lambda t: set(t["buttons"]) <= {t["at"]} and t["buttonsMarked"] == t["buttons"], 2)
+        self.check(f"{where}: a button shows on the focused row only, drawn focused with it",
+                   set(s["buttons"]) <= {s["at"]} and s["buttonsMarked"] == s["buttons"],
+                   {"at": s["at"], "buttons": s["buttons"], "marked": s["buttonsMarked"]})
+
+    def banded(self, s, where):
+        """The darker band work: the step label, title and intro on Enamel's
+        section band across the whole width, the list in its centred content
+        column, the kind in the title in the accent colour."""
+        band = s["band"]
+        self.check(f"{where}: the top part on Enamel's section band, full width and a step darker, "
+                   "the list in Enamel's content column, centred, words on one left edge",
+                   band["enamels"] and band["full"] and band["fill"] and band["centred"] and band["aligned"]
+                   and band["inColumn"], band)
+        self.check(f"{where}: the kind in the title in the accent colour, at the title's size and weight",
+                   band["kindAccent"] and band["kindSameType"], band)
 
     def press_until(self, key, predicate, limit=30):
         s = self.m.js(STATE_JS)
@@ -388,7 +452,12 @@ class Run:
               len(heads) == 2 and all(h["tag"] == "H2" and h["enamels"] for h in heads)
               and [h["icon"] for h in heads] == ["drive", "card"]
               and heads[0]["name"].upper() == "INTERNAL STORAGE" and heads[1]["name"].upper() != "INTERNAL STORAGE"
-              and [h["detail"] for h in heads] == ["10 folders", "2 folders"], heads)
+              and [h["detail"] for h in heads] == ["10 suggested folders", "2 suggested folders"], heads)
+        self.banded(s, where)
+        if SIZES[size][0] >= 1024:
+            check(f"{where}: the column is two thirds of the window", s["band"]["share"] in (66, 67), s["band"])
+        check(f"{where}: the button reads Use this folder", s["buttonWords"] == ["Use this folder"]
+              and s["buttons"] == [0] and s["buttonInRow"], s)
         check(f"{where}: the headings are plain capitals, with no fill or outline",
               all(h["caps"] and h["plain"] for h in heads), heads)
         check(f"{where}: in each heading the name and the count never overlap and stay inside it",
@@ -404,13 +473,22 @@ class Run:
         self.shot("step1", size)
         # Down to the end: the list scrolls, the focused row always in view.
         in_view = []
-        for _ in range(s["rows"] - 1):
+        moved = []
+        heights = s["rowHeights"]
+        for i in range(s["rows"] - 1):
             m.press(DOWN)
             time.sleep(0.05)
             in_view.append(m.js(STATE_JS)["focusedInView"])
+            # The button on the row left fades out over Enamel's fast motion.
+            step_state = wait(m, lambda t: t["at"] == i + 1 and t["buttons"] == ([t["at"]] if t["kind"] == "folder" else []), 2)
+            want = [step_state["at"]] if step_state["kind"] == "folder" else []
+            moved.append(step_state["at"] == i + 1 and step_state["buttons"] == want
+                         and step_state["buttonsMarked"] == want and step_state["rowHeights"] == heights)
         s = m.js(STATE_JS)
         check(f"{where}: Down reaches the last row, always wholly on screen",
               s["kind"] == "skip" and all(in_view), in_view)
+        check(f"{where}: the button moves with the focus, on folder rows only, and no row changes height",
+              all(moved), moved)
         films = s["names"].index("SD card › Films")
         whole = s["names"].index("SD card")
         films_id = s["ids"][films]
@@ -422,36 +500,56 @@ class Run:
         check(f"{where}: shows, focus on the first folder", s["step"] == "2" and s["at"] == 0, s)
         check(f"{where}: step label and title", s["stepLabel"] == "Step 2 of 3"
               and s["title"].endswith("Which folder has your TV shows?"), s["title"])
-        check(f"{where}: the Movies badge on the folder chosen", s["badges"] == [[films, "Movies"]], s["badges"])
+        check(f"{where}: the Used for movies badge on the folder chosen", s["badges"] == [[films, "Used for movies"]],
+              s["badges"])
+        check(f"{where}: the intro says the folder must be a different one", s["intro"]
+              == "Pick a different folder from your movies. Inside it, each show should have its own folder.", s["intro"])
         check(f"{where}: hints", s["hints"] == ["A This is my TV shows folder", "B Back", "Y Look again"], s["hints"])
         check(f"{where}: the last row, with Browse somewhere else just above it",
               s["names"][-2:] == ["Browse somewhere else", "I don't have TV shows"], s["names"])
+        check(f"{where}: the Movies folder has no button, every other folder has one",
+              s["withoutButton"] == [films], s["withoutButton"])
+        self.banded(s, where)
         self.layout(s, where)
         self.shot("step2", size)
         m.press("q")
         s = wait(m, lambda s: s["step"] == "1")
         check(f"{where}: B goes back to screen 1, on the choice made there", s["step"] == "1" and s["id"] == films_id, s)
         m.press(ENTER)
-        wait(m, lambda s: s["step"] == "2" and s["at"] == 0)
+        s = wait(m, lambda s: s["step"] == "2" and s["at"] == 0)
+        heights = s["rowHeights"]
+        before = settings_file.read_bytes()
         s = self.press_until(DOWN, lambda s: s["at"] == films)
-        m.press(ENTER)
-        s = wait(m, lambda s: s["messages"])
+        # Focused, the Movies folder says at once why it can't be chosen, in
+        # place of the button, without the row growing or the list moving.
+        s = wait(m, lambda s: s["messages"] and not s["buttons"])
         msg = s["messages"][0] if s["messages"] else {}
-        check(f"{where}: the Movies folder again: the message in its focused row", s["at"] == films
-              and msg.get("i") == films and msg.get("text") == onboarding.SAME and msg.get("icon"), s)
+        check(f"{where}: the Movies folder, focused: Folders can only be used once at the row's end, with the "
+              "error mark and no button", s["at"] == films and msg.get("i") == films
+              and msg.get("text") == "Folders can only be used once" and msg.get("icon") and msg.get("trailing")
+              and not s["buttons"], s)
         check(f"{where}: the message is readable (white on the row's grey) and wholly in the row, on screen",
               msg.get("colour") == WHITE and msg.get("rowFill") != WHITE and msg.get("inRow") and msg.get("inView"), msg)
+        check(f"{where}: no row grows as the message appears", s["rowHeights"] == heights,
+              {"before": heights, "after": s["rowHeights"]})
         self.layout(s, where)
         self.shot("message", size)
-        m.press(DOWN)
-        s = wait(m, lambda s: not s["messages"])
-        check(f"{where}: the message goes when the focus moves", s["at"] == films + 1 and not s["messages"], s)
+        m.press(ENTER)
+        time.sleep(0.5)
+        s = m.js(STATE_JS)
+        check(f"{where}: A does not choose it", s["step"] == "2" and s["at"] == films and not s["firstScan"]
+              and settings_file.read_bytes() == before and [x["text"] for x in s["messages"]]
+              == ["Folders can only be used once"], s)
+        m.press(UP)
+        s = wait(m, lambda s: not s["messages"] and s["buttons"] == [s["at"]])
+        check(f"{where}: the message hides when the focus moves, and the button shows on the row above",
+              s["at"] == films - 1 and not s["messages"] and s["buttons"] == [films - 1], s)
         next_id = s["id"]
         m.press("a")
         time.sleep(0.3)
         s = wait(m, lambda s: s["listShown"] and s["at"] >= 0)
         check(f"{where}: Y looks again, keeping the focus", s["step"] == "2" and s["id"] == next_id
-              and s["badges"] == [[films, "Movies"]], s)
+              and s["badges"] == [[films, "Used for movies"]], s)
         tap(m, *m.send("WebDriver:ExecuteScript", {"script": TAP_JS, "args": [whole]})["value"])
         # The tap changes the hint bar's words; the page brings the message
         # back into view once the bar has its new height.
@@ -671,7 +769,7 @@ class Run:
         check(f"{where}: a picked folder gets a row with its place, focused", s["text"] == "Somewhere else › Outside"
               and s["kind"] == "folder" and s["rows"] == rows + 1 and s["focusedInView"], s)
         check(f"{where}: and a heading, and the page is told only its own name",
-              any(h["name"].upper() == "SOMEWHERE ELSE" and h["detail"] == "1 folder" for h in s["headings"])
+              any(h["name"].upper() == "SOMEWHERE ELSE" and h["detail"] == "1 suggested folder" for h in s["headings"])
               and not any("private-parent" in n for n in s["names"]), s["headings"])
         self.layout(s, where)
         self.shot("browse-picked", size)
@@ -679,17 +777,18 @@ class Run:
         # It can be chosen: on to screen 2, with the Movies badge.
         m.press(ENTER)
         s = wait(m, lambda s: s["step"] == "2" and s["at"] == 0)
-        check(f"{where}: it can be chosen, and shows the Movies badge on screen 2", s["step"] == "2"
-              and [b[1] for b in s["badges"]] == ["Movies"] and s["ids"][s["badges"][0][0]] == picked_id, s)
+        check(f"{where}: it can be chosen, and shows the Used for movies badge on screen 2", s["step"] == "2"
+              and [b[1] for b in s["badges"]] == ["Used for movies"] and s["ids"][s["badges"][0][0]] == picked_id, s)
         # The Movies folder again, through the dialog: the same message, in its row.
         s = self.press_until(DOWN, lambda s: s["kind"] == "browse")
         rows = s["rows"]
         dialog.answer(outside)
         m.press(ENTER)
-        s = wait(m, lambda s: s["messages"])
+        s = wait(m, lambda s: s["messages"] and s["messages"][0]["inView"])
         msg = s["messages"][0] if s["messages"] else {}
         check(f"{where}: the Movies folder again shows the same message in its row, with no second row",
-              s["id"] == picked_id and msg.get("text") == onboarding.SAME and msg.get("inView") and s["rows"] == rows, s)
+              s["id"] == picked_id and msg.get("text") == "Folders can only be used once" and msg.get("inView")
+              and s["rows"] == rows, s)
         self.shot("browse-blocked", size)
         # Held open: B cancels the dialog and stays on this screen.
         s = self.press_until(DOWN, lambda s: s["kind"] == "browse")
@@ -759,8 +858,8 @@ class Run:
         movies = json.loads(settings_file.read_text())["movies_path"]
         check(f"{where}: the folder screen shows no row for the earlier pick",
               not any("Leftover" in name for name in s["names"]) and "Leftover" not in movies, s["names"])
-        check(f"{where}: the Movies badge on the folder in use only, focused and the one row marked, no message",
-              [i for i, text in s["badges"] if text == "Movies"] == [s["at"]]
+        check(f"{where}: the Used for movies badge on the folder in use only, focused and the one row marked, no message",
+              [i for i, text in s["badges"] if text == "Used for movies"] == [s["at"]]
               and s["marked"] == [s["at"]] and not s["messages"], s)
         m.press("q")
         wait(m, lambda s: s["settings"], 10, MENU_JS)
