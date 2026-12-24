@@ -1,6 +1,6 @@
 # Folder navigation: the folder browser
 
-The issue that links here says what is built. Where the issue and these boards disagree, the issue wins: it lists each difference. The boards show the movies browser; the TV shows browser uses the same layout with its own title. The top bar and its tabs are drawn as shapes, not linked to Enamel's library; the rows, buttons, toggle, glyphs and hint bar are linked to it. Other boards on the same Penpot page (Empty folder, One drive, Counting, Already used) belong to the second part of this work and are not saved here.
+The issues that link here say what is built. Where an issue and these boards disagree, the issue wins: it lists each difference. The first four boards (Drive top, Inside a folder, Videos only, All folders) are the first part of this work, browsing and choosing; the last four (Already used, Counting, One drive, Empty folder) are the second part, the browser's other states. Most boards show the movies browser; the TV shows browser uses the same layout with its own title. The top bar and its tabs are drawn as shapes, not linked to Enamel's library; the rows, buttons, toggle, glyphs and hint bar are linked to it.
 
 Where a board shows the account's home folder, it is written below as `/home/<user>`.
 
@@ -160,6 +160,153 @@ As on Videos only. Folders without videos have their names in the muted text col
 ### States
 
 The toggle on: every folder shows, scrolled to the end of the list.
+
+### Not in the design system
+
+Nothing.
+
+## Folder navigation update / Folder navigation / Already used
+
+![The TV shows browser at the SD card's top level: the Movies folder with the "Used for movies" badge and, on its focused row, the error mark and "Folders can only be used once"; only the B hint shows](already-used.png)
+
+(CC) Blender Foundation | studio.blender.org
+
+### Components
+
+- **Top bar** with its **title strip** and **Tabs**, **Glyph** L1 and R1 (drawn, not linked), as on Drive top.
+- **Content column**, **List row**, **Hint bar**.
+- **Badge**: "Used for movies", in the focused row's title line.
+- **Message in a row**, at the row's end: the error mark and its text, in place of the buttons.
+
+### Layout
+
+As on Drive top. The focused row has no buttons: the message sits at its right end, in the middle of the row's height. The hint bar has only B.
+
+**Selected tab:** SD card. **Focus:** the first row, "Movies", the folder already used for movies.
+
+### Text, exactly as written
+
+- Title: "Choose the folder with your TV shows"
+- Tab: "Internal storage", second line "/home/<user> · 6 videos"
+- Tab: "SD card" (selected), second line "SD512 · 24 videos"
+- Glyphs: "L1", "R1"
+- Breadcrumbs: "SD card"
+- Meta line: "2 folders · 24 videos"
+- Row: "Movies", badge "Used for movies" (drawn in capitals), meta "9 videos in 4 folders", message "Folders can only be used once"
+- Row: "Shows", meta "15 videos in 6 folders", ›
+- Hint bar (drawn in capitals): B "Back"
+
+### States
+
+A focused folder that can't be chosen, at a drive's top level that holds it: no buttons, no A hint and no Y hint.
+
+### Not in the design system
+
+Nothing.
+
+## Folder navigation update / Folder navigation / Counting
+
+![The SD card's top level while counting: the meta line reads "Counting videos…", Movies has its count, and Shows, Downloads and Music videos read "Counting…"; Shows is focused with Open and Use folder](counting.png)
+
+(CC) Blender Foundation | studio.blender.org
+
+### Components
+
+As on Drive top: Top bar with title strip and Tabs, Glyph, content column, List row, the row's buttons with two Button (Default), Hint bar.
+
+### Layout
+
+As on Drive top. Rows still being counted have "Counting…" as their meta and no ›.
+
+**Selected tab:** SD card. **Focus:** the second row, "Shows", on its "Open" button.
+
+### Text, exactly as written
+
+- Title: "Choose the folder with your movies"
+- Tab: "Internal storage", second line "/home/<user> · 6 videos"
+- Tab: "SD card" (selected), second line "SD512 · 24 videos"
+- Glyphs: "L1", "R1"
+- Breadcrumbs: "SD card"
+- Meta line: "Counting videos…"
+- Row: "Movies", meta "9 videos in 4 folders", ›
+- Row: "Shows", meta "Counting…", buttons "Open" and "Use folder"
+- Row: "Downloads", meta "Counting…"
+- Row: "Music videos", meta "Counting…"
+- Hint bar (drawn in capitals): Y "Use "SD card" folder", B "Back", A "Open"
+
+### States
+
+Counting in progress: one row counted, three still counting, and the buttons usable meanwhile.
+
+### Not in the design system
+
+Nothing.
+
+## Folder navigation update / Folder navigation / One drive
+
+![The browser with only internal storage: the title alone at the top, no tabs, breadcrumbs "Internal storage › Videos", and two folder rows](one-drive.png)
+
+(CC) Blender Foundation | studio.blender.org
+
+### Components
+
+- **Top bar** with its **title strip** only: no tabs, no L1 or R1 (drawn, not linked).
+- **Content column**, **List row**, the row's buttons with one **Button** (Default), **Hint bar**.
+
+### Layout
+
+The title strip alone at the top, full width; then, in the content column, the breadcrumbs starting with the drive's name, the meta line and the rows; the hint bar at the bottom.
+
+**Focus:** the first row, "Big Buck Bunny", on its only button, "Use folder" (it has no folders inside).
+
+### Text, exactly as written
+
+- Title: "Choose the folder with your movies"
+- Breadcrumbs: "Internal storage", "›", "Videos"
+- Meta line: "2 folders · 4 videos"
+- Row: "Big Buck Bunny", meta "1 video · 9:56", button "Use folder"
+- Row: "Cosmos Laundromat", meta "3 videos in 3 folders", ›
+- Hint bar (drawn in capitals): Y "Use "Videos" folder", B "Up a folder", A "Use folder"
+
+### States
+
+Only one drive, inside a folder.
+
+### Not in the design system
+
+Nothing.
+
+## Folder navigation update / Folder navigation / Empty folder
+
+![A folder with no videos, "… › Shorts › Spring": the meta line "No videos here" and a muted line saying there are no videos in this folder or the folders inside it](empty-folder.png)
+
+(CC) Blender Foundation | studio.blender.org
+
+### Components
+
+- **Top bar** with its **title strip** and **Tabs**, **Glyph** L1 and R1 (drawn, not linked).
+- **Content column** and **Hint bar**. No rows.
+
+### Layout
+
+As on Drive top, with no rows: under the meta line, one line of muted text. The breadcrumbs are shortened to "…" and the last two folders. Nothing in the list has the focus.
+
+**Selected tab:** SD card.
+
+### Text, exactly as written
+
+- Title: "Choose the folder with your movies"
+- Tab: "Internal storage", second line "/home/<user> · 6 videos"
+- Tab: "SD card" (selected), second line "SD512 · 24 videos"
+- Glyphs: "L1", "R1"
+- Breadcrumbs: "…", "›", "Shorts", "›", "Spring"
+- Meta line: "No videos here"
+- Muted line: "There are no videos in this folder or the folders inside it."
+- Hint bar (drawn in capitals): Y "Use "Spring" folder", B "Up a folder"
+
+### States
+
+An empty folder, deep enough for the breadcrumbs to shorten; Y still chooses it and there is no A hint.
 
 ### Not in the design system
 
