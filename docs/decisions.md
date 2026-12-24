@@ -1638,3 +1638,11 @@ A minimal Settings screen, from Home's menu: change the Movies and TV Shows fold
 **Reason:** taking the update on its own, with only the change the removal forces, keeps it small and easy to compare before and after. The upgrade notes in `docs/spec.md` still name the group band where they say what was there before; everything that describes today's screens says section header.
 
 - **Tests:** `tests/test_enamel_section_header.py`, `tests/test_enamel_onboarding_parts.py`, `tests/onboarding_check.py`, `tests/design_system_check.py`.
+
+## 2026-12-24 — Home's tabs in Enamel's top bar, with the app deciding when L1 and R1 show (the Home top bar work)
+
+**Decision:** Home's Movies and TV shows tabs are Enamel's top bar, with no title strip. Enamel's script pins it, follows its stages, keeps the page's top scroll padding at its height, places L1 and R1 and leaves them out where they don't fit, and selects the previous or the next tab; the app's own bar styles and the code that fitted the glyphs are gone. The app keeps two rules of its own for when the glyphs show: Enamel shows them only while the bar is pinned, while Home also shows them with nothing to continue at rest, and in a short window where the bar scrolls with the page, and hides them while the Menu button has the focus.
+
+**Reason:** the glyphs show while L1 and R1 work, and when they work is the app's decision, not the bar's. The bar's new look (see-through black when pinned, blurring the list once it scrolls under it) is Enamel's, listed on the issue for the designer to accept or file as a gap in Enamel.
+
+- **Tests:** `tests/test_home_top_bar.py`, `tests/tab_buttons_check.py`, `tests/home_scroll_check.py`.

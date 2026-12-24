@@ -96,7 +96,8 @@ class SectionHeaderTest(unittest.TestCase):
     def test_the_parts_for_later_work_are_not_used_yet(self):
         for path in ui_sources():
             source = read(path)
-            for name in ("en-topbar", "en-column", "en-sectionband", "en-row__actions", "en-row__message--trailing"):
+            # The top bar is in use since the Home top bar work (tests/test_home_top_bar.py).
+            for name in ("en-column", "en-sectionband", "en-row__actions", "en-row__message--trailing"):
                 with self.subTest(path=path.name, name=name):
                     self.assertNotIn(name, source)
 

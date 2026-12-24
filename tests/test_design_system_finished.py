@@ -24,6 +24,7 @@ DEFAULTS = UI / "css" / "defaults.css"
 # The app's pages: Home and, since the start-up problem screen, the launcher's start-up problem page.
 INDEX = "".join(path.read_text(encoding="utf-8") for path in sorted(UI.glob("*.html")))
 SCRIPTS = "".join(path.read_text(encoding="utf-8") for path in sorted((UI / "js").glob("*.js")))
+ENAMEL_JS = (ROOT / "vendor" / "enamel" / "components" / "enamel-components.js").read_text(encoding="utf-8")
 SPEC = (ROOT / "docs" / "spec.md").read_text(encoding="utf-8")
 
 
@@ -77,7 +78,9 @@ class ScanMyFoldersGoneTest(unittest.TestCase):
 
 class UnusedStylingTest(unittest.TestCase):
     def test_nothing_in_the_app_stylesheets_is_unused(self):
-        source = INDEX + SCRIPTS
+        # Enamel's behaviour script is one of the page's scripts: since the Home
+        # top bar work it sets the top bar's data-glyphs-fit the app styles.
+        source = INDEX + SCRIPTS + ENAMEL_JS
         # Classes, ids and markers file by file (custom properties below, since
         # tokens.css declares them and defaults.css uses them).
         for path in CSS_FILES:

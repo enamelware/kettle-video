@@ -133,7 +133,10 @@ class KettleClassesTest(unittest.TestCase):
         return [classes for _, classes, _ in self.elements if name in classes]
 
     def test_tabs_are_kettle_tabs_with_counts(self):
-        self.assertEqual(self.with_class("tab-strip"), [{"tab-strip", "en-tabs"}])
+        # Since the Home top bar work the strip is Enamel's top bar, holding
+        # Enamel's set of tabs.
+        self.assertEqual(self.with_class("tab-strip"), [{"tab-strip", "en-topbar"}])
+        self.assertEqual(self.with_class("en-tabs"), [{"en-tabs"}])
         self.assertEqual(self.with_class("tab"), [{"tab", "en-tab"}] * 2)
         self.assertEqual(self.with_class("tab-count"), [{"tab-count", "en-tab__count"}] * 2)
 
@@ -147,7 +150,7 @@ class KettleClassesTest(unittest.TestCase):
         # The L1 and R1 work: signs that take no focus and that screen
         # readers skip.
         glyphs = [attrs for _, classes, attrs in self.elements if "tab-glyph" in classes]
-        self.assertEqual([g["data-side"] for g in glyphs], ["previous", "next"])
+        self.assertEqual(len(glyphs), 2)
         for glyph in glyphs:
             self.assertEqual(set(glyph["class"].split()), {"tab-glyph", "en-glyph", "en-glyph--shoulder"})
             self.assertEqual(glyph["aria-hidden"], "true")

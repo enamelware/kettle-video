@@ -351,32 +351,24 @@ function tabsTurn(keyboard) {
   return continueEl.hidden ? !keyboard.isOnBar() : tabsAtTop();
 }
 
-// They go round without end. From a list the new one starts on its first row;
-// from anywhere else, or with nothing in the new list, the focus is on the tabs.
+// They go round without end: Enamel's top bar selects the previous or the
+// next tab (the Home top bar work), and the app shows its list. From a list
+// the new one starts on its first row; from anywhere else, or with nothing in
+// the new list, the focus is on the tabs. (A held button already makes one
+// switch: the keyboard leaves out its repeats.)
 function turnTab(keyboard, step) {
   if (!tabsTurn(keyboard)) return;
-  const tab = TAB_ORDER[(TAB_ORDER.indexOf(activeTab) + step + TAB_ORDER.length) % TAB_ORDER.length];
+  const turn = step < 0 ? window.EnamelUI.tabs.previous : window.EnamelUI.tabs.next;
+  const chosen = turn(tabStripEl);
+  if (!chosen) return;
+  const tab = chosen.dataset.tab;
   const first = keyboard.currentRow() ? tabRows[tab][0] : null;
   showLibraryView(keyboard, first ? first.dataset.key : null, tab, !openShow);
 }
 
-// The glyphs stand at the ends of the tabs' bar and take no part in its layout,
-// so they never move a tab. Where the tabs leave them no room, as wide as the
-// gap between two tabs, they are left out.
-function fitTabGlyphs() {
-  const gap = parseFloat(getComputedStyle(tabStripEl).columnGap) || 0;
-  const [previous, next] = tabGlyphs.map((glyph) => glyph.getBoundingClientRect());
-  const fit = TAB_ORDER.every((name) => {
-    const box = tabs[name].getBoundingClientRect();
-    return box.left - gap >= previous.right && box.right + gap <= next.left;
-  });
-  tabStripEl.toggleAttribute("data-glyphs-fit", fit);
-}
-
+// Enamel's top bar places the glyphs and leaves them out where they don't fit.
+// Signs, not buttons: a tap on one doesn't even take the focus away.
 function watchTabGlyphs() {
-  const watcher = new ResizeObserver(fitTabGlyphs);
-  for (const el of [tabStripEl, ...Object.values(tabs), ...tabGlyphs]) watcher.observe(el);
-  // Signs, not buttons: a tap on one doesn't even take the focus away.
   for (const glyph of tabGlyphs) glyph.addEventListener("mousedown", (event) => event.preventDefault());
 }
 
